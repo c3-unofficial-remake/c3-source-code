@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls" xmlns:menu="C3UI.Screens.Menu">
+    <!-- The 350px frame panel, as high as the screen; Fit scales its column:
+         a gap that grows to the screen spacing when the height allows, the
+         logo, the remake mark just under it, then the screen's own navigation.
+         The logo is the game's own: an override may pad its canvas unevenly. -->
+    <c3:C3Panel name="sidebar-panel" class="c3-sidebar-panel" design-size="350,0">
+        <c3:C3Flex name="sidebar-column" class="c3-sidebar-column" align="Center">
+            <ui:VisualElement name="sidebar-top" class="c3-sidebar-top" />
+            <c3:C3Image name="logo" class="c3-sidebar-logo" source="hud-material://logo_small" original="true"
+                        background-size="Contain" background-position="0.5,0.5" />
+            <menu:C3RemakeMark name="remake-mark" class="c3-sidebar-mark" />
+            <c3:C3Flex name="sidebar-content" align="Center" grow="1" padding="None None Screen" />
+        </c3:C3Flex>
+    </c3:C3Panel>
+    <menu:C3BuildLine name="build-line" class="c3-build-line-overlay" />
+</ui:UXML>

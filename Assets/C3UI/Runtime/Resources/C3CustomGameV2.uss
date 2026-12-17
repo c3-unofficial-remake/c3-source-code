@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-custom-game-v2 #fields .unity-base-field__label { font-size: 17px; }
+.c3-custom-game-v2 #fields .c3-select-trigger { flex-basis: auto; flex-grow: 0; width: 180px; }
+.c3-custom-game-v2 #rule-fields .unity-base-field__label,
+.c3-custom-game-v2 .c3-match-rules-map .unity-base-field__label {
+    min-width: 0;
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: var(--c3-space-tight);
+    font-size: 17px;
+    color: var(--c3-text-bright);
+}
+/* A column's boxes share one width, flush right (C3MatchSettingsPanel
+   fits it to the column's widest default value); the labels take the rest
+   and wrap between words onto a second line where a locale's run longer,
+   the row growing with it. A longer value ends in an ellipsis. */
+.c3-custom-game-v2 #rule-fields .c3-select { height: auto; }
+.c3-custom-game-v2 #rule-fields .unity-base-field__label { flex-shrink: 1; flex-basis: 0; white-space: normal; font-size: var(--c3-font-12); }
+.c3-custom-game-v2 #rule-fields .c3-select-trigger { flex-basis: auto; flex-grow: 0; flex-shrink: 0; width: 160px; min-width: 0; margin-left: auto; }
+.c3-custom-game-v2 #rule-fields .c3-custom-game-rule-stacked { flex-wrap: wrap; }
+.c3-custom-game-v2 #rule-fields .c3-custom-game-rule-stacked > .unity-base-field__label { flex-basis: auto; flex-shrink: 0; width: 100%; margin-right: 0; }
+.c3-custom-game-v2 #rule-fields .c3-select-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--c3-font-12); }
+/* On its rule, as the rows under it sit: bottom-aligned so a title's ink
+   keeps the same small gap above the rule whatever its letters. */
+.c3-custom-game-rule-heading { margin: 0; padding: 0; height: var(--c3-size-row); -unity-text-align: lower-left; }
+.c3-custom-game-rule-group { margin-top: var(--c3-space-inset); }
+/* Under the room's seat table, whatever height it leaves in the column. */
+.c3-custom-game-v2 #room-chat { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.c3-custom-game-v2-artwork { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.c3-custom-game-v2 .c3-modal-shell { margin-top: -12px; }
+.c3-custom-game-v2 .c3-skin-header-title { font-size: 17px; padding-left: var(--c3-space-inset); }
+/* A panel's saved presets, at the right of its header. */
+.c3-custom-game-v2 .c3-preset-select { margin: 0 var(--c3-space-inset) 0 auto; width: 180px; flex-shrink: 0; }
+.c3-custom-game-v2 .c3-preset-select .c3-select-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Clear of #refresh-map: its 22px art 6px from the header's edge. */
+.c3-custom-game-v2 #settings-heading .c3-preset-select { margin-right: 34px; }

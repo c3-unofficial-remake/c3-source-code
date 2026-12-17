@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-load-game {
+    flex-grow: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: rgb(9, 7, 5);
+}
+
+.c3-load-game .unity-label.c3-load-game-text {
+    margin: 0;
+    padding: 0;
+    flex-shrink: 0;
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+    color: var(--c3-text-label);
+}
+.c3-load-game .unity-label.c3-load-game-small { font-size: 14px; }
+
+/* List: group headings and rows; the cells start an inset inside a row. */
+.c3-load-game .unity-label.c3-load-game-heading { height: var(--c3-size-row); margin: 0; padding: 0 var(--c3-space-inset) 0 10px; white-space: nowrap; -unity-text-align: middle-left; }
+.c3-load-game .unity-label.c3-load-game-note { padding: 0 var(--c3-space-inset) var(--c3-space-tight); white-space: normal; color: var(--c3-text-secondary); }
+.c3-load-game .unity-label.c3-load-game-campaign { height: var(--c3-size-row); padding: 0 var(--c3-space-inset); color: var(--c3-text-heading); }
+.c3-load-game-row { height: var(--c3-size-row); }
+.c3-load-game .c3-load-game-row-unusable .unity-label { color: var(--c3-text-disabled); }
+.c3-load-game .unity-label.c3-load-game-unusable { flex-shrink: 1; min-width: 0; color: var(--c3-text-negative); }
+.c3-load-game .unity-label.c3-load-game-empty { height: var(--c3-size-row); -unity-text-align: middle-center; color: var(--c3-text-secondary); }
+
+/* Details: screenshot and minimap on paper, facts, players, rules. */
+.c3-load-game-placeholder { position: absolute; left: 8px; top: 8px; right: 8px; bottom: 8px; opacity: 0.35; }
+.c3-load-game-image { position: absolute; border-width: 1.5px; }
+.c3-load-game-screenshot { border-color: rgb(41, 26, 13); }
+.c3-load-game-minimap { border-color: rgba(0, 0, 0, 0.6); }
+.c3-load-game-fact { height: var(--c3-size-row); flex-shrink: 0; }
+.c3-load-game .c3-load-game-fact-wrapped { height: auto; min-height: var(--c3-size-row); }
+.c3-load-game .unity-label.c3-load-game-fact-wrapped { white-space: normal; -unity-text-align: middle-left; }
+.c3-load-game .unity-label.c3-load-game-secondary { color: var(--c3-text-secondary); }
+.c3-load-game .unity-label.c3-load-game-addon-version { -unity-text-align: middle-right; }
+.c3-load-game .unity-label.c3-load-game-unfinished { flex-shrink: 1; min-width: 0; color: var(--c3-text-secondary); }
+.c3-load-game .unity-label.c3-load-game-in-progress-note { white-space: normal; color: var(--c3-text-label); }
+.c3-load-game .unity-label.c3-load-game-good { color: var(--c3-text-positive); }
+.c3-load-game .unity-label.c3-load-game-bad { color: var(--c3-text-negative); }
+.c3-load-game .unity-label.c3-load-game-description { margin: 0; padding: 0 var(--c3-space-tight); font-size: 16px; white-space: normal; color: var(--c3-text-label); }
+.c3-load-game .unity-label.c3-load-game-section-title { height: var(--c3-size-row); margin: 0; padding: 0; flex-shrink: 0; -unity-text-align: upper-left; }
+.c3-load-game .unity-label.c3-load-game-team { color: var(--c3-text-heading); }
+.c3-load-game-player { height: var(--c3-size-row); flex-shrink: 0; }
+.c3-load-game-flag { width: var(--c3-size-flag-width); height: var(--c3-size-flag-height); flex-shrink: 0; }
+.c3-load-game #search .unity-base-text-field__input--placeholder { color: var(--c3-text-secondary); }
+
+/* Status icons in fixed slots; the art is drawn at twice their size. */
+.c3-load-game-icon { width: 18px; height: 18px; flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
+.c3-load-game-icon-save { background-image: resource("LoadGame/icon.save"); }
+.c3-load-game-icon-auto { background-image: resource("LoadGame/icon.auto"); }
+.c3-load-game-icon-replay { background-image: resource("LoadGame/icon.replay"); }
+.c3-load-game-icon-online { background-image: resource("LoadGame/icon.online"); }
+.c3-load-game-icon-cheats { background-image: resource("LoadGame/icon.cheats"); }
+.c3-load-game-icon-finished { background-image: resource("LoadGame/icon.finished"); }
+.c3-load-game-icon-saved-map { background-image: resource("LoadGame/icon.saved-map"); }
+.c3-load-game-icon-original-map { background-image: resource("LoadGame/icon.original-map"); }
+/* Show and Sort keep their combos in place whatever the language's word. */
+.c3-load-game .unity-label.c3-load-game-text.c3-load-game-filter-label { width: 120px; -unity-text-align: middle-right; }

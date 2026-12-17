@@ -1,0 +1,33 @@
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
+index d7dd408..0484486 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
+@@ -316,8 +316,8 @@ static SteamNetworkingMicroseconds s_usecFakeRateLimitBucketUpdateTime;
+ static void InitFakeRateLimit()
+ {
+ 	s_usecFakeRateLimitBucketUpdateTime = SteamNetworkingSockets_GetLocalTimestamp();
+-	s_flFakeRateLimit_Send_tokens = (double)INT_MAX;
+-	s_flFakeRateLimit_Recv_tokens = (double)INT_MAX;
++	s_flFakeRateLimit_Send_tokens = 0.0;
++	s_flFakeRateLimit_Recv_tokens = 0.0;
+ }
+ 
+ static void UpdateFakeRateLimitTokenBuckets( SteamNetworkingMicroseconds usecNow )
+@@ -327,7 +327,7 @@ static void UpdateFakeRateLimitTokenBuckets( SteamNetworkingMicroseconds usecNow
+ 
+ 	if ( GlobalConfig::FakeRateLimit_Send_Rate.Get() <= 0 )
+ 	{
+-		s_flFakeRateLimit_Send_tokens = (double)INT_MAX;
++		s_flFakeRateLimit_Send_tokens = 0.0;
+ 	}
+ 	else
+ 	{
+@@ -337,7 +337,7 @@ static void UpdateFakeRateLimitTokenBuckets( SteamNetworkingMicroseconds usecNow
+ 
+ 	if ( GlobalConfig::FakeRateLimit_Recv_Rate.Get() <= 0 )
+ 	{
+-		s_flFakeRateLimit_Recv_tokens = (double)INT_MAX;
++		s_flFakeRateLimit_Recv_tokens = 0.0;
+ 	}
+ 	else
+ 	{

@@ -1,0 +1,8 @@
+"Rain (loopable)" by Ylmir
+https://opengameart.org/content/rain-loopable
+
+Released under CC0 1.0 Universal (public domain dedication).
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The files 4.ogg and 2.ogg of the pack's OGG download ship as the light and
+heavy rain loops, trimmed so each loops without a seam and levelled.

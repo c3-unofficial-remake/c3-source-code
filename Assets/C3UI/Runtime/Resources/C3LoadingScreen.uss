@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-loading-screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+    background-color: black;
+}
+.c3-loading-artwork { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+/* The lower 560 of 1080 rows darken towards the bottom edge. */
+.c3-loading-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 51.85%; }
+.c3-loading-layout { -unity-font-definition: url('../Fonts/LibertinusSerif-Regular.otf'); }
+
+/* Rows and progress only: the spawn markers on the map keep their own box. */
+.c3-loading-layout .c3-loading-row > .unity-label,
+.c3-loading-layout .c3-loading-progress-text { margin: 0; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-loading-row { height: var(--c3-size-row); flex-shrink: 0; }
+.c3-loading-layout .unity-label.c3-loading-cell { font-size: var(--c3-font-14); -unity-text-align: middle-left; }
+.c3-loading-layout .unity-label.c3-loading-head { height: var(--c3-size-line); font-size: var(--c3-font-12); -unity-text-align: middle-left; }
+/* Plain ink as the original's loading paper writes it: serif15, no shadow. */
+.c3-loading-layout .c3-paper .unity-label { color: var(--c3-text-ink-progress); }
+.c3-loading-hint .unity-label {
+    flex-grow: 1; margin: 0; padding: 0 var(--c3-space-block); font-size: var(--c3-font-15);
+    white-space: normal; -unity-text-align: middle-center;
+}
+.c3-loading-layout .unity-label.c3-loading-centered { -unity-text-align: middle-center; }
+.c3-loading-layout .unity-label.c3-loading-value { -unity-text-align: middle-right; }
+.c3-loading-flag { width: var(--c3-size-flag-width); height: var(--c3-size-flag-height); flex-shrink: 0; }
+.c3-loading-roster-compact .c3-loading-row { height: 17px; }
+.c3-loading-roster-compact .unity-label.c3-loading-cell { font-size: var(--c3-font-12); }
+.c3-loading-roster-compact .c3-loading-flag { width: 18px; height: 14px; }
+
+.c3-loading-layout .unity-label.c3-loading-progress-text { font-size: var(--c3-font-17); color: var(--c3-text-bright); text-shadow: var(--c3-shadow-log); }
+.c3-loading-bar {
+    height: 10px;
+    border-width: 1px;
+    border-color: rgba(223, 193, 149, 0.45);
+    background-color: rgba(10, 8, 5, 0.85);
+}
+.c3-loading-meter { height: 100%; width: 0; background-color: rgb(214, 145, 33); }

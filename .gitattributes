@@ -1,0 +1,17 @@
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.dll binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.dds binary
+*.c3match binary
+
+# Preserve the authored original-format fleet payload byte for byte.
+builtin/fleet/** -text
+builtin/marathas/models/*.os? -text
+builtin/marathas/icons/*.bmp binary
+builtin/vanilla/icons/*.bmp binary

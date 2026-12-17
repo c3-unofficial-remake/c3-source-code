@@ -1,0 +1,60 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls"
+         xmlns:menu="C3UI.Screens.Menu">
+    <ui:Style src="C3Menu.uss" />
+    <c3:C3Image name="background" class="c3-main-menu-background"
+                 source="hud-material://progressbar3" background-size="Stretch" background-position="0.5,0.5" />
+    <ui:VisualElement name="shade" class="c3-main-menu-shade" picking-mode="Ignore" />
+    <!-- Campaign, Custom Game or Load Game, beside the sidebar. -->
+    <ui:VisualElement name="workspace" picking-mode="Ignore" />
+    <!-- Centred until one of them opens beside it. The button stack centres
+         between the remake mark and the panel bottom, at least the screen
+         spacing away from each. -->
+    <menu:C3Sidebar name="sidebar">
+        <c3:C3Flex name="menu" grow="1" justify="Center" align="Center" padding="Screen None None">
+            <!-- A 235px column: groups 32px apart, items 16px, status 16px below. -->
+            <c3:C3Flex name="stack" gap="Block" align="Center" style="width: 235px;">
+                <c3:C3Flex name="groups" gap="Section" align="Center">
+                    <c3:C3Flex name="actions" gap="Block" align="Center">
+                        <c3:C3Button name="campaign" caption="Campaign" size="Large" />
+                        <c3:C3Button name="custom-game" caption="@menu.customgame" size="Large" />
+                        <c3:C3Button name="multiplayer" caption="Multiplayer" size="Large" />
+                    </c3:C3Flex>
+                    <c3:C3Flex name="maps" gap="Block" align="Center">
+                        <c3:C3Button name="load-game" caption="Load Game" size="Medium" />
+                        <c3:C3Button name="editor" caption="Editor" size="Medium" />
+                    </c3:C3Flex>
+                    <c3:C3Flex name="setup" gap="Block" align="Center">
+                        <c3:C3Button name="settings" caption="Settings" size="Medium" />
+                        <c3:C3Button name="addons" caption="@ui.settings.category.addons" size="Medium" />
+                        <c3:C3Button name="achievements" caption="@ui.achievements.title" size="Medium" />
+                    </c3:C3Flex>
+                    <c3:C3Flex name="footer" gap="Block" align="Center">
+                        <c3:C3Button name="exit" caption="Exit" size="Large" />
+                    </c3:C3Flex>
+                </c3:C3Flex>
+                <ui:Label name="status" class="c3-main-menu-status" />
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </menu:C3Sidebar>
+    <!-- While a remembered match can be rejoined: a 428px paper 40px from the
+         top right corner, at the menu's scale. Title, then the description,
+         the match line and the actions, 4px apart. -->
+    <c3:C3Paper name="rejoin" class="c3-main-menu-rejoin" design-size="428,0" style="display: none;">
+        <c3:C3Flex name="rejoin-content" gap="Tight" padding="Inset">
+            <ui:Label name="rejoin-title" class="c3-main-menu-rejoin-title" />
+            <c3:C3Flex name="rejoin-body" gap="Tight">
+                <ui:Label name="rejoin-description" class="c3-main-menu-rejoin-description" />
+                <ui:Label name="rejoin-status" class="c3-main-menu-rejoin-details" />
+                <c3:C3Flex name="rejoin-actions" direction="Row" justify="Center" gap="Gap" padding="Inset None None">
+                    <c3:C3Button name="stop-server" caption="@ui.rejoin.stop_server" size="Small" style="display: none;" />
+                    <c3:C3Button name="abandon" caption="@ui.rejoin.abandon" size="Small" />
+                    <c3:C3Button name="rejoin-button" caption="@ui.rejoin.rejoin" size="Small" />
+                </c3:C3Flex>
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Paper>
+</ui:UXML>

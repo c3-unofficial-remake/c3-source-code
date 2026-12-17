@@ -1,0 +1,29 @@
+{
+    "name": "C3.Replication.Server",
+    "rootNamespace": "C3Replication",
+    "references": [
+        "GUID:91bdfe5108af40ca9cadfa316a7921fe",
+        "C3.Catalogs",
+        "GUID:746645f16c7d4c14a6a32d7443dca178",
+        "GUID:83639fd965c94adaba3efefaf27eb7a1",
+        "GUID:d3e5c576cb4849e5a31731423c583bfe",
+        "GUID:dfcf4bdb925041b794310f9becff3170",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Mathematics",
+        "Unity.Profiling.Core",
+        "Unity.Transforms",
+        "GUID:337f8109b55b47639a8133ea3a32f7a8",
+        "C3.Net"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

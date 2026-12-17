@@ -1,0 +1,21 @@
+{
+    "name": "C3.World.Common",
+    "rootNamespace": "C3World",
+    "references": [
+        "GUID:2f79c2c338c64bc88480f5ad35df69ad",
+        "C3.Catalogs",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

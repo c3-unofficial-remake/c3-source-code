@@ -1,0 +1,89 @@
+C3
+Copyright (C) C3 contributors
+
+Licensed under the GNU General Public License version 3 or later
+(LICENSE) with an additional permission (LICENSE-EXCEPTION).
+
+This source and the programs built from it contain the third-party
+components below, each under its own licence. The file named for each
+holds its licence text.
+
+GameNetworkingSockets 1.6.0
+  Licence: BSD-3-Clause
+  Text: Native/c3net/licenses/gamenetworkingsockets.txt
+
+OpenSSL 3.6.5
+  Licence: Apache-2.0
+  Text: Native/c3net/licenses/openssl.txt
+
+Protocol Buffers 6.33.4
+  Licence: BSD-3-Clause
+  Text: Native/c3net/licenses/protobuf.txt
+
+utf8_range 6.33.4
+  Licence: MIT
+  Text: Native/c3net/licenses/utf8-range.txt
+
+Abseil 20260107.1
+  Licence: Apache-2.0
+  Text: Native/c3net/licenses/abseil.txt
+
+Luau 0.740
+  Licence: MIT
+  Text: Native/c3luau/licenses/luau.txt
+
+SQLite 3.53.3
+  Licence: Public domain
+  Text: Assets/Plugins/SQLite/SQLite-LICENSE.txt
+
+SQLitePCLRaw 3.0.5
+  Licence: Apache-2.0
+  Text: Assets/Plugins/SQLite/SQLitePCLRaw-LICENSE.txt
+
+Microsoft.Data.Sqlite 10.0.0
+  Licence: MIT
+  Text: Assets/Plugins/SQLite/Microsoft.Data.Sqlite-LICENSE.txt
+
+System.Runtime.CompilerServices.Unsafe 6.1.0
+  Licence: MIT
+  Text: Assets/Plugins/SQLite/Unsafe-LICENSE.txt
+
+ZstdSharp 0.8.8
+  Licence: MIT
+  Text: Assets/Plugins/SQLite/ZstdSharp-LICENSE.txt
+
+Gameloop.Vdf 0.6.2
+  Licence: MIT
+  Text: ThirdParty/licenses/Gameloop.Vdf.txt
+
+StbImageSharp 2.30.16
+  Licence: Unlicense OR MIT
+  Text: ThirdParty/licenses/StbImageSharp.txt
+
+SteamPath 1.2.1
+  Licence: MIT
+  Text: ThirdParty/licenses/SteamPath.txt
+
+Rain (loopable) 2016-03-28
+  Licence: CC0-1.0
+  Text: ThirdParty/licenses/Rain-loopable.txt
+
+Newtonsoft.Json 13.0.2
+  Licence: MIT
+  Text: Packages/com.unity.nuget.newtonsoft-json/Third Party Notices.md (in the Unity package com.unity.nuget.newtonsoft-json)
+
+FXAA 3.11 (Universal Render Pipeline) 3.11
+  Licence: NVIDIA FXAA License
+  Text: Packages/com.unity.render-pipelines.universal/Third Party Notices.md (in the Unity package com.unity.render-pipelines.universal)
+
+RadeonRays, Bullet Physics, Sobol sampler (Render Pipelines Core)
+  Licence: MIT AND Zlib
+  Text: Packages/com.unity.render-pipelines.core/THIRD PARTY NOTICES.md (in the Unity package com.unity.render-pipelines.core)
+
+Libertinus Fonts 7.051
+  Licence: OFL-1.1
+  Text: Assets/C3UI/Runtime/Fonts/LICENSE-Libertinus.txt
+
+The Unity engine and Unity's packages are not part of this source; they
+are under Unity's own terms, which LICENSE-EXCEPTION permits combining
+with this program.

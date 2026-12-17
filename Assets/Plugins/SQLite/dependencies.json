@@ -1,0 +1,75 @@
+{
+  "artifacts": [
+    {
+      "file": "Linux/libe_sqlite3.so",
+      "release": "natives-e_sqlite3-3.53.3-linux-a570725a",
+      "bytes": 1324960,
+      "sha256": "40bfe35e5bd4ecbd9ebd990b8a7ab2025bdbd4c42712c8c1500313402274e35a"
+    },
+    {
+      "file": "Managed/Microsoft.Data.Sqlite.dll",
+      "package": "Microsoft.Data.Sqlite.Core",
+      "path": "lib/netstandard2.0/Microsoft.Data.Sqlite.dll",
+      "bytes": 176160,
+      "sha256": "9d04735c9b6ff2f8a619e0cbc318372a842c4e04394f8d7dfb2feecde64d6add"
+    },
+    {
+      "file": "Managed/SQLitePCLRaw.core.dll",
+      "package": "SQLitePCLRaw.core",
+      "path": "lib/netstandard2.0/SQLitePCLRaw.core.dll",
+      "bytes": 51712,
+      "sha256": "4eb1f407f1a8ef795853c95af73edfb9aa7777e8c11aafe04612691337ccea08"
+    },
+    {
+      "file": "Managed/SQLitePCLRaw.provider.e_sqlite3.dll",
+      "package": "SQLitePCLRaw.provider.e_sqlite3",
+      "path": "lib/netstandard2.0/SQLitePCLRaw.provider.e_sqlite3.dll",
+      "bytes": 40960,
+      "sha256": "7cd7ef412249b59dd8a8483ddd5e1c33c5c5cf91e9a3937d986e8387be20415b"
+    },
+    {
+      "file": "Managed/System.Runtime.CompilerServices.Unsafe.dll",
+      "package": "System.Runtime.CompilerServices.Unsafe",
+      "path": "lib/netstandard2.0/System.Runtime.CompilerServices.Unsafe.dll",
+      "bytes": 19224,
+      "sha256": "c0c628ecea65b4261cb88a1c322a3596bbde1dc2df102b88d63bab8c1a48d57a"
+    },
+    {
+      "file": "Managed/ZstdSharp.dll",
+      "package": "ZstdSharp.Port",
+      "path": "lib/netstandard2.1/ZstdSharp.dll",
+      "bytes": 428544,
+      "sha256": "b75edec5f10dda74b651faa05e3db54061d7448be3a6332cf51d8be3be67805a"
+    },
+    {
+      "file": "Windows/e_sqlite3.dll",
+      "package": "SQLitePCLRaw.lib.e_sqlite3",
+      "path": "runtimes/win-x64/native/e_sqlite3.dll",
+      "bytes": 1978880,
+      "sha256": "b7385d722c83fb52142a00477a726723745916d22a555711ee89834c1111fb2e"
+    },
+    {
+      "file": "macOS/libe_sqlite3.dylib",
+      "package": "SQLitePCLRaw.lib.e_sqlite3",
+      "path": "runtimes/osx-arm64/native/libe_sqlite3.dylib",
+      "bytes": 1696624,
+      "sha256": "09fe20a6c050912a7944b2f2f2981debe31679f7919f523c87251ae8cf0f2daa"
+    }
+  ],
+  "packages": {
+    "SQLitePCLRaw.core": "3.0.5",
+    "SQLitePCLRaw.provider.e_sqlite3": "3.0.5",
+    "SQLitePCLRaw.lib.e_sqlite3": "3.53.3",
+    "ZstdSharp.Port": "0.8.8",
+    "System.Runtime.CompilerServices.Unsafe": "6.1.0",
+    "Microsoft.Data.Sqlite.Core": "10.0.0"
+  },
+  "linux_build": {
+    "source": "https://sqlite.org/2026/sqlite-amalgamation-3530300.zip",
+    "source_sha256": "646421e12aac110282ef8cc68f1a62d4bb15fc7b8f09da0b53e29ee690500431",
+    "build_commit": "a570725a",
+    "compiler": "gcc 13.4.0; zig 0.16.0 linker, glibc 2.34",
+    "link_flags": "-shared -Wl,-soname,libe_sqlite3.so -Wl,-z,relro -Wl,-z,lazy -Wl,-Bsymbolic -Wl,--strip-debug -lm",
+    "options": "vendor compile options preserved; full build script in build_commit"
+  }
+}

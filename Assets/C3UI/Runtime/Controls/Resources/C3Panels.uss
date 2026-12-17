@@ -1,0 +1,301 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* ---- Material frame: the 9-slice painter shared by the containers. ---- */
+.c3-material-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.c3-standard-frame,
+.c3-mainframe-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.c3-mainframe-frame { display: none; }
+.c3-material-frame-mainframe > .c3-standard-frame { display: none; }
+.c3-material-frame-mainframe > .c3-mainframe-frame { display: flex; }
+
+.c3-standard-frame > .c3-frame-background {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.c3-standard-frame > .c3-frame-corner,
+.c3-standard-frame > .c3-frame-edge {
+    position: absolute;
+    width: 64px;
+    height: 64px;
+}
+
+.c3-standard-frame > .c3-frame-corner-lt { left: 0; top: 0; }
+.c3-standard-frame > .c3-frame-corner-rt { right: 0; top: 0; }
+.c3-standard-frame > .c3-frame-corner-lb { left: 0; bottom: 0; }
+.c3-standard-frame > .c3-frame-corner-rb { right: 0; bottom: 0; }
+.c3-standard-frame > .c3-frame-top { left: 64px; right: 64px; top: 0; width: auto; }
+.c3-standard-frame > .c3-frame-bottom { left: 64px; right: 64px; bottom: 0; width: auto; }
+.c3-standard-frame > .c3-frame-left { left: 0; top: 64px; bottom: 64px; height: auto; }
+.c3-standard-frame > .c3-frame-right { right: 0; top: 64px; bottom: 64px; height: auto; }
+
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-background {
+    left: 24px;
+    top: 24px;
+    right: 24px;
+    bottom: 24px;
+}
+
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-corner { width: 96px; height: 96px; }
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-top,
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-bottom { left: 72px; right: 71px; height: 96px; }
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-left,
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-right { top: 71px; bottom: 68px; width: 96px; }
+
+/* Short papers crop the artwork from its outer edges instead of overlapping. */
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-corner { max-width: 50%; max-height: 50%; }
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-top,
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-bottom { max-height: 50%; }
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-left,
+.c3-material-frame-paper > .c3-standard-frame > .c3-frame-right { max-width: 50%; }
+
+.c3-material-frame-frame > .c3-standard-frame > .c3-frame-corner { width: 6px; height: 6px; }
+.c3-material-frame-frame > .c3-standard-frame > .c3-frame-top,
+.c3-material-frame-frame > .c3-standard-frame > .c3-frame-bottom { left: 6px; right: 6px; height: 6px; }
+.c3-material-frame-frame > .c3-standard-frame > .c3-frame-left,
+.c3-material-frame-frame > .c3-standard-frame > .c3-frame-right { top: 6px; bottom: 6px; width: 6px; }
+
+/* Tooltip: 8px corners and edges around the stretched background strip. */
+.c3-material-frame-tooltip > .c3-standard-frame > .c3-frame-background { left: 8px; top: 8px; right: 8px; bottom: 8px; }
+.c3-material-frame-tooltip > .c3-standard-frame > .c3-frame-corner { width: 8px; height: 8px; }
+.c3-material-frame-tooltip > .c3-standard-frame > .c3-frame-top,
+.c3-material-frame-tooltip > .c3-standard-frame > .c3-frame-bottom { left: 8px; right: 8px; height: 8px; }
+.c3-material-frame-tooltip > .c3-standard-frame > .c3-frame-left,
+.c3-material-frame-tooltip > .c3-standard-frame > .c3-frame-right { top: 8px; bottom: 8px; width: 8px; }
+
+/* Bamboo frame: 112x112 metallic corners and 15px/14px tiled bars overlapping 14px into the corners. */
+.c3-material-frame-bambooframe > .c3-standard-frame > .c3-frame-background { display: none; }
+.c3-material-frame-bambooframe > .c3-standard-frame > .c3-frame-corner { width: 112px; height: 112px; max-width: 50%; max-height: 50%; }
+.c3-material-frame-bambooframe > .c3-standard-frame > .c3-frame-top { left: 98px; right: 98px; top: 0; height: 15px; }
+.c3-material-frame-bambooframe > .c3-standard-frame > .c3-frame-bottom { left: 98px; right: 98px; bottom: 0; height: 14px; }
+.c3-material-frame-bambooframe > .c3-standard-frame > .c3-frame-left { top: 98px; bottom: 98px; left: 0; width: 15px; }
+.c3-material-frame-bambooframe > .c3-standard-frame > .c3-frame-right { top: 98px; bottom: 98px; right: 0; width: 15px; }
+
+.c3-standard-frame > .c3-frame-decor {
+    display: none;
+    position: absolute;
+    width: 39px;
+    height: 25.6px;
+}
+
+.c3-material-frame-frame > .c3-standard-frame > .c3-frame-decor { display: flex; }
+.c3-standard-frame > .c3-frame-decor-lt { left: 1px; top: 1px; }
+.c3-standard-frame > .c3-frame-decor-rt { right: 1px; top: 1px; }
+.c3-standard-frame > .c3-frame-decor-lb { left: 1px; bottom: 1px; }
+.c3-standard-frame > .c3-frame-decor-rb { right: 1px; bottom: 1px; }
+
+/* Small skins: the 64px corners and edges must not cross each other. */
+.c3-material-frame-skin > .c3-standard-frame > .c3-frame-corner { max-width: 50%; max-height: 50%; }
+.c3-material-frame-skin > .c3-standard-frame > .c3-frame-left,
+.c3-material-frame-skin > .c3-standard-frame > .c3-frame-right { max-width: 50%; }
+.c3-material-frame-skin > .c3-standard-frame > .c3-frame-top,
+.c3-material-frame-skin > .c3-standard-frame > .c3-frame-bottom { max-height: 50%; }
+
+.c3-mainframe-background {
+    position: absolute;
+    left: 106px;
+    top: 106px;
+    right: 106px;
+    bottom: 106px;
+}
+
+/* The 546x46 plaque behind the modal title band. The visible plate sits right
+   of the sprite box centre, so the slot is nudged left to sit under the title. */
+.c3-mainframe-header-slot {
+    position: absolute;
+    left: 50%;
+    top: 80px;
+    width: 546px;
+    height: 46px;
+    margin-left: -9px;
+    translate: -50% 0;
+}
+
+.c3-mainframe-edge-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 231px;
+    flex-direction: row;
+}
+
+.c3-mainframe-top-row { top: 0; }
+.c3-mainframe-bottom-row { bottom: 0; }
+.c3-mainframe-edge-spacer {
+    width: 50%;
+    max-width: 334px;
+    flex-shrink: 0;
+}
+
+.c3-mainframe-edge { flex-grow: 1; min-width: 0; }
+.c3-mainframe-vertical {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+}
+
+.c3-mainframe-corner-row {
+    height: 50%;
+    max-height: 360px;
+    flex-shrink: 0;
+    flex-direction: row;
+}
+
+.c3-mainframe-corner {
+    width: 50%;
+    max-width: 334px;
+    height: 100%;
+    flex-shrink: 0;
+}
+
+.c3-mainframe-corner-spacer { width: 0; flex-grow: 1; }
+.c3-mainframe-middle { flex-grow: 1; min-height: 0; flex-direction: row; }
+.c3-mainframe-side {
+    width: 230px;
+    flex-shrink: 0;
+}
+
+.c3-mainframe-side-spacer { flex-grow: 1; }
+
+/* ---- Single-slot containers: Panel, Paper, Skin, Metal. ---- */
+.c3-container { position: relative; min-width: 0; min-height: 0; }
+.c3-container > .c3-slot {
+    position: relative;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    min-height: 0;
+}
+/* Each material owns its slot inset. */
+.c3-panel { padding: 5px; }
+.c3-paper { padding: 16px; }
+/* The top and bottom strips' inner shadow row lies over the slot. */
+.c3-metal { padding: 2px 4px; }
+.c3-tooltip { padding: 8px; }
+
+/* Metal edges paint over the content: they follow the slot. */
+.c3-metal > .c3-metal-edge { position: absolute; margin: 0; }
+.c3-metal > .c3-metal-edge-top,
+.c3-metal > .c3-metal-edge-bottom { left: 0; right: 0; }
+.c3-metal > .c3-metal-edge-top { top: 0; }
+.c3-metal > .c3-metal-edge-bottom { bottom: 0; }
+.c3-metal > .c3-metal-edge-left,
+.c3-metal > .c3-metal-edge-right { top: 1px; bottom: 1px; width: 4px; }
+.c3-metal > .c3-metal-edge-left { left: 0; }
+.c3-metal > .c3-metal-edge-right { right: 0; }
+
+/* Paper carries dark text; buttons on it keep the cream caption. */
+.c3-paper,
+.c3-paper .unity-label,
+.c3-paper .unity-base-field__label { color: var(--c3-text-ink); }
+.c3-paper .c3-button,
+.c3-paper .c3-button .unity-label { color: var(--c3-text-label); }
+
+/* ---- Skin header: 32px bar, tiled leather, 19px translucent cap. ---- */
+.c3-skin-header { position: relative; height: var(--c3-size-header); min-height: var(--c3-size-header); flex-shrink: 0; min-width: 0; }
+.c3-skin-header > .c3-skin-header-cap { position: absolute; right: 0; top: 0; bottom: 0; width: 19px; }
+.c3-skin-header > .c3-skin-header-slot {
+    position: relative;
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+}
+.c3-skin-header-title {
+    margin: 0;
+    padding: 0 var(--c3-space-inset);
+    height: var(--c3-size-line);
+    font-size: 16px;
+    white-space: nowrap;
+    -unity-text-align: middle-left;
+}
+
+.c3-window-focused .c3-skin-header > #background,
+.c3-window-focused .c3-skin-header > #background-flat,
+.c3-window-focused .c3-skin-header > #cap { -unity-background-image-tint-color: white; }
+.c3-window-unfocused .c3-skin-header > #background,
+.c3-window-unfocused .c3-skin-header > #background-flat,
+.c3-window-unfocused .c3-skin-header > #cap { -unity-background-image-tint-color: rgb(200, 200, 200); }
+
+/* The existing replay resize artwork is 16px square; the grip lies over
+   its window's bottom-right corner, taking no room. */
+.c3-window-resize { position:absolute; right:0; bottom:0; width:16px; height:16px; background-image:resource("C3Window/window.resize.normal"); }
+.c3-window-resize:hover { background-image:resource("C3Window/window.resize.hover"); }
+.c3-window-resize:active { background-image:resource("C3Window/window.resize.pressed"); }
+
+/* ---- Modal: overlay, viewport, mainframe shell. ---- */
+.c3-modal {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+    /* The original's menu dialogs dim to 0.65 of what is under them. */
+    background-color: rgba(0, 0, 0, 0.35);
+}
+.c3-modal-viewport { width: 100%; height: 100%; }
+.c3-modal-viewport > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport {
+    min-width: 0;
+    min-height: 0;
+}
+.c3-modal-viewport > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    min-width: 100%;
+    min-height: 100%;
+    padding: var(--c3-space-block);
+    align-items: center;
+    justify-content: center;
+}
+/* A fitted shell is placed by the modal; the viewport adds no inset. */
+.c3-modal-fitted > .c3-modal-viewport > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding: 0; }
+/* The mainframe art reserves 161/167/172/167 before the content slot. */
+.c3-modal-shell {
+    position: relative;
+    flex-shrink: 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 161px 167px 172px;
+    transform-origin: 0 0;
+}
+.c3-modal-shell > .c3-material-frame { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.c3-modal-title {
+    position: absolute;
+    left: 50%;
+    top: 82px;
+    width: 546px;
+    height: 46px;
+    margin: 0;
+    padding: 0 48px;
+    translate: -50% 0;
+    font-size: var(--c3-font-16);
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
+.c3-modal-content {
+    position: relative;
+    flex-grow: 1;
+    min-width: 0;
+    min-height: 0;
+}
+.c3-modal-close { position: absolute; top: 104px; right: 104px; }

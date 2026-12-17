@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <c3:C3Modal name="addons" class="c3-settings" title="@ui.settings.category.addons" design-size="1250,967" show-close="true">
+        <c3:C3Flex name="addons-body" gap="Panel" grow="1" shrink="1" style="min-height: 0;">
+            <c3:C3Metal name="addons-page" style="flex-grow: 1; min-width: 0; min-height: 0;">
+                <c3:C3Table name="addons-table" selectable="false" style="flex-grow: 1;" />
+            </c3:C3Metal>
+            <c3:C3Flex name="addons-actions" direction="Row" gap="Panel" align="Center" style="height: 35px;">
+                <c3:C3Button name="addons-open-folder" caption="@ui.addons.open_folder" size="Small" />
+                <ui:VisualElement style="flex-grow: 1;" />
+                <c3:C3Button name="addons-cancel" caption="Cancel" size="Small" />
+                <c3:C3Button name="addons-save" caption="Apply" size="Small" />
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Modal>
+</ui:UXML>

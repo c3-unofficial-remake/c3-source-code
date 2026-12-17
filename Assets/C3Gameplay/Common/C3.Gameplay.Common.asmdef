@@ -1,0 +1,20 @@
+{
+    "name": "C3.Gameplay.Common",
+    "rootNamespace": "C3Gameplay",
+    "references": [
+        "C3.Catalogs",
+        "GUID:91bdfe5108af40ca9cadfa316a7921fe",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

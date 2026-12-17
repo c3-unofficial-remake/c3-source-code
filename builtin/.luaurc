@@ -1,0 +1,15 @@
+{
+  "lintErrors": true,
+  "aliases": {
+    "lib": "./lib",
+    "original": "./original",
+    "vanilla": "./vanilla",
+    "interface": "./interface",
+    "classic": "./classic",
+    "achievements": "./achievements",
+    "fleet": "./fleet",
+    "engine": "./engine",
+    "host": "./host",
+    "marathas": "./marathas"
+  }
+}

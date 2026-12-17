@@ -1,0 +1,93 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* The debug window and the bot debugger (C3DebugOverlay): floating tool
+   windows framed like the cheats window, their header dragging them, over
+   a row of small tab buttons, a rule and a list flush with the frame, and
+   the HUD windows' resize grip. */
+#debug-window {
+    position: absolute;
+    left: 16px;
+    top: 72px;
+    /* Five Mini tabs in one row at their native width, inside the frame. */
+    width: 820px;
+    height: 540px;
+    -unity-font-definition: url('../../C3UI/Runtime/Fonts/LibertinusSerif-Regular.otf');
+}
+#debug-window > .c3-metal { flex-grow: 1; }
+#debug-window .c3-metal > .c3-slot { flex-grow: 1; min-height: 0; }
+#debug-header .c3-skin-header-slot { padding-right: 8px; }
+#debug-header .c3-skin-header-title { flex-grow: 1; }
+#debug-grip { width: 14px; height: 22px; margin-left: 10px; flex-shrink: 0; background-image: resource("C3Window/window.grip.normal"); }
+#debug-header:hover #debug-grip { background-image: resource("C3Window/window.grip.hover"); }
+#debug-header:active #debug-grip { background-image: resource("C3Window/window.grip.pressed"); }
+#debug-body { flex-grow: 1; min-height: 0; }
+#debug-controls { flex-shrink: 0; }
+/* Mini tabs flush in a row, wrapping in a narrow window. */
+.c3-debug-window-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+.c3-debug-window-panes {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+}
+.c3-debug-window-table {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+/* The picked think's detail beside the Turns list, wrapping its lines. */
+.c3-debug-window-detail {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+.c3-debug-window-detail-text {
+    white-space: normal;
+    padding: 4px 6px;
+    font-size: 14px;
+}
+.c3-debug-window-overlays {
+    flex-grow: 1;
+}
+.c3-debug-window-overlays .unity-scroll-view__content-container {
+    padding: 4px 6px;
+}
+.c3-debug-window-overlays .c3-checkbox {
+    margin: 2px 0;
+}
+.c3-debug-window-overlays .c3-checkbox .unity-label {
+    font-size: 16px;
+}
+.c3-debug-window-overlays .c3-debug-window-overlay-option {
+    margin-left: 28px;
+}
+.c3-debug-window-overlays .c3-debug-window-overlay-option .unity-label {
+    font-size: 14px;
+}
+.c3-debug-window-overlays .unity-label.c3-debug-window-overlay-hint {
+    margin: 0 0 4px 28px;
+    font-size: 13px;
+    color: var(--c3-text-notice);
+}
+/* The undecorated button has no checked artwork: the selected tab shows
+   the pressed one. */
+.c3-debug-window-tabs .c3-button-checked-state:enabled > .c3-button-checked { display: none; }
+.c3-debug-window-tabs .c3-button-checked-state:enabled > .c3-button-pressed { display: flex; }
+.c3-debug-window-seat {
+    width: 320px;
+    max-width: 100%;
+    margin: 0;
+}
+/* A narrow window clips: cells and the title end in an ellipsis. */
+#debug-header .c3-skin-header-title,
+.c3-debug-window-table .unity-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex-shrink: 1;
+}

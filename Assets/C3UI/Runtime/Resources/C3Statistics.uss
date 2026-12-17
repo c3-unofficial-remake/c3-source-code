@@ -1,0 +1,290 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-statistics {
+    /* Over whatever screen opened it (Load Game, the match). */
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: rgb(9, 6, 5);
+}
+/* Over a match the world shows around the window, dimmed as under the game
+   menu (C3HudLayout.Backdrop). */
+.c3-statistics.c3-statistics-over-match { background-color: transparent; }
+
+/* A margin around the window; the frame's own shadow draws whole past it. */
+.c3-statistics .c3-statistics-modal {
+    left: 5%;
+    right: 5%;
+    top: 5%;
+    bottom: 5%;
+    overflow: visible;
+}
+.c3-statistics .c3-statistics-modal > .c3-modal-viewport,
+.c3-statistics .c3-statistics-modal > .c3-modal-viewport .unity-scroll-view__content-viewport { overflow: visible; }
+
+.c3-statistics .unity-label.c3-statistics-text {
+    margin: 0;
+    padding: 0;
+    flex-shrink: 0;
+    font-size: var(--c3-font-12);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+    color: var(--c3-text-label);
+}
+.c3-statistics .unity-label.c3-statistics-small { font-size: 14px; }
+.c3-statistics .unity-label.c3-statistics-secondary { color: var(--c3-text-secondary); }
+.c3-statistics .unity-label.c3-statistics-accent { color: var(--c3-text-heading); }
+.c3-statistics .unity-label.c3-statistics-good { color: var(--c3-text-positive); }
+.c3-statistics .unity-label.c3-statistics-bad { color: var(--c3-text-negative); }
+
+/* The mainframe's top edge starts below the title plaque. */
+.c3-statistics .c3-mainframe-header-slot, .c3-statistics .c3-modal-title { display: none; }
+.c3-statistics .c3-modal-shell { padding: 134px 167px; }
+.c3-statistics .c3-modal-shell > .c3-material-frame { top: -24px; }
+.c3-statistics-header {
+    position: absolute;
+    top: 18px;
+    left: var(--c3-space-section);
+    right: var(--c3-space-section);
+    height: var(--c3-size-header);
+}
+.c3-statistics .unity-label.c3-statistics-result,
+.c3-statistics .unity-label.c3-statistics-info {
+    font-size: 17px;
+    color: rgb(249, 225, 184);
+    text-shadow: 0 1px 2px rgb(22, 10, 4);
+}
+.c3-statistics .unity-label.c3-statistics-result { color: rgb(255, 213, 128); }
+.c3-statistics-actions { height: 68px; justify-content: center; }
+.c3-statistics .c3-statistics-step {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+.c3-statistics-step > .c3-button-caption { display: none; }
+.c3-statistics-step:hover > C3Image { -unity-background-image-tint-color: rgb(255, 235, 187); }
+.c3-statistics .c3-statistics-link {
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    height: var(--c3-size-row);
+    padding: 0 var(--c3-space-inset);
+    font-size: 16px;
+    color: rgb(196, 170, 136);
+}
+.c3-statistics .c3-statistics-link > .c3-button-caption {
+    white-space: nowrap;
+    min-height: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.c3-statistics-header .c3-statistics-link {
+    color: rgb(249, 225, 184);
+    text-shadow: 0 1px 2px rgb(22, 10, 4);
+    height: var(--c3-size-header);
+    padding: 0 5px;
+    font-size: 15px;
+}
+.c3-statistics .c3-statistics-link.c3-button-checked-state {
+    color: rgb(255, 208, 122);
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 204, 118, 0.85);
+}
+.c3-statistics .c3-statistics-link:hover:enabled,
+.c3-statistics .c3-statistics-link:focus:enabled {
+    color: rgb(255, 244, 213);
+}
+.c3-statistics .unity-label.c3-statistics-field { height: var(--c3-size-row); }
+.c3-statistics-details { padding: 64px var(--c3-space-panel) 0; }
+.c3-statistics-subject { justify-content: center; }
+.c3-statistics-subject .c3-select { min-width: 140px; max-width: 300px; }
+.c3-statistics-panel { min-height: 0; min-width: 0; }
+/* A tab's content scrolls inside the page and never reaches the actions bar. */
+.c3-statistics #page { overflow: hidden; }
+
+/* Lists: player rows, team headings, unit rows. */
+.c3-statistics-row {
+    height: var(--c3-size-header);
+    flex-shrink: 0;
+    flex-grow: 0;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(242, 221, 189, 0.14);
+}
+.c3-statistics .c3-statistics-scoreboard .unity-label.c3-statistics-text { font-size: 17px; }
+.c3-statistics .c3-statistics-scoreboard .unity-label.c3-statistics-bad { color: rgb(247, 126, 104); }
+.c3-statistics .c3-statistics-scoreboard .c3-statistics-team-row .unity-label.c3-statistics-text {
+    color: rgb(251, 218, 164);
+    -unity-font-style: bold;
+}
+.c3-statistics-scoreboard .c3-statistics-team-row { background-color: rgba(213, 157, 89, 0.14); }
+/* The local player's row: a warm band with an accent edge over its first
+   cell, never the list's selection art, so its cells keep the columns. */
+.c3-statistics-scoreboard .c3-statistics-local-row { background-color: rgba(255, 196, 108, 0.10); }
+.c3-statistics-local-mark { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background-color: rgb(226, 168, 84); }
+.c3-statistics-flag { width: var(--c3-size-flag-width); height: var(--c3-size-flag-height); flex-shrink: 0; }
+.c3-statistics-header-cell { flex-shrink: 0; }
+.c3-statistics .unity-label.c3-statistics-header-cell.c3-statistics-sorted { color: var(--c3-text-heading); }
+.c3-statistics-team-row .unity-label { color: var(--c3-text-heading); }
+
+/* Army: icon, name with a bar under it, count. */
+.c3-statistics-unit-row { height: 40px; flex-shrink: 0; }
+.c3-statistics-unit-icon { width: 40px; height: 40px; flex-shrink: 0; }
+.c3-statistics-unit-body { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.c3-statistics .unity-label.c3-statistics-unit-text { height: 19px; }
+.c3-statistics-bar { height: 3px; margin-bottom: 2px; flex-shrink: 0; }
+.c3-statistics-bar-produced { background-color: rgb(196, 140, 52); }
+.c3-statistics-bar-lost { background-color: rgb(184, 52, 40); }
+.c3-statistics .unity-label.c3-statistics-group { flex-shrink: 0; height: var(--c3-size-line); margin: var(--c3-space-tight) 0 0; padding: 0 var(--c3-space-hairline); -unity-text-align: upper-left; }
+
+/* Economy. */
+.c3-statistics-resource-icon { width: 24px; height: 24px; flex-shrink: 0; }
+.c3-statistics-economy-row { height: var(--c3-size-row); flex-shrink: 0; }
+.c3-statistics-economy-row-accent .unity-label { color: var(--c3-text-heading); }
+.c3-statistics-segment-dim { opacity: 0.25; }
+.c3-statistics-economy-row:hover { background-color: rgba(242, 221, 189, 0.05); }
+.c3-statistics-economy-row-selected, .c3-statistics-economy-row-selected:hover { background-color: rgba(242, 221, 189, 0.12); }
+.c3-statistics-player-bars { min-height: 0; border-bottom-width: 1px; border-bottom-color: rgba(60, 40, 20, 0.45); }
+/* Inked columns: a dark outline, parts split by a thin line, grain on top. */
+.c3-statistics-ink-bar { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; border-width: 1px 1px 0 1px; border-color: rgba(48, 32, 20, 0.85); border-top-left-radius: 2px; border-top-right-radius: 2px; }
+.c3-statistics-ink-part { flex-basis: 0; min-height: 0; border-top-width: 1px; border-top-color: rgba(48, 32, 20, 0.35); }
+.c3-statistics-ink-grain { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-repeat: repeat repeat; background-size: 64px 64px; }
+.c3-statistics-player-chart-icon { flex-grow: 1; flex-basis: 0; min-width: 0; height: 26px; }
+/* Share columns: an empty track up to what was gathered. */
+.c3-statistics-share-track { flex-grow: 1; min-height: 0; flex-direction: column-reverse; background-color: rgba(60, 40, 20, 0.12); }
+.c3-statistics .unity-label.c3-statistics-player-chart-top { position: absolute; left: 0; top: 0; }
+.c3-statistics .unity-label.c3-statistics-player-chart-name { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; -unity-text-align: middle-center; }
+.c3-statistics .unity-label.c3-statistics-ink {
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    color: var(--c3-text-ink);
+    white-space: nowrap;
+    -unity-text-align: middle-left;
+}
+.c3-statistics .unity-label.c3-statistics-ink-title { font-size: 22px; color: var(--c3-text-ink); }
+.c3-statistics-legend-swatch { margin-right: var(--c3-space-inset); width: 12px; height: 12px; flex-shrink: 0; }
+
+/* The paper and the tracks share the same horizontal time scale. */
+.c3-statistics .c3-statistics-chart-paper { padding: 0; height: 68%; flex-shrink: 0; }
+.c3-statistics-chart { flex-grow: 1; }
+.c3-statistics .unity-label.c3-statistics-chart-tick {
+    margin: 0;
+    padding: 0;
+    font-size: 16px;
+    color: rgb(255, 234, 194);
+    text-shadow: 0 1px 2px rgb(30, 12, 4);
+    white-space: nowrap;
+}
+.c3-statistics .c3-select-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The tab's own controls take the room between the match line and the
+   tabs, so neither covers the other in any language. */
+.c3-statistics #page-controls {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    height: var(--c3-size-header);
+    flex-direction: row;
+    justify-content: center;
+    overflow: hidden;
+}
+.c3-statistics #tabs { flex-shrink: 0; }
+.c3-statistics #chart-title { min-width: 220px; max-width: 420px; }
+.c3-statistics #page-controls .c3-select,
+.c3-statistics #page-controls .c3-select-trigger {
+    height: var(--c3-size-header);
+    margin: 0;
+    justify-content: center;
+}
+.c3-statistics #page-controls .c3-select-trigger > #background { display: none; }
+.c3-statistics #page-controls .c3-select-value {
+    flex-grow: 0;
+    font-size: 18px;
+    color: rgb(255, 233, 190);
+    text-shadow: 0 1px 2px rgb(30, 12, 4);
+    margin-right: var(--c3-space-inset);
+}
+.c3-statistics #page-controls #chart-title .c3-select-value { font-size: 23px; }
+/* The subject fills the picker's width, so a short pick such as All has
+   room for its caption in every language. */
+.c3-statistics #page-controls .c3-statistics-subject .c3-select-value { flex-grow: 1; -unity-text-align: middle-center; }
+.c3-statistics #page-controls .c3-select:hover .c3-select-value { color: white; }
+.c3-statistics-upgrade-strip { flex-grow: 1; min-height: 0; flex-basis: 0; }
+/* The chart's controls: one row under the paper, as wide as it. */
+.c3-statistics-toolbar {
+    min-height: 40px;
+    padding: 0 var(--c3-space-inset);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+.c3-statistics-toolbar-group { flex-shrink: 0; height: 40px; }
+.c3-statistics-toolbar-end { margin-left: auto; }
+.c3-statistics-toolbar .c3-select { width: 136px; }
+.c3-statistics #chart-rate-window { width: 64px; }
+.c3-statistics .c3-statistics-toolbar .c3-statistics-link { padding: 0 var(--c3-space-tight); font-size: 15px; }
+.c3-statistics-resources .c3-statistics-link,
+.c3-statistics .c3-statistics-timeline-country { flex-direction: row; align-items: center; }
+.c3-statistics .c3-statistics-timeline-country { height: 100%; padding: 0; color: rgb(235, 204, 159); }
+.c3-statistics-timeline-country .c3-statistics-legend-swatch { margin-right: var(--c3-space-tight); }
+.c3-statistics .c3-statistics-timeline-country .c3-button-caption { -unity-text-align: middle-left; }
+
+.c3-statistics-timeline-row {
+    flex-shrink: 0;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(242, 221, 189, 0.13);
+}
+.c3-statistics-timeline-track { flex-grow: 1; height: 100%; background-color: rgba(0, 0, 0, 0.58); }
+.c3-statistics-hidden { opacity: 0.48; }
+.c3-statistics-hidden:hover { opacity: 0.8; }
+.c3-statistics-upgrade { position: absolute; }
+.c3-statistics-finish-marker {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    translate: -50% -50%;
+}
+/* The hover frame lies over the icon, so it never shrinks the image. */
+.c3-statistics-upgrade-frame { position: absolute; left: -1px; top: -1px; right: -1px; bottom: -1px; border-width: 1px; border-color: rgba(0, 0, 0, 0); }
+.c3-statistics-upgrade:hover > .c3-statistics-upgrade-frame { border-color: rgb(242, 221, 189); }
+.c3-statistics-upgrade-level { position: absolute; right: 1px; bottom: 2px; width: 8px; height: 8px; }
+.c3-statistics-guide { position: absolute; top: 0; bottom: 0; width: 1px; background-color: rgba(242, 221, 189, 0.45); }
+.c3-statistics-pin-guide { position: absolute; top: 0; bottom: 0; width: 2px; translate: -50% 0; background-color: rgba(255, 213, 128, 0.85); }
+
+/* The pinned time's values, inked on the chart beside its line. */
+.c3-statistics-pin-readout {
+    position: absolute;
+    padding: var(--c3-space-tight) var(--c3-space-inset);
+    background-color: rgba(250, 236, 205, 0.86);
+    border-width: 1px;
+    border-color: rgba(48, 32, 20, 0.7);
+    border-radius: 2px;
+}
+.c3-statistics .unity-label.c3-statistics-pin-time { font-size: 16px; -unity-font-style: bold; }
+
+.c3-statistics-time-range {
+    position: absolute;
+    bottom: 18px;
+    height: var(--c3-size-row);
+}
+.c3-statistics-time-range .c3-slider { flex-grow: 1; min-width: 0; }
+.c3-statistics-time-range .unity-base-slider__dragger { display: none; }
+.c3-statistics-range-span { position: absolute; top: 1px; height: 5px; }
+.c3-statistics-range-marker {
+    position: absolute;
+    top: 50%;
+    width: 16px;
+    height: 23px;
+    translate: -50% -50%;
+}
+.c3-statistics-time-range .c3-icon-button {
+    position: absolute;
+    left: 100%;
+    margin-left: var(--c3-space-block);
+}

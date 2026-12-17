@@ -1,0 +1,26 @@
+{
+    "name": "C3.Perception",
+    "rootNamespace": "C3Perception",
+    "references": [
+        "GUID:83639fd965c94adaba3efefaf27eb7a1",
+        "GUID:91bdfe5108af40ca9cadfa316a7921fe",
+        "GUID:dfcf4bdb925041b794310f9becff3170",
+        "C3.Catalogs",
+        "C3.Lua",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Mathematics",
+        "Unity.Profiling.Core",
+        "Unity.Transforms"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

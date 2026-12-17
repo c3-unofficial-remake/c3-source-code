@@ -1,0 +1,75 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <AssemblyName>C3</AssemblyName>
+    <RootNamespace>C3Launcher</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <!-- Rendered by tools/branding/render.py; the build
+         kind picks the set. Without them the
+         launcher keeps .NET's default icon. -->
+    <ApplicationIcon Condition="Exists('C3.Nightly.ico')">C3.Nightly.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(C3BuildKind)' == 'Production' And Exists('C3.ico')">C3.ico</ApplicationIcon>
+    <!-- The player's user database file follows the kind (Program.UserDatabaseFile). -->
+    <DefineConstants Condition="'$(C3BuildKind)' == 'Production'">$(DefineConstants);C3_BUILD_PRODUCTION</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Assets\C3Runtime\Core\C3CommandLine.cs" Link="Shared\C3CommandLine.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3ConfigFile.cs" Link="Shared\C3ConfigFile.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3SessionLogs.cs" Link="Shared\C3SessionLogs.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\GameInstall\C3GameRoot.cs" Link="Shared\C3GameRoot.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3UserDatabase.cs" Link="Shared\C3UserDatabase.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3UserDatabaseSchema.cs" Link="Shared\C3UserDatabaseSchema.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3SqliteSettingsStorage.cs" Link="Shared\C3SqliteSettingsStorage.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3GameLink.cs" Link="Shared\C3GameLink.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3GameLinkChannel.cs" Link="Shared\C3GameLinkChannel.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\IC3GameLinkTransport.cs" Link="Shared\IC3GameLinkTransport.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3NamedPipeLinkTransport.cs" Link="Shared\C3NamedPipeLinkTransport.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3UnixSocketLinkTransport.cs" Link="Shared\C3UnixSocketLinkTransport.cs" />
+    <Compile Include="..\Assets\C3Runtime\Core\C3Platform.cs" Link="Shared\C3Platform.cs" />
+    <!-- Its own project, run by the PR workflow. -->
+    <Compile Remove="Tests\**" />
+    <None Remove="Tests\**" />
+    <InternalsVisibleTo Include="C3Launcher.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Gameloop.Vdf" Version="0.6.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- Windows's own SQLite (C3GogInstallation.InitializeSqlite). -->
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" />
+  </ItemGroup>
+
+  <!-- c3platform linked in whole, built static by Native/build.py and
+       placed by tools/natives.py (Native/README.md), with the system
+       libraries it calls: the launcher stays one file and loads none of
+       the player's plugins. -->
+  <PropertyGroup>
+    <C3PlatformFolder Condition="$(RuntimeIdentifier.StartsWith('win-'))">windows-x64</C3PlatformFolder>
+    <C3PlatformFolder Condition="$(RuntimeIdentifier.StartsWith('linux-'))">linux-x64</C3PlatformFolder>
+    <C3PlatformFolder Condition="$(RuntimeIdentifier.StartsWith('osx-'))">macos-arm64</C3PlatformFolder>
+    <C3PlatformStatic>$(MSBuildThisFileDirectory)native/$(C3PlatformFolder)/</C3PlatformStatic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <DirectPInvoke Include="c3platform" />
+    <NativeLibrary Condition="$(RuntimeIdentifier.StartsWith('win-'))" Include="$(C3PlatformStatic)c3platform_static.lib;user32.lib;hid.lib;psapi.lib;ole32.lib;uuid.lib" />
+    <NativeLibrary Condition="!$(RuntimeIdentifier.StartsWith('win-'))" Include="$(C3PlatformStatic)libc3platform_static.a" />
+    <LinkerArg Condition="$(RuntimeIdentifier.StartsWith('linux-'))" Include="-ldl" />
+    <LinkerArg Condition="$(RuntimeIdentifier.StartsWith('osx-'))" Include="-framework AppKit;-framework CoreGraphics;-lobjc" />
+  </ItemGroup>
+
+  <Target Name="C3PlatformStaticPresent" BeforeTargets="LinkNative">
+    <Error Condition="!Exists('$(C3PlatformStatic)')"
+           Text="No static c3platform in $(C3PlatformStatic): run python tools/natives.py fetch (Native/README.md)." />
+  </Target>
+
+</Project>

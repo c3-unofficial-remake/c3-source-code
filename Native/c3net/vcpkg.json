@@ -1,0 +1,13 @@
+{
+  "name": "c3net",
+  "version-string": "0",
+  "dependencies": [
+    {
+      "name": "gamenetworkingsockets",
+      "default-features": false,
+      "features": [
+        "ice"
+      ]
+    }
+  ]
+}

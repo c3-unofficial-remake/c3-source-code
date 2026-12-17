@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-hotkeys-panel { flex-grow: 1; min-height: 0; color: var(--c3-text-label); }
+/* The search reaches over the scrollbar column, inset like the title on the left. */
+.c3-hotkeys-heading { flex-grow: 1; flex-direction: row; justify-content: flex-end; align-items: center; min-width: 0; margin-right: var(--c3-space-inset); }
+.c3-hotkeys-feedback { margin: 0 var(--c3-space-gap) 0 0; padding: 0; font-size: 17px; color: var(--c3-text-attention); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.c3-hotkeys-heading #hotkeys-search { width: 300px; flex-shrink: 1; }
+.c3-hotkeys-heading #hotkeys-search .unity-base-text-field__input--placeholder { color: var(--c3-text-secondary); }
+.c3-hotkeys-table { flex-grow: 1; }
+.c3-hotkeys-scroll .c3-scroller { width: 22px; min-width: 22px; margin: 0; padding: 0; }
+.c3-hotkeys-table .c3-table-rows > .c3-rule { margin: var(--c3-space-hairline) var(--c3-space-inset) 0; }
+.c3-hotkeys-group { height: var(--c3-size-row); margin: var(--c3-space-inset) 0 0 var(--c3-space-inset); padding: 0 0 0 var(--c3-space-hairline); }
+.c3-hotkeys-row { min-height: 32px; padding-bottom: 9px; font-size: 17px; }
+.c3-hotkeys-row > .c3-table-cell { justify-content: flex-start; }
+/* One line each; an elided label shows its full text as a tooltip. */
+.c3-hotkeys-action-title, .c3-hotkeys-conflict { margin: 0; padding: 0 0 0 var(--c3-space-hairline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-hotkeys-action-title { height: var(--c3-size-row); -unity-text-align: middle-left; }
+.c3-controls .c3-hotkeys-binding { width: 140px; height: 22px; min-height: 22px; margin: 0; padding: 0; border-width: 0; background-color: transparent; flex-shrink: 0; }
+.c3-hotkeys-binding > .c3-fill, .c3-hotkeys-binding > .c3-button-caption { display: none; }
+.c3-hotkeys-binding > .c3-input { width: 100%; }
+.c3-hotkeys-binding .unity-text-field__input { font-size: 16px; }
+.c3-hotkeys-binding.c3-hotkeys-unbound .unity-text-field__input { color: var(--c3-text-secondary); }
+.c3-hotkeys-binding.c3-hotkeys-listening .unity-text-field__input { color: var(--c3-text-value); }
+.c3-hotkeys-binding.c3-hotkeys-invalid .unity-text-field__input, .c3-hotkeys-action > .c3-hotkeys-conflict { color: var(--c3-text-attention); }
+.c3-hotkeys-conflict { font-size: 15px; }

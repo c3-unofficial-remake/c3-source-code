@@ -1,0 +1,486 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* resourcepanel.tsx: the original artwork (-39, -7, 1159, 58), text (138, -11 + 18). */
+.c3-resource-panel {
+    width: 1120px;
+    min-width: 1120px;
+    height: 58px;
+    flex-shrink: 0;
+    position: relative;
+    color: var(--c3-text-hud);
+}
+
+.c3-resource-background {
+    position: absolute;
+    left: -39px;
+    top: -7px;
+    width: 1159px;
+    height: 58px;
+}
+
+.c3-resource-value {
+    position: absolute;
+    top: 7px;
+    width: 162px;
+    height: 21px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+    font-size: var(--c3-font-13);
+    color: var(--c3-text-hud);
+    text-shadow: var(--c3-shadow-hud);
+    -unity-text-outline-width: 0;
+}
+
+/* Original resourcehint overlays cover both the icon and its count. */
+.c3-resource-hint {
+    position: absolute;
+    top: 0;
+    width: 152px;
+    height: 51px;
+    translate: -60px 0;
+}
+
+/* Use the existing detailed tooltip width for the original help paragraphs. */
+.c3-tooltip#resource-tooltip {
+    width: 449px;
+}
+
+.c3-resource-wood {
+    left: 138px;
+}
+
+.c3-resource-food {
+    left: 300px;
+}
+
+.c3-resource-stone {
+    left: 462px;
+}
+
+.c3-resource-gold {
+    left: 623px;
+}
+
+.c3-resource-iron {
+    left: 785px;
+}
+
+.c3-resource-coal {
+    left: 947px;
+}
+
+.c3-home-indicator {
+    width: 180px;
+    height: 58px;
+    position: relative;
+}
+
+.c3-home-icon {
+    position: absolute;
+    left: 0;
+    top: 3px;
+    width: 53px;
+    height: 52px;
+    opacity: .7301037;
+}
+
+/* The original's population line is sans12, shadowed. */
+.c3-home-text {
+    position: absolute;
+    left: 64px;
+    top: 0;
+    font-size: var(--c3-font-12);
+    -unity-font-definition: url('../Fonts/LibertinusSans-Regular.otf');
+    text-shadow: var(--c3-shadow-hud);
+    color: var(--c3-text-hud);
+    height: 58px;
+    -unity-text-align: middle-left;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+}
+
+.c3-hud-status-stack {
+    width: 46px;
+}
+
+.c3-hud-status-row {
+    width: 46px;
+    height: 46px;
+    position: relative;
+    margin-bottom: 4px;
+    margin-left: 0;
+    margin-right: 0;
+    margin-top: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: transparent;
+}
+
+.c3-hud-status-row:hover, .c3-hud-status-row:active, .c3-hud-status-row:focus {
+    background-color: transparent;
+    border-width: 0;
+}
+
+.c3-hud-no-idle-workers > .c3-image { opacity: .4; }
+.c3-hud-no-idle-mines > .c3-image { opacity: .5; }
+
+.c3-hud-status-row > .c3-image {
+    width: 46px;
+    height: 46px;
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+
+/* The original's serif14 over the whole icon from (3, 0), top-left
+   aligned. */
+.c3-hud-status-count {
+    position: absolute;
+    left: 3px;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: upper-left;
+    white-space: nowrap;
+    overflow: visible;
+    font-size: var(--c3-font-14);
+    color: var(--c3-text-hud);
+    text-shadow: var(--c3-shadow-hud);
+}
+
+.c3-game-menu {
+    width: 204px;
+    height: 41px;
+    color: var(--c3-text-hud);
+    border-width: 0;
+    font-size: var(--c3-font-13);
+    position: relative;
+    background-color: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+.c3-game-menu-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 204px;
+    height: 41px;
+}
+
+/* The original's serif13 with a 2px shadow, half-transparent under the
+   pulsing warnings. */
+.c3-hud-notifications {
+    margin: 0 2px 40px;
+    color: var(--c3-text-light);
+    flex-shrink: 0;
+}
+
+.c3-hud-notifications .unity-label {
+    color: var(--c3-text-light);
+    margin: 0;
+    padding: 0;
+    min-height: 22px;
+    font-size: var(--c3-font-13);
+    white-space: normal;
+    -unity-text-outline-width: 0;
+    text-shadow: var(--c3-shadow-log);
+}
+
+.c3-hud-notifications .c3-hud-notification-warning > .unity-label {
+    text-shadow: var(--c3-shadow-log-warning);
+}
+
+.c3-hud-notifications .c3-hud-notification-error > .unity-label {
+    color: var(--c3-text-negative);
+}
+
+/* The part of the HUD a ping's line points at, framed just outside it
+   on a layer of its own, so the part keeps its size and place. */
+.c3-ping-outline {
+    position: absolute;
+    border-width: 2px;
+    border-color: var(--c3-text-value);
+    border-radius: 2px;
+}
+
+/* Amber: cream reads dimmer than the white text over the ground. */
+.c3-hud-notifications .c3-hud-notification-hover > .unity-label {
+    color: var(--c3-text-value);
+}
+
+/* About the text's cap height, set on its baseline. */
+.c3-hud-place-mark {
+    width: 13px;
+    height: 13px;
+    margin: 0 0 4px 6px;
+    align-self: flex-end;
+    flex-shrink: 0;
+}
+
+/* Rows and footer align with the frame; team decorations extend outside its left edge. */
+.c3-minimap-area {
+    width: 280px;
+    min-width: 280px;
+    min-height: 312px;
+    flex-shrink: 0;
+}
+
+/* The frame bitmap has an 18 px shadow before its visible left border. */
+.c3-minimap-header {
+    margin-left: 18px;
+    width: 262px;
+    min-height: 39px;
+    min-width: 262px;
+    align-self: flex-start;
+    flex-shrink: 0;
+    color: var(--c3-text-light);
+    font-size: var(--c3-font-12);
+    -unity-font-definition: url('../Fonts/LibertinusSans-Regular.otf');
+}
+
+/* The original shadows the list on winter maps only, to the lower left. */
+.c3-minimap-winter .c3-minimap-header {
+    text-shadow: -1px 1px 0 rgb(0, 0, 0);
+}
+
+.c3-minimap-players {
+    flex-shrink: 0;
+    align-items: flex-start;
+}
+
+.c3-minimap-team {
+    width: 100%;
+    flex-direction: row;
+    align-items: stretch;
+    flex-shrink: 0;
+}
+
+.c3-minimap-team-bracket {
+    position: absolute;
+    left: -12px;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    flex-shrink: 0;
+}
+
+.c3-minimap-team-rows {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.c3-minimap-unteamed {
+    width: 100%;
+    align-items: flex-start;
+    flex-shrink: 0;
+}
+
+.c3-minimap-player {
+    width: 100%;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+.c3-minimap-players-compact .c3-minimap-player,
+.c3-minimap-players-compact .c3-player-name,
+.c3-minimap-players-compact .c3-player-score,
+.c3-minimap-players-compact .c3-player-bot {
+    height: 16px;
+}
+
+.c3-minimap-players-compact .c3-minimap-team {
+    margin-bottom: 1px;
+}
+
+.c3-player-swatch {
+    width: 10px;
+    height: 10px;
+    margin-left: 0;
+    margin-right: 7px;
+    flex-shrink: 0;
+}
+
+.c3-player-color {
+    position: absolute;
+    left: 1px;
+    top: 1px;
+    width: 8px;
+    height: 8px;
+}
+
+/* In the original the host's backing reaches 3px around its colour instead of 1px. */
+.c3-player-swatch.c3-player-host {
+    width: 14px;
+    height: 14px;
+    margin-left: -2px;
+    margin-right: 5px;
+}
+
+.c3-player-host > .c3-player-color {
+    left: 3px;
+    top: 3px;
+}
+
+/* A departed or defeated player's line turns grey, as in the original. */
+.c3-player-inactive > .c3-player-name, .c3-player-inactive > .c3-player-score, .c3-player-inactive > .c3-player-bot {
+    color: var(--c3-text-inactive);
+}
+
+.c3-player-defeated {
+    opacity: 0.5;
+}
+
+.c3-player-name, .c3-player-score, .c3-minimap-status, .c3-minimap-team-score {
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    flex-shrink: 0;
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+}
+
+.c3-player-score {
+    margin-left: 3px;
+}
+
+/* The bot after its country's name, as every player list names it. */
+.c3-player-bot {
+    height: 20px;
+    margin: 0 0 0 6px;
+    padding: 0;
+    /* It narrows before the name does. */
+    flex-shrink: 100;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+    color: var(--c3-text-secondary);
+}
+
+.c3-player-dropped > .c3-player-name {
+    color: var(--c3-text-negative);
+}
+
+.c3-player-name {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: clip;
+}
+
+.c3-minimap-team-score {
+    position: absolute;
+    right: 100%;
+    margin-right: 18px;
+    top: 0;
+    bottom: 0;
+    height: auto;
+    -unity-text-align: middle-right;
+}
+
+.c3-minimap-frame {
+    width: 280px;
+    height: 279px;
+    flex-shrink: 0;
+    margin-top: -6px;
+    position: relative;
+}
+
+.c3-minimap-own-color {
+    position: absolute;
+    left: 30px;
+    top: 29px;
+    width: 244px;
+    height: 244px;
+    border-width: 2px;
+    display: none;
+}
+
+.c3-minimap-content {
+    overflow: hidden;
+    position: absolute;
+    left: 32px;
+    top: 31px;
+    width: 240px;
+    height: 240px;
+}
+
+.c3-game-menu > .unity-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 204px;
+    height: 41px;
+    -unity-text-align: middle-center;
+    color: var(--c3-text-hud);
+    text-shadow: var(--c3-shadow-hud);
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+}
+
+.c3-resource-panel > .c3-home-indicator {
+    position: absolute;
+    left: 0;
+    top: 5px;
+}
+
+.c3-resource-panel > .c3-home-indicator > .c3-home-text {
+    top: 18px;
+    height: 19px;
+    color: var(--c3-text-hud);
+}
+
+.c3-resource-panel > .c3-home-indicator > .c3-home-icon {
+    opacity: 1;
+}
+
+.c3-game-menu-hover, .c3-game-menu-pressed {
+    display: none;
+}
+
+.c3-game-menu:hover:enabled > .c3-game-menu-normal,
+.c3-game-menu:active:enabled > .c3-game-menu-normal {
+    display: none;
+}
+
+.c3-game-menu:hover:enabled > .c3-game-menu-hover {
+    display: flex;
+}
+
+.c3-game-menu:active:enabled > .c3-game-menu-hover {
+    display: none;
+}
+
+.c3-game-menu:active:enabled > .c3-game-menu-pressed {
+    display: flex;
+}
+
+/* Held down while the game menu it opened is open. */
+.c3-game-menu.c3-game-menu-open > .c3-game-menu-normal,
+.c3-game-menu.c3-game-menu-open > .c3-game-menu-hover {
+    display: none;
+}
+
+.c3-game-menu.c3-game-menu-open > .c3-game-menu-pressed {
+    display: flex;
+}
+
+.c3-game-menu:hover, .c3-game-menu:active, .c3-game-menu:focus {
+    background-color: transparent;
+    background-image: none;
+    border-width: 0;
+}

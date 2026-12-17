@@ -1,0 +1,54 @@
+C3: additional permission under GNU GPL version 3 section 7
+
+SPDX-License-Identifier: LicenseRef-C3-Exception
+Copyright (C) C3 contributors
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version, with the following additional permission.
+
+1. Definitions
+
+"Unity Software" means the Unity engine, editor and player runtime, and
+any package or library published by Unity Technologies under the Unity
+Companion License, the Unity Package Distribution License or the Unity
+Terms of Service, together with the code generated or compiled by the
+Unity editor and its build tools (including the Burst, IL2CPP and Mono
+toolchains), in each case in any version.
+
+"Covered Work" means this program, as defined in the GNU General Public
+License version 3, and any modified version of it.
+
+2. Permission to combine with Unity Software
+
+If you modify this program, or any covered work, by linking or combining
+it with Unity Software (or a modified version of Unity Software),
+containing parts covered by the terms of their own licences, the
+licensors of this program grant you additional permission to convey the
+resulting work. Corresponding Source for a non-source form of such a
+combination shall not include the source code for the parts of Unity
+Software used as well as that of the covered work.
+
+3. Code compiled into a Unity Software assembly
+
+Some of this program's source files are compiled into an assembly that a
+Unity Software package defines, rather than into an assembly of this
+program: the files under Assets/C3Runtime/EntitiesTracing are compiled
+into the Unity.Entities assembly through the assembly definition
+reference Unity.Entities.asmref. This permission covers that
+compilation and the conveying of the resulting assembly: those files
+remain covered by the GNU General Public License with this additional
+permission, and the Unity Software parts of that assembly remain under
+their own licence terms.
+
+4. Scope
+
+This additional permission applies only to the Unity Software parts of a
+combination. It does not permit combining the Covered Work with any other
+code under terms incompatible with the GNU General Public License, and it
+does not relicense any part of the Covered Work.
+
+If you modify this program, you may extend this additional permission to
+your version, but you are not obliged to do so. If you do not wish to do
+so, delete this additional permission from your version.

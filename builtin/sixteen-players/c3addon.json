@@ -1,0 +1,10 @@
+{
+  "id": "sixteen-players",
+  "name": "Mod 16 Players maps",
+  "version": "1.0.0",
+  "adapts": "workshop-3258435811",
+  "dependencies": { "api": "^1", "classic": "^1" },
+  "optionalDependencies": { "new-terrain": "^1" },
+  "entry": { "server": "server.luau" },
+  "texts": {}
+}

@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls"
+         xmlns:menu="C3UI.Screens.Menu">
+    <!-- Content slot (916x634): search 22, gap 20, body 537, gap 20, actions 35. -->
+    <c3:C3Modal name="settings" class="c3-settings" title="Settings" design-size="1250,967" show-close="true">
+        <c3:C3Flex name="settings-body" gap="Panel" grow="1" shrink="1" style="min-height: 0;">
+            <c3:C3Input name="settings-search" style="width: 300px; height: 22px; align-self: center; flex-shrink: 0;" />
+            <c3:C3Flex name="settings-layout" direction="Row" gap="Panel" grow="1" shrink="1" style="min-height: 0;">
+                <c3:C3Flex name="settings-categories" gap="Gap" style="width: 205px;" />
+                <!-- Metal > Skin Header, MetalH, Skin(items) + MetalV + ScrollBar -->
+                <c3:C3Metal name="settings-page" style="flex-grow: 1; min-width: 0; min-height: 0;">
+                    <c3:C3SkinHeader name="settings-page-heading" />
+                    <c3:C3Rule />
+                    <ui:VisualElement name="settings-page-body" style="flex-grow: 1; min-height: 0;">
+                        <c3:C3ScrollView name="settings-scroll" class="c3-settings-scroll" style="flex-grow: 1; min-height: 0;" />
+                    </ui:VisualElement>
+                </c3:C3Metal>
+            </c3:C3Flex>
+            <c3:C3Flex name="settings-actions" direction="Row" gap="Panel" justify="End" align="Center" style="height: 35px;">
+                <!-- The build line under the categories, where the modal covers the
+                     menu's own; Hotkeys adds its reset button by Cancel. -->
+                <ui:VisualElement name="settings-lead" class="c3-settings-lead">
+                    <menu:C3BuildLine name="build-line" class="c3-settings-build-line" />
+                </ui:VisualElement>
+                <c3:C3Button name="settings-cancel" caption="Cancel" size="Small" />
+                <c3:C3Button name="settings-save" caption="Apply" size="Small" />
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Modal>
+</ui:UXML>

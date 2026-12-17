@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-input {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    height: 22px;
+    min-height: 22px;
+    margin: 0;
+    padding: 0;
+}
+.c3-input-label {
+    flex-grow: 0;
+    flex-shrink: 1;
+    flex-basis: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+.c3-input-unlabelled > .c3-input-label { display: none; }
+.c3-input-frame {
+    flex-direction: row;
+    flex-grow: 1;
+    min-width: 0;
+    width: auto;
+    height: 22px;
+    min-height: 22px;
+    align-self: stretch;
+}
+.c3-input-skin {
+    position: absolute;
+    /* The authored 26px artwork overpaints a 22px layout box. Its left cap
+       also starts 2px before the input slot; this paint must not affect flex. */
+    left: -2px;
+    right: 0;
+    top: -2px;
+    bottom: -2px;
+    flex-direction: row;
+}
+.c3-input-l {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 104px;
+}
+.c3-input-m {
+    position: absolute;
+    left: 104px;
+    right: 10px;
+    top: 0;
+    bottom: 0;
+}
+.c3-input-r {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 18px;
+}
+/* A caption inside the frame, before the typed text. */
+.c3-input-prefix {
+    display: none;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0 0 0 var(--c3-space-inset);
+    -unity-text-align: middle-left;
+    color: var(--c3-text-label);
+    -unity-font-definition: url('../../Fonts/LibertinusSerif-Regular.otf');
+}
+.c3-input-prefixed .c3-input-prefix { display: flex; }
+.c3-input .c3-input-field { margin: 0; padding: 0; }
+.c3-input .c3-input-field,
+.c3-input .c3-input-field > .unity-base-field__input {
+    height: 22px;
+    min-height: 22px;
+    flex-grow: 1;
+    align-self: stretch;
+}
+.c3-input .unity-text-field__input,
+.c3-input .unity-text-field__input:focus {
+    height: 22px;
+    min-height: 22px;
+    margin: 0;
+    padding: 0 var(--c3-space-inset);
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--c3-text-light);
+    --unity-cursor-color: var(--c3-text-light);
+    --unity-selection-color: rgba(130, 101, 60, 0.65);
+    -unity-font-definition: url('../../Fonts/LibertinusSerif-Regular.otf');
+}
+.c3-input-prefixed .unity-text-field__input,
+.c3-input-prefixed .unity-text-field__input:focus { padding-left: var(--c3-space-tight); }
+/* A disabled input greys its text, as in the original. */
+.c3-input .unity-text-field__input:disabled { color: var(--c3-text-disabled); }

@@ -1,0 +1,11 @@
+{
+  "id": "vanilla",
+  "name": "Cossacks 3",
+  "version": "1.0.0",
+  "core": true,
+  "dependencies": { "api": "^1" },
+  "gameplay": {},
+  "assets": {
+    "side": "common"
+  }
+}

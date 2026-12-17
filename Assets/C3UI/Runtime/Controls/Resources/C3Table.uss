@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-table {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+/* The header row (C3Size.Header) and its rule: C3Table.HeadingHeight. */
+.c3-table-heading { height: 34px; flex-shrink: 0; }
+/* Without a header the columns still measure the rows' widths. */
+.c3-table-without-header .c3-table-heading { height: 0; visibility: hidden; }
+.c3-table-header-columns { height: var(--c3-size-header); flex-direction: row; flex-shrink: 0; }
+.c3-table-header-slot, .c3-table-cell {
+    min-width: 0;
+    overflow: hidden;
+    justify-content: center;
+    padding: 0 var(--c3-space-inset);
+}
+.c3-table-header-slot .unity-label {
+    margin: 0;
+    padding: 0;
+    height: var(--c3-size-line);
+    font-size: 16px;
+    white-space: nowrap;
+    -unity-text-align: middle-left;
+}
+.c3-table-header-skin { position: absolute; top: 0; height: var(--c3-size-header); }
+.c3-table-header-cap { position: absolute; right: 0; top: 0; bottom: 0; width: 19px; }
+.c3-table-header-rule { position: absolute; left: 0; right: 0; bottom: 0; }
+.c3-table-paint { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.c3-table-skin { position: absolute; top: 0; bottom: 0; }
+.c3-table-divider { position: absolute; top: 0; bottom: 0; width: 4px; }
+.c3-table-spacer { width: 4px; flex-shrink: 0; }
+.c3-table-scroll { flex-grow: 1; min-width: 0; min-height: 0; }
+.c3-table-cells { flex-direction: row; flex-shrink: 0; }
+.c3-table-cell { padding-top: var(--c3-space-hairline); padding-bottom: var(--c3-space-hairline); }
+/* Rows are the original's list items: serif12. */
+.c3-table-cell > .unity-label {
+    color: var(--c3-text-list);
+    min-height: 0;
+    height: var(--c3-size-line);
+    margin: 0;
+    padding: 0;
+    font-size: var(--c3-font-12);
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+}
+.c3-table-row-mark { position: absolute; left: 0; right: 0; }
+.c3-table-row-hover-background, .c3-table-row-selected-background { display: none; }
+.c3-table-row-hovered > .c3-table-row-hover-background { display: flex; }
+.c3-table-row-mark.c3-table-row-selected > .c3-table-row-selected-background { display: flex; }
+.c3-table-static .c3-table-row-hovered > .c3-table-row-hover-background { display: none; }

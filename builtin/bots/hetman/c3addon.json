@@ -1,0 +1,42 @@
+{
+  "id": "hetman",
+  "name": "Hetman",
+  "version": "1.0.0",
+  "dependencies": { "api": "^1.1" },
+  "bots": {
+    "types": [
+      {
+        "id": "easy",
+        "name": "Easy",
+        "nameKey": "ui.bot.easy",
+        "missionDifficulty": 0
+      },
+      {
+        "id": "normal",
+        "name": "Normal",
+        "nameKey": "difficulty.1",
+        "default": true,
+        "missionDifficulty": 1
+      },
+      {
+        "id": "hard",
+        "name": "Hard",
+        "nameKey": "difficulty.2",
+        "missionDifficulty": 2
+      },
+      {
+        "id": "very-hard",
+        "name": "Very Hard",
+        "nameKey": "difficulty.3",
+        "missionDifficulty": 3
+      },
+      {
+        "id": "impossible",
+        "name": "Impossible",
+        "nameKey": "difficulty.4",
+        "missionDifficulty": 4
+      }
+    ],
+    "options": { "trace": "0" }
+  }
+}

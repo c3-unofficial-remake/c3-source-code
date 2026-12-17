@@ -1,0 +1,16 @@
+<!-- Newtonsoft binds these match report types and their enum members at run time. -->
+<linker>
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="C3Lobby.C3MatchReportEvent" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportKind" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportReporter" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportReporterType" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportMap" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportSettings" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportSettingsConverter" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportRulesConverter" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportPlayer" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportOutcome" preserve="all"/>
+    <type fullname="C3Lobby.C3MatchReportEndReason" preserve="all"/>
+  </assembly>
+</linker>

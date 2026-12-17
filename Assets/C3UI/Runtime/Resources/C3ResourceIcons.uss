@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* A built mine's count in its HUD column (C3ResourceIconsElement): the
+   tooltip's frame and text, its bottom middle on the column's next spot. */
+.c3-mine-count {
+    position: absolute;
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 11px;
+    translate: -50% -100%;
+    transform-origin: 50% 100%;
+}
+.c3-mine-count > .unity-label {
+    margin: 0;
+    padding: 0;
+    color: var(--c3-text-light);
+    font-size: var(--c3-font-13);
+    -unity-font-definition: url('../Fonts/LibertinusSerif-Regular.otf');
+}
+.c3-mine-count > .c3-mine-count-coming {
+    color: var(--c3-text-production);
+}
+.c3-mine-count > .c3-mine-count-peasant {
+    width: 24px;
+    height: 24px;
+    margin: -3px 5px -3px -3px;
+}
+
+/* A building's research or production and a transport's passengers over
+   them, at the mine count's size: its frame, padding, 24px icon and text. */
+.c3-status-badge {
+    position: absolute;
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 11px;
+    translate: -50% -100%;
+    transform-origin: 50% 100%;
+}
+.c3-status-badge-main {
+    flex-direction: column;
+    align-items: center;
+    margin: -3px 0 -3px -3px;
+}
+.c3-status-badge-icon {
+    width: 24px;
+    height: 24px;
+}
+.c3-status-badge-main > .c3-unit-meter-framed {
+    width: 24px;
+    height: 5px;
+}
+.c3-status-badge-repeat,
+.c3-status-badge-stall {
+    width: 18px;
+    height: 18px;
+    margin-left: 4px;
+}
+.c3-status-badge-passenger {
+    width: 24px;
+    height: 24px;
+    margin: -3px 3px -3px -3px;
+}
+.c3-status-badge > .unity-label {
+    margin: 0 0 0 5px;
+    padding: 0;
+    color: var(--c3-text-light);
+    font-size: var(--c3-font-13);
+    -unity-font-definition: url('../Fonts/LibertinusSerif-Regular.otf');
+}
+.c3-status-badge > .c3-status-badge-count {
+    margin: 0 8px 0 0;
+}
+.c3-status-badge > .c3-status-badge-queued {
+    color: var(--c3-text-production);
+}
+/* A ferry's '+K' coming and '/M' seats run on from the count before them,
+   as the mine count's do. */
+.c3-status-badge > .c3-status-badge-coming {
+    margin-left: 0;
+    color: var(--c3-text-production);
+}
+.c3-status-badge > .c3-status-badge-type-coming {
+    margin: 0 8px 0 0;
+}
+.c3-status-badge > .c3-status-badge-count-coming {
+    margin-right: 0;
+}
+.c3-status-badge > .c3-status-badge-seats {
+    margin-left: 0;
+}

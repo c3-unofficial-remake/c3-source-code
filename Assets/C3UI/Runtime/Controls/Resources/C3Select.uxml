@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <c3:C3Image name="background"
+                 class="c3-fill"
+                 source="hud-material://combobox.background.2" />
+    <ui:Label name="value" class="c3-select-value" />
+    <c3:C3Image name="arrow"
+                 class="c3-select-arrow"
+                 source="hud-material://combobox.btn.normal" />
+</ui:UXML>

@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-resource-transfer-dialog {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+.c3-resource-transfer-dialog .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+}
+
+#header > .c3-skin-header-slot { justify-content: space-between; }
+#header .c3-skin-header-title { padding: 0 0 0 var(--c3-space-inset); height: var(--c3-size-row); font-size: 17px; }
+#header #close { margin-right: var(--c3-space-inset); }
+
+/* The rails between the panes are 3px, narrower than the frame's sides. */
+#panes > .c3-rule-vertical,
+#recipients-scroll .c3-scroll-view-vertical-rail > .c3-rule-vertical { width: 3px; min-width: 3px; max-width: 3px; }
+#recipients-scroll { width: 223px; flex-shrink: 0; }
+#recipients-scroll .c3-selectable-list-heading { height: var(--c3-size-line); padding-left: var(--c3-space-inset); }
+#recipients .c3-table-row-mark { left: 0; right: 0; }
+#recipients-scroll .transfer-group-later { margin-top: var(--c3-space-inset); }
+.transfer-recipient { height: var(--c3-size-row); padding-left: var(--c3-space-inset); }
+.transfer-recipient-flag { width: var(--c3-size-flag-width); height: var(--c3-size-flag-height); flex-shrink: 0; }
+.transfer-recipient .unity-label { font-size: 16px; color: var(--c3-text-list); }
+
+#resource-tiles, #amount-row { margin-top: var(--c3-space-tight); }
+#amount-heading { margin-top: var(--c3-space-block); }
+.c3-resource-transfer-dialog .transfer-caption { height: var(--c3-size-line); font-size: 15px; color: var(--c3-text-secondary); }
+
+.transfer-resource {
+    width: 80px;
+    height: 96px;
+    /* The icon sits 10px below the outer edge, border included. */
+    padding-top: 9px;
+    align-items: center;
+    border-width: 1px;
+    border-radius: 3px;
+    border-color: rgba(242, 221, 189, 0.18);
+    background-color: rgba(0, 0, 0, 0.28);
+}
+.transfer-resource-icon { width: 40px; height: 40px; margin-bottom: var(--c3-space-hairline); }
+.transfer-resource .unity-label { width: 78px; -unity-text-align: middle-center; }
+.transfer-resource .transfer-resource-name { height: var(--c3-size-line); font-size: 15px; color: var(--c3-text-secondary); }
+.transfer-resource .transfer-resource-stock { height: 22px; margin-top: -1px; font-size: 16px; color: var(--c3-text-label); }
+.transfer-resource-selected {
+    padding-top: 8px;
+    border-width: 2px;
+    border-color: rgb(242, 173, 64);
+    background-color: rgba(242, 173, 64, 0.14);
+}
+.transfer-resource-selected .unity-label { width: 76px; }
+.transfer-resource-selected .transfer-resource-name { color: var(--c3-text-bright); }
+.transfer-resource-empty {
+    border-color: rgba(242, 221, 189, 0.09);
+    background-color: rgba(0, 0, 0, 0.14);
+}
+.transfer-resource-empty > .transfer-resource-icon { -unity-background-image-tint-color: var(--c3-disabled-tint); }
+.transfer-resource-empty .transfer-resource-stock { color: var(--c3-text-secondary); }
+
+#amount-slider .unity-base-slider__tracker { left: 7px; right: 8px; }
+
+.c3-resource-transfer-dialog .transfer-summary { height: var(--c3-size-row); font-size: 17px; color: var(--c3-text-label); }
+/* Fades out slowly; showing it again is instant. */
+.c3-resource-transfer-dialog .transfer-sent {
+    flex-grow: 1;
+    font-size: 17px;
+    color: var(--c3-text-value);
+    opacity: 0;
+    transition: opacity 0.6s ease-in;
+}
+.c3-resource-transfer-dialog .transfer-sent.transfer-sent-shown { opacity: 1; transition-duration: 0s; }

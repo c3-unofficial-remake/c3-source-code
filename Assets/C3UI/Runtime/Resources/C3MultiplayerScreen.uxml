@@ -1,0 +1,106 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls" xmlns:menu="C3UI.Screens.Menu">
+    <ui:Style src="C3MultiplayerScreen.uss" />
+    <!-- Two loading portraits side by side, each filling its half's height,
+         then a shade and a vignette over them. -->
+    <ui:VisualElement name="background" class="c3-fill c3-multiplayer-background" picking-mode="Ignore">
+        <ui:VisualElement class="c3-multiplayer-portrait">
+            <c3:C3Image class="c3-multiplayer-portrait-art" source="hud-material://progressbar6" background-size="Stretch" />
+        </ui:VisualElement>
+        <ui:VisualElement class="c3-multiplayer-portrait">
+            <c3:C3Image class="c3-multiplayer-portrait-art" source="hud-material://progressbar7" background-size="Stretch" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="seam" class="c3-multiplayer-seam" picking-mode="Ignore" />
+    <ui:VisualElement class="c3-fill c3-multiplayer-shade" picking-mode="Ignore" />
+    <ui:VisualElement name="vignette" class="c3-fill" picking-mode="Ignore" />
+    <!-- The window's visible frame fills the workspace Fit places; a room takes its place. -->
+    <ui:VisualElement name="workspace" class="c3-multiplayer-workspace">
+        <c3:C3Modal name="window" design-size="1640,1040" show-close="false" style="background-color: transparent;">
+            <c3:C3Flex name="main" gap="Gap" grow="1" shrink="1" style="min-height: 0;">
+                <c3:C3Flex name="heading" direction="Row" align="Center" gap="Gap" style="min-height: 45px;">
+                    <c3:C3Input name="search" style="width: 248px;" />
+                    <c3:C3Checkbox name="hide-full" label="Hide full rooms" value="true" />
+                    <c3:C3Checkbox name="hide-password" label="Hide password-protected" />
+                    <ui:VisualElement style="flex-grow: 1;" />
+                    <ui:Label name="rooms-shown" class="c3-multiplayer-count" />
+                </c3:C3Flex>
+                <c3:C3Flex name="filters" direction="Row" gap="Panel">
+                    <c3:C3Select name="map-type" />
+                    <c3:C3Select name="map-size" />
+                    <c3:C3Select name="resources" />
+                    <c3:C3Select name="peace" />
+                    <c3:C3Select name="player-count" />
+                </c3:C3Flex>
+                <c3:C3Metal style="flex-grow: 1; min-height: 0;">
+                    <c3:C3Table name="rooms" class="c3-multiplayer-rooms" selectable="true" style="flex-grow: 1;" />
+                </c3:C3Metal>
+                <c3:C3Flex name="bottom-bar" direction="Row" align="Center" justify="SpaceBetween" style="height: 45px; flex-shrink: 0;">
+                    <c3:C3Button name="create" caption="@menu.btn.createroom" size="Medium" />
+                    <c3:C3Flex name="actions" direction="Row" gap="Block">
+                        <ui:VisualElement name="watch-hint">
+                            <c3:C3Button name="watch" caption="@ui.load_game.watch" size="Medium" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="join-hint">
+                            <c3:C3Button name="join" caption="@menu.btn.joinroom" size="Medium" checked="true" />
+                        </ui:VisualElement>
+                    </c3:C3Flex>
+                </c3:C3Flex>
+            </c3:C3Flex>
+        </c3:C3Modal>
+        <c3:C3Flex name="connecting" class="c3-fill" align="Center" justify="Center" style="display: none;">
+            <c3:C3Paper name="connection-paper" style="flex-shrink: 0;">
+                <c3:C3Flex gap="Block" align="Center" justify="Center" grow="1" padding="Panel">
+                    <ui:Label name="connection-message" class="c3-multiplayer-state-title" />
+                    <c3:C3Button name="connection-retry" caption="@ui.reconnect.reconnect" size="Medium" style="display: none;" />
+                </c3:C3Flex>
+            </c3:C3Paper>
+        </c3:C3Flex>
+        <c3:C3Flex name="sign-in" class="c3-fill" align="Center" justify="Center" style="display: none;">
+            <c3:C3Paper name="sign-in-paper" style="width: 640px; flex-shrink: 0;">
+                <c3:C3Flex name="sign-in-layout" gap="Block" align="Center" justify="Center" grow="1" padding="Block">
+                    <ui:Image name="sign-in-art" scale-mode="ScaleToFit" style="display: none; width: 576px; flex-shrink: 0;" />
+                    <ui:Label name="sign-in-message" />
+                    <ui:Label name="sign-in-code" enable-rich-text="false" style="display: none;" />
+                    <ui:Label name="sign-in-error" class="c3-multiplayer-dialog-error" />
+                    <c3:C3Button name="sign-in-start" caption="@ui.multiplayer.sign_in" size="Medium" />
+                    <c3:C3Flex name="sign-in-waiting" direction="Row" gap="Panel">
+                        <c3:C3Button name="sign-in-cancel" caption="@btn.cancel" size="Medium" />
+                        <c3:C3Button name="sign-in-open" caption="@ui.multiplayer.sign_in_open" size="Medium" />
+                    </c3:C3Flex>
+                </c3:C3Flex>
+            </c3:C3Paper>
+        </c3:C3Flex>
+    </ui:VisualElement>
+    <menu:C3Sidebar name="sidebar">
+        <!-- The groups centre between the remake mark and the panel bottom, as
+             the main menu's stack does. The room card keeps its place while
+             hidden, so the buttons stay put when the player enters a room. -->
+        <c3:C3Flex name="nav" grow="1" justify="Center" align="Center" padding="Screen None None">
+            <c3:C3Flex name="nav-groups" gap="Section" align="Center">
+                <c3:C3Flex name="nav-buttons" gap="Block" align="Center">
+                    <c3:C3Button name="current-mode" caption="@ui.multiplayer.online" size="Large" checked="true" />
+                    <c3:C3Button name="refresh" caption="@ui.lobby.btn.refresh" size="Medium" />
+                    <c3:C3Button name="join-ip" caption="@ui.multiplayer.join_ip" size="Medium" />
+                    <c3:C3Button name="account" size="Medium" style="display: none;" />
+                    <c3:C3Button name="sign-out" caption="@ui.multiplayer.sign_out" size="Medium" style="display: none;" />
+                </c3:C3Flex>
+                <!-- The room the player is in, while browsing other rooms. -->
+                <c3:C3Flex name="room-card" gap="Inset" align="Center" style="visibility: hidden;">
+                    <ui:Label name="room-name" class="c3-multiplayer-room-name" />
+                    <c3:C3Button name="return-room" caption="@ui.multiplayer.return_to_room" size="Medium" />
+                    <c3:C3Button name="leave-room" caption="@customgame.btn.leaveroom" size="Medium" />
+                </c3:C3Flex>
+                <c3:C3Flex name="footer-buttons" gap="Block" align="Center">
+                    <c3:C3Button name="switch-mode" caption="@ui.multiplayer.title" size="Medium" />
+                    <c3:C3Button name="settings" caption="@menu.btn.settings" size="Medium" />
+                    <c3:C3Button name="addons" caption="@ui.settings.category.addons" size="Medium" />
+                    <c3:C3Button name="back" caption="@menu.btn.backtomainmenu" size="Large" />
+                </c3:C3Flex>
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </menu:C3Sidebar>
+    <ui:VisualElement name="community-slot" class="c3-multiplayer-chat-slot" style="display: none;" />
+</ui:UXML>

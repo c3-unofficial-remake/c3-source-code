@@ -1,0 +1,31 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls" xmlns:hud="C3UI.Controls.Hud">
+    <!-- Collapsed: one line with the last message. -->
+    <c3:C3Metal name="chat-strip" class="c3-multiplayer-chat-strip">
+        <c3:C3Skin style="flex-grow: 1;">
+            <c3:C3Flex direction="Row" align="Center" gap="Gap" padding="None Tight None Inset" grow="1">
+                <ui:Label name="last-message" class="c3-multiplayer-chat-line" enable-rich-text="false" style="flex-grow: 1; flex-shrink: 1;" />
+                <ui:Label name="strip-summary" class="c3-multiplayer-chat-line" />
+                <c3:C3ArtButton name="expand" art="unexpand" />
+            </c3:C3Flex>
+        </c3:C3Skin>
+    </c3:C3Metal>
+    <!-- Expanded: the history and input, who is online on the right. -->
+    <c3:C3Metal name="chat-drawer" class="c3-multiplayer-chat-drawer" style="display: none;">
+        <c3:C3SkinHeader name="drawer-header">
+            <c3:C3Flex direction="Row" align="Center" gap="Gap" padding="None Tight None Inset" grow="1">
+                <ui:Label name="drawer-summary" class="c3-multiplayer-chat-line" style="flex-grow: 1;" />
+                <c3:C3ArtButton name="collapse" art="expand" />
+            </c3:C3Flex>
+        </c3:C3SkinHeader>
+        <c3:C3Rule />
+        <c3:C3Flex direction="Row" grow="1" shrink="1" style="min-height: 0;">
+            <hud:C3HudChat name="community-chat" persistent="true" show-caption="false"
+                           style="flex-grow: 1; flex-shrink: 1; min-width: 0;" />
+            <c3:C3Rule orientation="Vertical" />
+            <c3:C3ScrollView name="online-players-scroll" style="width: 348px; flex-shrink: 0; min-height: 0;" />
+        </c3:C3Flex>
+    </c3:C3Metal>
+</ui:UXML>

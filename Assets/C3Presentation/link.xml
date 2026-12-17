@@ -1,0 +1,15 @@
+<!-- Newtonsoft binds the Discord IPC messages at run time. -->
+<linker>
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="C3Presentation.C3DiscordHandshake" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordCommand" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordActivityArguments" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordActivityPayload" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordActivityAssets" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordActivityTimestamps" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordActivityParty" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordActivityButton" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordAnswer" preserve="all"/>
+    <type fullname="C3Presentation.C3DiscordError" preserve="all"/>
+  </assembly>
+</linker>

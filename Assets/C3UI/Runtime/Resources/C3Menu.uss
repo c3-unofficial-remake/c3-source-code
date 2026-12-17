@@ -1,0 +1,225 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-main-menu,
+.c3-in-game-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--c3-text-label);
+    -unity-font-definition: url('../Fonts/LibertinusSerif-Regular.otf');
+}
+
+.c3-main-menu { background-color: rgb(12, 9, 7); }
+.c3-main-menu-background,
+.c3-main-menu-shade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+.c3-main-menu-shade { background-color: rgba(6, 4, 3, .22); }
+
+/* Large buttons fill the 235px column. */
+.c3-main-menu #stack .c3-button-size-large { width: 235px; min-width: 235px; max-width: 235px; }
+/* Buttons are single-line; localized captions must not wrap inside the art. */
+.c3-main-menu .c3-button-caption { white-space: nowrap; }
+.c3-main-menu .c3-button:focus > .c3-button-normal { opacity: 0; }
+.c3-main-menu .c3-button:focus > .c3-button-hover { display: flex; }
+.c3-main-menu-status {
+    width: 340px;
+    color: var(--c3-text-notice);
+    font-size: var(--c3-font-10);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+
+.c3-main-menu > .c3-main-menu-rejoin {
+    position: absolute;
+    top: var(--c3-space-screen);
+    right: var(--c3-space-screen);
+    transform-origin: right top;
+}
+.c3-main-menu > .c3-main-menu-rejoin .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+.c3-main-menu-rejoin .unity-label.c3-main-menu-rejoin-title { font-size: 20px; }
+.c3-main-menu-rejoin .unity-label.c3-main-menu-rejoin-description { font-size: 15px; }
+.c3-main-menu-rejoin .unity-label.c3-main-menu-rejoin-details { font-size: 13px; opacity: .7; }
+.c3-main-menu > .c3-main-menu-rejoin .c3-button .unity-label { -unity-text-align: middle-center; }
+
+/* Over the match, which stays in view: the HUD dims the world under it. */
+.c3-in-game-menu-covered > #panel,
+.c3-in-game-menu-covered > #match-rules { display: none; }
+/* Title, then the groups 11px under it; the groups' own gaps come from the scale. */
+.c3-in-game-menu #layout { padding: 9px 0; flex-shrink: 0; }
+.c3-in-game-menu #actions { margin-top: 11px; flex-shrink: 0; }
+.c3-in-game-menu #match-speed .c3-select-value { color: var(--c3-text-list); }
+.c3-in-game-menu-title {
+    width: 262px; height: 32px; margin: 0; padding: 0;
+    font-size: var(--c3-font-21); text-shadow: var(--c3-shadow-header); -unity-text-align: middle-center;
+}
+
+/* The match rules: two columns of the room's rule rows on a skin, at the
+   Custom Game rule panel's widths (C3CustomGameV2.uss: 160px values). */
+.c3-match-rules { position: absolute; transform-origin: 0 0; }
+/* The frame shrinks to the height the menu leaves it; the rows scroll. */
+.c3-match-rules > .c3-metal, .c3-match-rules > .c3-metal > .c3-slot, #match-rules-body { flex-shrink: 1; min-height: 0; }
+/* Folded, the title and its fold button alone (C3HudLayout.uss, #replay-players). */
+#match-rules-header .c3-skin-header-slot { padding-right: 8px; }
+#match-rules-fold { margin-right: 6px; }
+.c3-match-rules-columns { flex-direction: row; align-items: flex-start; padding: var(--c3-space-gap) 0 var(--c3-space-inset); }
+.c3-match-rules-column { margin: 0 var(--c3-space-block); }
+/* The Map section over the rule columns, its gap above as theirs; its two columns as the rules lay theirs. */
+.c3-match-rules-map { padding-top: var(--c3-space-gap); }
+.c3-match-rules-map-columns { flex-direction: row; align-items: flex-start; }
+.c3-match-rules-row > .c3-input.c3-match-rules-value { height: 22px; }
+.unity-label.c3-match-rules-note { margin: 0; padding: 0; white-space: normal; font-size: var(--c3-font-10); color: var(--c3-text-caption); }
+/* The gap splits above and below, so the text centres in its pitch. */
+.c3-match-rules-row { flex-direction: row; align-items: center; height: var(--c3-size-row); margin: var(--c3-space-hairline) 0; }
+.c3-match-rules-row > .unity-label { padding: 0; }
+.c3-match-rules-row > .unity-label.c3-match-rules-value { margin: 0; width: 160px; flex-shrink: 0; color: var(--c3-text-list); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-match-rules-row > .unity-label.c3-match-rules-value.c3-setting-changed { color: var(--c3-text-value); }
+.c3-match-rules-row > .c3-select.c3-match-rules-value { width: 160px; }
+.c3-in-game-menu-status {
+    margin: 11px 2px 0;
+    font-size: 13px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+.c3-in-game-menu-version {
+    margin: 11px 2px 0;
+    font-size: var(--c3-font-10);
+    -unity-text-align: middle-center;
+}
+
+/* A small dialog's paper: the original's serif21 header with the light
+   1,2 shadow over a serif13 body. */
+.c3-confirm-dialog {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, .65);
+    -unity-font-definition: url('../Fonts/LibertinusSerif-Regular.otf');
+}
+/* Title and message wrap at the width of the button row (C3ConfirmDialog). */
+.c3-confirm-dialog .unity-label.c3-confirm-dialog-title,
+.c3-confirm-dialog .unity-label.c3-confirm-dialog-message {
+    width: 294px;
+    margin: 0;
+    padding: 0;
+    color: var(--c3-text-ink);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+.c3-confirm-dialog .unity-label.c3-confirm-dialog-title { font-size: var(--c3-font-21); text-shadow: var(--c3-shadow-header); }
+.c3-confirm-dialog .unity-label.c3-confirm-dialog-message { font-size: var(--c3-font-13); }
+.c3-confirm-dialog .c3-checkbox > .unity-toggle__label { color: var(--c3-text-ink); font-size: var(--c3-font-13); }
+
+/* Every small dialog: one row of stock buttons, destructive left, Cancel,
+   the primary action rightmost. */
+.c3-confirm-dialog-buttons { flex-direction: row; align-items: center; }
+.c3-confirm-dialog-buttons > .c3-button { margin: 0 var(--c3-space-inset); }
+
+/* The match result paper: serif21 in its own brown, unshadowed, as in the
+   original. */
+.c3-confirm-dialog.c3-match-result .unity-label.c3-confirm-dialog-title,
+.c3-confirm-dialog.c3-match-result .unity-label.c3-confirm-dialog-message {
+    color: var(--c3-text-ink-result);
+    text-shadow: initial;
+}
+/* A cheats match's tag: over the paper's top-right corner, taking no room. */
+.c3-match-result-cheats { position: absolute; top: 0; right: 0; }
+/* The logo's art leaves the bottom of its box empty: the mark rises into it. */
+/* In-mission dialog framed in the metallic bamboo border around parchment:
+   centered portrait, left-aligned dark crimson-brown body text, centered dark
+   ink answers that brighten only on hover. The window is a 544px column plus
+   41px of frame on each side; the paper lies 20px inside the window's edge,
+   so the column starts 21px inside the paper, and the text and the answers
+   keep 16px inside the column: the text is 512px wide, 57px from the
+   window's edge. A scrollbar stands beside the column, in the margin, 16px
+   clear of the text (C3MissionDialog). */
+.c3-mission-dialog { background-color: rgba(0, 0, 0, .35); }
+.c3-mission-dialog-window {
+    position: relative;
+    width: 626px;
+    max-width: 92%;
+    min-height: 220px;
+    padding: 20px;
+}
+.c3-mission-dialog-backing {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    right: 14px;
+    bottom: 14px;
+    background-color: rgb(0, 0, 0);
+}
+.c3-mission-dialog .c3-mission-dialog-paper { width: auto; flex-grow: 1; flex-shrink: 1; min-height: 0; padding: 16px 21px 10px 21px; }
+.c3-mission-dialog-portrait {
+    width: 240px;
+    height: 156px;
+    align-self: center;
+    flex-shrink: 0;
+    margin: 8px 0 4px 0;
+}
+.c3-mission-dialog-scroll { flex-shrink: 1; min-width: 0; min-height: 0; }
+.c3-mission-dialog .unity-label.c3-mission-dialog-message {
+    width: auto;
+    margin: 0;
+    padding: 0 16px;
+    color: rgb(89, 0, 0);
+    font-size: var(--c3-font-13);
+    white-space: normal;
+    -unity-text-align: upper-left;
+}
+.c3-mission-dialog-answers { flex-direction: column; align-items: stretch; flex-shrink: 0; margin-top: auto; padding: 12px 16px 0 16px; }
+.c3-controls .c3-mission-dialog .c3-mission-dialog-answer,
+.c3-mission-dialog .c3-mission-dialog-answer {
+    min-height: 24px;
+    margin: 4px 0;
+    padding: 4px 12px;
+    border-width: 0;
+    background-color: transparent;
+    justify-content: center;
+    align-items: center;
+}
+.c3-mission-dialog .c3-mission-dialog-answer > .c3-fill { display: none; }
+.c3-controls .c3-mission-dialog .c3-mission-dialog-answer > .c3-button-caption,
+.c3-mission-dialog .c3-mission-dialog-answer > .c3-button-caption {
+    position: relative;
+    color: rgb(50, 25, 0);
+    font-size: var(--c3-font-13);
+    white-space: normal;
+    -unity-text-align: middle-center;
+    text-shadow: none;
+}
+.c3-controls .c3-mission-dialog .c3-mission-dialog-answer:hover > .c3-button-caption,
+.c3-mission-dialog .c3-mission-dialog-answer:hover > .c3-button-caption {
+    color: rgb(238, 238, 238);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
+}
+.c3-controls .c3-mission-dialog .c3-mission-dialog-answer:active > .c3-button-caption,
+.c3-mission-dialog .c3-mission-dialog-answer:active > .c3-button-caption {
+    color: rgb(50, 25, 0);
+    text-shadow: none;
+}
+.c3-controls .c3-mission-dialog .c3-mission-dialog-answer:disabled > .c3-button-caption,
+.c3-mission-dialog .c3-mission-dialog-answer:disabled > .c3-button-caption {
+    color: rgb(85, 85, 85);
+    text-shadow: none;
+}

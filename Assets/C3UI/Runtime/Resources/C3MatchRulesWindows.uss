@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* The random nation pool and match restrictions windows (C3MatchRulesWindows) and their room rows. */
+.c3-match-rules-window { position: absolute; flex-shrink: 0; }
+/* A titled window sits over the screen, which it darkens a little. */
+.c3-match-rules-overlay { left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0.35); }
+.c3-match-rules-window #list-skin, .c3-match-rules-window #list { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
+/* The nation select at its own width, the search at the strip's end. */
+#restrictions-nation, #restrictions-unit { width: 200px; flex-shrink: 0; }
+#match-restrictions #restrictions-nation-strip > #search { width: 160px; flex-shrink: 0; }
+.c3-match-rules-strip-label, .c3-match-rules-name, .c3-match-rules-count, .c3-match-rules-summary {
+    margin: 0; padding: 0; -unity-text-align: middle-left;
+}
+.c3-match-rules-summary { -unity-text-align: middle-right; }
+/* The locks, one under the other, each on one line. */
+#pool-lock .c3-checkbox { min-width: 0; }
+#pool-lock .unity-toggle__label { white-space: nowrap; }
+#nation-pool-error, #restrictions-too-large {
+    flex-shrink: 0; margin: 0; padding: var(--c3-space-tight) var(--c3-space-inset);
+    color: var(--c3-text-negative); white-space: normal;
+}
+/* The Game rules heading's Restrictions: its label sized by its text. */
+.c3-skin-header #restrictions-row > .unity-base-field__label { width: auto; min-width: 0; margin-right: var(--c3-space-inset); }
+.c3-skin-header #restrictions-row > .c3-match-rules-value { width: auto; padding-left: 0; }
+.c3-skin-header #restrictions-row > .c3-match-rules-value > .unity-label { flex-grow: 0; }
+/* A box without a label. */
+.c3-match-rules-allowed > .unity-toggle__label { display: none; }
+/* The limit box under an icon: the input art is cut at its edge, as the cheats stock boxes are (C3Cheats.uss). */
+.c3-match-rules-limit { width: 46px; }
+.c3-match-rules-limit .c3-input-skin { overflow: hidden; }
+.c3-match-rules-limit .c3-input-m { display: none; }
+.c3-match-rules-limit .unity-base-text-field__input { -unity-text-align: middle-center; }
+/* The original's 40px icon art; a banned item's is dimmed. */
+.c3-match-rules-icon { width: 40px; height: 40px; flex-shrink: 0; }
+.c3-match-rules-icon.c3-match-rules-banned { opacity: 0.35; }
+/* Every name takes the same share, so the boxes and limits line up. */
+.c3-match-rules-item-name {
+    margin: 0; padding: 0; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; white-space: normal;
+    color: var(--c3-text-list); -unity-text-align: middle-left;
+}
+.c3-match-rules-item-name.c3-match-rules-banned { color: var(--c3-text-disabled); }
+/* A unique chain's name over the line naming its nations. */
+.c3-match-rules-named { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; justify-content: center; }
+.c3-match-rules-named > .c3-match-rules-item-name { flex-grow: 0; flex-basis: auto; }
+.c3-match-rules-nations {
+    margin: 0; padding: 0; font-size: 14px; color: var(--c3-text-value); -unity-text-align: middle-left;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* The room's own rows: the rule selects' label, then their 160px trigger
+   column and its value text (C3CustomGameV2.uss, C3NativeControls.uss). */
+#nation-pool-header { flex-direction: row; align-items: center; flex-grow: 1; width: 100%; }
+#nation-pool-header > .c3-match-rules-name { flex-grow: 1; flex-shrink: 0; }
+/* The pool's count as a badge, "15/21", whole in every language; the words are its tooltip's. */
+#nation-pool-summary {
+    margin: 0 var(--c3-space-tight) 0 var(--c3-space-inset); padding: 0; flex-shrink: 0; white-space: nowrap;
+    color: var(--c3-text-list); -unity-text-align: middle-right;
+}
+#nation-pool-summary.c3-match-rules-restricted { color: var(--c3-text-value); }
+.c3-match-rules-rule { flex-direction: row; align-items: center; height: var(--c3-size-row); }
+.c3-match-rules-value {
+    flex-direction: row; align-items: center; justify-content: space-between;
+    width: 160px; flex-shrink: 0; height: var(--c3-size-row); padding: 1px var(--c3-space-tight) 1px var(--c3-space-inset);
+}
+.c3-match-rules-value > .unity-label {
+    margin: 0; padding: 0; flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 16px; color: var(--c3-text-list);
+    -unity-text-align: middle-left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.c3-match-rules-value > .c3-icon-button { margin: 0 0 0 var(--c3-space-tight); }
+.c3-match-rules-value > .c3-checkbox { margin-left: auto; }
+.c3-match-rules-window #list-skin > .c3-slot { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+/* The old layout's field list: label and value half and half, as its selects (C3CustomGameScreen.uss). */
+.c3-custom-game #fields .c3-match-rules-value { width: auto; flex-grow: 1; flex-basis: 0; }
+/* An upgrade's building: its icon and name on a header between rules; the targets' icons smaller. */
+/* The icon an inset in from the bar's edge and an inset from its title. */
+.c3-match-rules-heading-icon { width: 26px; height: 26px; flex-shrink: 0; margin: 0 0 0 var(--c3-space-inset); align-self: center; }
+.c3-match-rules-heading .c3-skin-header-title { padding-left: var(--c3-space-inset); }
+.c3-match-rules-heading .c3-match-rules-summary { margin-right: var(--c3-space-gap); }
+.c3-match-rules-target { width: 28px; height: 28px; flex-shrink: 0; }
+.c3-match-rules-heading .c3-skin-header-title { color: var(--c3-text-value); }
+/* The targets clear of the box: with the cell's own gap, a Gap apart. */
+.c3-match-rules-targets { margin-right: var(--c3-space-inset); }
+/* A chain's level: its value over its box, a box apart from the next. */
+.c3-match-rules-level { width: var(--c3-space-screen); flex-shrink: 0; margin-left: var(--c3-space-tight); }
+.c3-match-rules-level-value { margin: 0; padding: 0; font-size: 14px; color: var(--c3-text-list); -unity-text-align: middle-center; }
+.c3-match-rules-level-value.c3-match-rules-banned { color: var(--c3-text-disabled); }
+/* An expanded upgrade's targets: a group's name, then its icons at their own size, wrapping. */
+.c3-match-rules-group { margin: 0; padding: 0; height: var(--c3-size-line); color: var(--c3-text-value); -unity-text-align: middle-left; }
+.c3-match-rules-group-icons { flex-direction: row; flex-wrap: wrap; }
+.c3-match-rules-grid-icon { width: 40px; height: 40px; margin: var(--c3-space-hairline); flex-shrink: 0; }
+.c3-match-rules-targets > .c3-art-button { margin-left: var(--c3-space-tight); }
+#restrictions-too-large { flex-shrink: 1; padding: 0 var(--c3-space-inset); }

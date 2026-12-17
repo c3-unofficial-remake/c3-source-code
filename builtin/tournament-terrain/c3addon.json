@@ -1,0 +1,9 @@
+{
+  "id": "tournament-terrain",
+  "name": "Renaissance tournament maps",
+  "version": "1.0.0",
+  "adapts": "workshop-3398700006",
+  "dependencies": { "api": "^1", "classic": "^1" },
+  "entry": { "server": "server.luau" },
+  "texts": {}
+}

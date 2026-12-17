@@ -1,0 +1,54 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <ui:VisualElement class="c3-standard-frame">
+        <c3:C3Image name="background" class="c3-frame-background" />
+        <c3:C3Image name="top" class="c3-frame-edge c3-frame-top" />
+        <c3:C3Image name="bottom" class="c3-frame-edge c3-frame-bottom" />
+        <c3:C3Image name="left" class="c3-frame-edge c3-frame-left" />
+        <c3:C3Image name="right" class="c3-frame-edge c3-frame-right" />
+        <c3:C3Image name="corner_lt" class="c3-frame-corner c3-frame-corner-lt" />
+        <c3:C3Image name="corner_rt" class="c3-frame-corner c3-frame-corner-rt" />
+        <c3:C3Image name="corner_lb" class="c3-frame-corner c3-frame-corner-lb" />
+        <c3:C3Image name="corner_rb" class="c3-frame-corner c3-frame-corner-rb" />
+        <c3:C3Image name="decor_lt" class="c3-frame-decor c3-frame-decor-lt" />
+        <c3:C3Image name="decor_rt" class="c3-frame-decor c3-frame-decor-rt" />
+        <c3:C3Image name="decor_lb" class="c3-frame-decor c3-frame-decor-lb" />
+        <c3:C3Image name="decor_rb" class="c3-frame-decor c3-frame-decor-rb" />
+    </ui:VisualElement>
+    <ui:VisualElement class="c3-mainframe-frame">
+        <c3:C3Image name="main-background" class="c3-mainframe-background" />
+        <ui:VisualElement class="c3-mainframe-edge-row c3-mainframe-top-row">
+            <ui:VisualElement class="c3-mainframe-edge-spacer" />
+            <c3:C3Image name="main-top" class="c3-mainframe-edge" />
+            <ui:VisualElement class="c3-mainframe-edge-spacer" />
+        </ui:VisualElement>
+        <ui:VisualElement class="c3-mainframe-edge-row c3-mainframe-bottom-row">
+            <ui:VisualElement class="c3-mainframe-edge-spacer" />
+            <c3:C3Image name="main-bottom" class="c3-mainframe-edge" />
+            <ui:VisualElement class="c3-mainframe-edge-spacer" />
+        </ui:VisualElement>
+        <ui:VisualElement class="c3-mainframe-vertical">
+            <ui:VisualElement class="c3-mainframe-corner-row">
+                <c3:C3Image name="main-corner_lt" class="c3-mainframe-corner" />
+                <ui:VisualElement class="c3-mainframe-corner-spacer" />
+                <c3:C3Image name="main-corner_rt" class="c3-mainframe-corner" />
+            </ui:VisualElement>
+            <ui:VisualElement class="c3-mainframe-middle">
+                <c3:C3Image name="main-left" class="c3-mainframe-side" />
+                <ui:VisualElement class="c3-mainframe-side-spacer" />
+                <c3:C3Image name="main-right" class="c3-mainframe-side" />
+            </ui:VisualElement>
+            <ui:VisualElement class="c3-mainframe-corner-row">
+                <c3:C3Image name="main-corner_lb" class="c3-mainframe-corner" />
+                <ui:VisualElement class="c3-mainframe-corner-spacer" />
+                <c3:C3Image name="main-corner_rb" class="c3-mainframe-corner" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="c3-mainframe-header-slot">
+            <c3:C3Image name="main-header" class="c3-fill" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

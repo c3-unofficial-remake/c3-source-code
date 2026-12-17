@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <!-- SettingsItem: label line with reset button, wrapping description
+         on the left; the editor slot (Select 222 / Checkbox 97 / Slider 244) on the right. -->
+    <c3:C3Flex name="text" grow="1" style="flex-basis: 0; min-width: 0;">
+        <c3:C3Flex name="title-line" direction="Row" align="Center" gap="Inset">
+            <ui:Label name="label" class="c3-settings-item-label" />
+        </c3:C3Flex>
+        <ui:Label name="description" class="c3-settings-item-description" />
+    </c3:C3Flex>
+    <ui:VisualElement name="slot" class="c3-settings-item-slot" />
+</ui:UXML>

@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <c3:C3ScrollView name="viewport" class="c3-modal-viewport" skin="false">
+        <!-- Mainframe shell: art, title band, content slot inset by the frame, close button slot. -->
+        <ui:VisualElement name="shell" class="c3-modal-shell">
+            <c3:C3MaterialFrame name="frame" material="mainframe" picking-mode="Ignore" />
+            <ui:Label name="title" class="c3-modal-title" picking-mode="Ignore" />
+            <ui:VisualElement name="content" class="c3-modal-content" />
+            <c3:C3CloseButton name="close" class="c3-modal-close" />
+        </ui:VisualElement>
+    </c3:C3ScrollView>
+</ui:UXML>

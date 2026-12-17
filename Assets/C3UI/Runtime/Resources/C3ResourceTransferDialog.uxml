@@ -1,0 +1,45 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3ResourceTransferDialog.uss" />
+    <!-- Metal > Skin Header, MetalH, recipients on skin + MetalV + scrollbar + MetalV, Skin. -->
+    <c3:C3Metal name="window">
+        <c3:C3Image class="c3-fill" source="hud-material://skin.background"
+                    horizontal-mode="Tile" vertical-mode="Tile" background-size="Native" />
+        <c3:C3SkinHeader name="header">
+            <c3:C3CloseButton name="close" />
+        </c3:C3SkinHeader>
+        <c3:C3Rule />
+        <c3:C3Flex name="panes" direction="Row" grow="1" shrink="1" style="min-height: 0;">
+            <c3:C3ScrollView name="recipients-scroll" />
+            <c3:C3Rule orientation="Vertical" />
+            <c3:C3Skin name="transfer" style="flex-grow: 1;">
+                <c3:C3Flex name="selection" padding="Block Block None" style="height: 224px;">
+                    <c3:C3Flex direction="Row" justify="SpaceBetween">
+                        <ui:Label name="resource-label" class="transfer-caption" />
+                        <ui:Label name="stock-label" class="transfer-caption" />
+                    </c3:C3Flex>
+                    <c3:C3Flex name="resource-tiles" direction="Row" gap="Tight" />
+                    <c3:C3Flex name="amount-heading" direction="Row" justify="SpaceBetween">
+                        <ui:Label name="amount-label" class="transfer-caption" />
+                        <ui:Label name="max" class="transfer-caption" />
+                    </c3:C3Flex>
+                    <c3:C3Flex name="amount-row" direction="Row" gap="Tight">
+                        <c3:C3Input name="amount" style="width: 260px;" />
+                        <c3:C3Slider name="amount-slider" style="width: 244px;" />
+                    </c3:C3Flex>
+                </c3:C3Flex>
+                <c3:C3Rule />
+                <c3:C3Flex gap="Panel" padding="Block">
+                    <ui:Label name="summary" class="transfer-summary" />
+                    <c3:C3Flex direction="Row" justify="End" align="Center" gap="Tight">
+                        <ui:Label name="sent" class="transfer-sent" />
+                        <c3:C3Button name="cancel" size="Medium" />
+                        <c3:C3Button name="send" size="Medium" />
+                    </c3:C3Flex>
+                </c3:C3Flex>
+            </c3:C3Skin>
+        </c3:C3Flex>
+    </c3:C3Metal>
+</ui:UXML>

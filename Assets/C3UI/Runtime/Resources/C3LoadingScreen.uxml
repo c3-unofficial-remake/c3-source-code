@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3LoadingScreen.uss" />
+    <c3:C3Image name="artwork" class="c3-loading-artwork" background-size="Stretch" />
+    <ui:VisualElement name="vignette" class="c3-fill" picking-mode="Ignore" />
+    <ui:VisualElement name="shade" class="c3-loading-shade" picking-mode="Ignore" />
+    <!-- A 1920x1080 layout the screen fits to the viewport. -->
+    <ui:VisualElement name="layout" class="c3-loading-layout" picking-mode="Ignore">
+        <c3:C3Image name="logo" source="hud-material://logo_small" background-size="Contain" background-position="0.5,0.5"
+                    style="position: absolute; left: 560px; top: 70px; width: 800px; height: 330px;" />
+        <!-- The match: its players, minimap and settings, when the launch knows them. -->
+        <c3:C3Flex name="match" direction="Row" align="Center" justify="Center" gap="Panel"
+                   style="position: absolute; left: 0; right: 0; top: 480px; height: 312px; display: none;">
+            <c3:C3Paper name="roster" style="width: 420px;">
+                <c3:C3Flex name="players" padding="Tight Inset" />
+            </c3:C3Paper>
+            <!-- 312x308: the metal leaves a square for the square map preview. -->
+            <c3:C3Metal name="minimap-frame" style="width: 312px; height: 308px;">
+                <c3:C3Skin name="minimap" style="flex-grow: 1;" />
+            </c3:C3Metal>
+            <c3:C3Paper name="settings" style="width: 400px;">
+                <c3:C3Flex name="settings-rows" padding="Tight Inset" gap="Hairline" />
+            </c3:C3Paper>
+        </c3:C3Flex>
+        <c3:C3Paper name="hint" class="c3-loading-hint" style="position: absolute; left: 640px; top: 806px; width: 640px; height: 100px;" />
+        <c3:C3Flex name="progress" gap="Inset" style="position: absolute; left: 359px; top: 946px; width: 1202px;">
+            <c3:C3Flex direction="Row" justify="SpaceBetween">
+                <ui:Label name="stage" class="c3-loading-progress-text" />
+                <ui:Label name="percent" class="c3-loading-progress-text" />
+            </c3:C3Flex>
+            <ui:VisualElement name="bar" class="c3-loading-bar">
+                <ui:VisualElement name="meter" class="c3-loading-meter" />
+            </ui:VisualElement>
+        </c3:C3Flex>
+    </ui:VisualElement>
+</ui:UXML>

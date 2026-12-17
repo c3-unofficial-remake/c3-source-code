@@ -1,0 +1,56 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls" xmlns:hud="C3UI.Controls.Hud">
+    <ui:Style src="C3CustomGameScreen.uss" />
+    <ui:Style src="C3LobbyScreens.uss" />
+    <!-- The original room is the Custom Game screen online
+         (showcustomgame.inc with bshowroom): twelve seats whose
+         kind (Open, AI, Closed, Spectator) says what their player does, a ready column, the settings and preview, chat below, Start or Ready. -->
+    <c3:C3Modal name="window" title="@menu.multiplayerroom" design-size="1250,1040" show-close="true" style="background-color: transparent;">
+        <ui:Label name="download-progress" style="display: none;" />
+        <c3:C3Flex name="body" gap="Gap" grow="1" shrink="1" style="min-height: 0;">
+            <c3:C3Flex name="columns" direction="Row" gap="Panel" grow="1" shrink="1" style="min-height: 0;">
+                <c3:C3Flex name="seat-column" gap="Gap" style="width: 586px; flex-shrink: 0;">
+                    <c3:C3Metal name="seats-frame" style="width: 586px; flex-shrink: 0;">
+                        <c3:C3Table name="seats" class="c3-custom-game-players c3-lobby-seats" selectable="false" control-rows="true" />
+                    </c3:C3Metal>
+                    <hud:C3HudChat name="room-chat" persistent="true" />
+                </c3:C3Flex>
+                <!-- The Custom Game settings column (C3MatchSettingsPanel). -->
+                <c3:C3Flex name="settings-column" gap="Gap" style="width: 310px;">
+                    <!-- Settings as tall as Custom Game's, the square map card under it
+                         taking the height left and the column as wide as the card; with
+                         more fields than fit, Settings scrolls them. -->
+                    <c3:C3Metal name="settings" class="c3-map-settings-original">
+                        <c3:C3SkinHeader name="settings-heading" title="Settings" />
+                        <c3:C3Rule />
+                        <c3:C3Skin name="settings-skin" style="flex-grow: 1; flex-shrink: 1; min-height: 0;">
+                            <c3:C3ScrollView name="field-scroll" show-metal-divider="true" horizontal-scroller-visibility="Hidden" style="flex-shrink: 1; min-height: 0;">
+                                <ui:VisualElement name="fields" class="c3-map-fields c3-map-fields-inset" />
+                            </c3:C3ScrollView>
+                        </c3:C3Skin>
+                    </c3:C3Metal>
+                    <c3:C3Metal name="preview-frame" style="flex-grow: 1; flex-shrink: 0; min-height: 306px; align-self: center;">
+                        <c3:C3Skin name="preview-surface" style="flex-grow: 1; min-height: 0;">
+                            <ui:Label name="generation-status" class="c3-custom-game-generation-status" />
+                        </c3:C3Skin>
+                    </c3:C3Metal>
+                </c3:C3Flex>
+            </c3:C3Flex>
+            <!-- The action buttons stay centred between two spacers. -->
+            <c3:C3Flex name="actions" direction="Row">
+                <ui:VisualElement class="c3-action-spacer" />
+                <c3:C3Flex name="action-buttons" direction="Row" gap="Screen">
+                    <c3:C3Button name="leave" size="Medium" />
+                    <c3:C3Button name="load-save" caption="@ui.custom_game.from_save" size="Medium" />
+                    <ui:VisualElement name="start-hint">
+                        <c3:C3Button name="start-game" size="Medium" />
+                    </ui:VisualElement>
+                </c3:C3Flex>
+                <ui:VisualElement class="c3-action-spacer" />
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Modal>
+</ui:UXML>

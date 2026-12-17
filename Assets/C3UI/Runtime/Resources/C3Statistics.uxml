@@ -1,0 +1,36 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3Statistics.uss" />
+    <c3:C3Modal name="statistics-modal" class="c3-statistics-modal" design-size="1500,1040" show-close="false" primary-control="return" style="background-color: transparent;">
+        <c3:C3Flex name="body" grow="1" shrink="1" style="min-width: 0; min-height: 0;">
+            <ui:VisualElement name="page" style="flex-grow: 1; flex-shrink: 1; min-height: 0;" />
+            <c3:C3Flex name="header" direction="Row" align="Center" gap="Inset" class="c3-statistics-header" picking-mode="Ignore">
+                <ui:Label name="result" class="c3-statistics-text c3-statistics-result" />
+                <ui:Label name="match-info" class="c3-statistics-text c3-statistics-info" />
+                <ui:VisualElement name="page-controls" picking-mode="Ignore" />
+                <c3:C3Flex name="tabs" direction="Row" align="Center" gap="Tight">
+                    <c3:C3Button name="tab-overview" size="Plain" class="c3-statistics-link" />
+                    <c3:C3Button name="tab-scoreboard" size="Plain" class="c3-statistics-link" />
+                    <c3:C3Button name="tab-resources" size="Plain" class="c3-statistics-link" />
+                    <c3:C3Button name="tab-resource-graph" size="Plain" class="c3-statistics-link" />
+                    <c3:C3Button name="tab-resources-by-country" size="Plain" class="c3-statistics-link" />
+                    <c3:C3Button name="tab-army" size="Plain" class="c3-statistics-link" />
+                </c3:C3Flex>
+            </c3:C3Flex>
+            <c3:C3Flex name="bottom-bar" direction="Row" align="Center" gap="Panel" class="c3-statistics-actions">
+                <c3:C3Button name="previous" size="Plain" class="c3-statistics-step">
+                    <c3:C3Image source="hud-material://icons.control.hideobjectives" class="c3-fill" picking-mode="Ignore" />
+                </c3:C3Button>
+                <c3:C3Button name="return" size="Large" />
+                <c3:C3Button name="watch-replay" size="Large" />
+                <c3:C3Button name="save-replay" size="Large" />
+                <c3:C3Button name="exit" size="Large" />
+                <c3:C3Button name="next" size="Plain" class="c3-statistics-step">
+                    <c3:C3Image source="hud-material://icons.control.showobjectives" class="c3-fill" picking-mode="Ignore" />
+                </c3:C3Button>
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Modal>
+</ui:UXML>

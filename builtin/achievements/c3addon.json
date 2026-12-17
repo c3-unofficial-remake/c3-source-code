@@ -1,0 +1,8 @@
+{
+  "id": "achievements",
+  "name": "Achievements",
+  "version": "1.0.0",
+  "core": true,
+  "dependencies": { "api": "^1", "interface": "^1" },
+  "texts": {}
+}

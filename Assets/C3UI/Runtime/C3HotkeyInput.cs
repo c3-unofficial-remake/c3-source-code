@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception
+// Copyright (C) C3 contributors
+
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using C3Runtime;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace C3UI
+{
+    public sealed class C3HotkeyInput
+    {
+        private readonly IReadOnlyDictionary<string, C3HotkeyDefinition> definitions = BuildIndex(C3Hotkeys.Definitions);
+        private readonly C3Settings settings;
+        private readonly Dictionary<string, Key> releaseKeys = new(StringComparer.Ordinal);
+        private C3HotkeyBinding[]? loaded;
+        private C3HotkeyBindings bindings = new();
+        private int firedFrame = -1;
+        public bool FiredThisFrame => firedFrame == Time.frameCount;
+
+        public C3HotkeyInput(C3Settings settings) => this.settings = settings;
+
+        // Keys read as macOS's (C3ControlKey): the platform's unless a test
+        // says otherwise.
+        public bool MacOS { get; set; } = C3ControlKey.MacOS;
+
+        private static Dictionary<string, C3HotkeyDefinition> BuildIndex(IReadOnlyList<C3HotkeyDefinition> definitions)
+        {
+            var result = new Dictionary<string, C3HotkeyDefinition>(StringComparer.Ordinal);
+            foreach (C3HotkeyDefinition definition in definitions) result.Add(definition.Id, definition);
+            return result;
+        }
+
+        private void LoadBindings()
+        {
+            C3HotkeyBinding[] source = settings.Current.Hotkeys;
+            if (ReferenceEquals(source, loaded)) return;
+            bindings = C3HotkeyBindings.Decode(source);
+            releaseKeys.Clear();
+            loaded = source;
+        }
+
+        // A build command (build:<nation>/<object>) binds the building
+        // hotkey its object's name ends in, as the original's actions name a
+        // building by %nat% or %com% and its own part.
+        internal C3HotkeyDefinition? CommandBinding(string? id, string hotkeyId,
+            IReadOnlyList<C3HotkeyDefinition>? buildingHotkeys)
+        {
+            if (hotkeyId.Length > 0) return Find(hotkeyId);
+            if (id == null) return null;
+            if (id.StartsWith("build:", StringComparison.Ordinal))
+            {
+                foreach (C3HotkeyDefinition definition in buildingHotkeys ?? Array.Empty<C3HotkeyDefinition>())
+                    if (definition.Id.StartsWith("build:", StringComparison.Ordinal) &&
+                        id.AsSpan().EndsWith(definition.Id.AsSpan("build:".Length), StringComparison.OrdinalIgnoreCase))
+                        return definition;
+                return null;
+            }
+            return Find(id switch
+            {
+                "unit:cancelguard" => "unit:guard",
+                "mine-unload-all" or "ferry-unload-all" => "unit:unloadall",
+                _ => id
+            });
+        }
+
+        private C3HotkeyDefinition? Find(string id) =>
+            definitions.TryGetValue(id, out C3HotkeyDefinition? definition) ? definition : null;
+
+        public string Hint(string id) => Find(id) is { } definition ? Hint(definition) : string.Empty;
+
+        internal string Hint(C3HotkeyDefinition definition)
+        {
+            LoadBindings();
+            string primary = bindings.Get(definition).ToString();
+            string alternative = bindings.Get(definition, true).ToString();
+            return primary.Length == 0 ? alternative : alternative.Length == 0 ? primary : primary + " / " + alternative;
+        }
+
+        private static readonly Regex KeyPlaceholder = new("%key:([a-z0-9_]+:[a-z0-9_]+)%", RegexOptions.CultureInvariant);
+
+        // The hotkeys a text names as %key:<hotkey id>%.
+        public static IEnumerable<string> NamedKeys(string text)
+        {
+            foreach (Match match in KeyPlaceholder.Matches(text)) yield return match.Groups[1].Value;
+        }
+
+        // The text with each %key:<hotkey id>% replaced by the hotkey's
+        // binding, its primary chord or else its alternative, as Name writes
+        // it. Null when a hotkey it names is unbound or unknown: a text that
+        // teaches a key nobody can press is left out.
+        public string? WithKeys(string text)
+        {
+            if (text.IndexOf("%key:", StringComparison.Ordinal) < 0) return text;
+            LoadBindings();
+            bool unbound = false;
+            string result = KeyPlaceholder.Replace(text, match =>
+            {
+                if (Find(match.Groups[1].Value) is { } definition)
+                {
+                    C3HotkeyChord chord = bindings.Get(definition);
+                    if (chord.Key == Key.None) chord = bindings.Get(definition, true);
+                    if (chord.Key != Key.None) return Name(chord, Keyboard.current);
+                }
+                unbound = true;
+                return match.Value;
+            });
+            return unbound ? null : result;
+        }
+
+        // A chord's modifiers as the hotkey settings write them, and its key
+        // as the keyboard's layout labels it where that is a character (a
+        // letter on a Cyrillic or AZERTY layout); other keys keep their names.
+        // Without a display (batch mode, a server, no graphics device) the
+        // layout query crashes the native side on Linux, so the plain name
+        // stands.
+        private static bool LayoutLabels => !Application.isBatchMode &&
+            SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+
+        public static string Name(C3HotkeyChord chord, Keyboard? keyboard)
+        {
+            string key = new C3HotkeyChord(chord.Key).ToString();
+            if (LayoutLabels && chord.Key is (>= Key.Backquote and <= Key.Digit0) or (>= Key.OEM1 and <= Key.OEM5) &&
+                keyboard?[chord.Key].displayName is { Length: 1 } label && !char.IsWhiteSpace(label[0]))
+                key = label.ToUpperInvariant();
+            var parts = new List<string>(5);
+            if (chord.Command) parts.Add("Cmd");
+            if (chord.Control) parts.Add("Ctrl");
+            if (chord.Alt) parts.Add("Alt");
+            if (chord.Shift) parts.Add("Shift");
+            parts.Add(key);
+            return string.Join(" + ", parts);
+        }
+
+        // anyShift: the chord fires with Shift held too, as the original's
+        // spectator view switch does. anyControl keeps chat's ally modifier.
+        public bool Pressed(string id, bool anyShift = false, bool anyControl = false) =>
+            Find(id) is { } definition && Pressed(definition, anyShift, anyControl);
+
+        internal bool Pressed(C3HotkeyDefinition definition, bool anyShift = false, bool anyControl = false)
+        {
+            // Not anyKey.wasPressedThisFrame: with a modifier already held,
+            // anyKey stays pressed and a chord's key never counts as a press.
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return false;
+            LoadBindings();
+            bool pressed = Pressed(bindings.Get(definition), keyboard, anyShift, anyControl) ||
+                Pressed(bindings.Get(definition, true), keyboard, anyShift, anyControl);
+            if (pressed) firedFrame = Time.frameCount;
+            return pressed;
+        }
+
+        private bool Pressed(C3HotkeyChord chord, Keyboard keyboard, bool anyShift = false, bool anyControl = false) =>
+            chord.Key != Key.None && chord.Command == C3ControlKey.CommandHeld(keyboard, MacOS) &&
+            (chord.Control == keyboard.ctrlKey.isPressed || anyControl && !chord.Control) &&
+            chord.Alt == keyboard.altKey.isPressed && (chord.Shift == keyboard.shiftKey.isPressed || anyShift && !chord.Shift) &&
+            keyboard[chord.Key].wasPressedThisFrame;
+
+        // The original game menu fires on release; screenshots fire on press.
+        public bool Released(string id)
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null || Find(id) is not { } definition) return false;
+            LoadBindings();
+            C3HotkeyChord primary = bindings.Get(definition);
+            C3HotkeyChord alternative = bindings.Get(definition, true);
+            if (Pressed(primary, keyboard)) releaseKeys[id] = primary.Key;
+            else if (Pressed(alternative, keyboard)) releaseKeys[id] = alternative.Key;
+            if (!releaseKeys.TryGetValue(id, out Key key) || !keyboard[key].wasReleasedThisFrame) return false;
+            releaseKeys.Remove(id);
+            firedFrame = Time.frameCount;
+            return true;
+        }
+
+        // Camera keys act while held. Shift stays free for the fast modifier,
+        // as the original registers them ignoring Shift; Ctrl, Alt and
+        // Command must match, so a command chord never pans. A command that fired this
+        // frame keeps camera keys still for the rest of it.
+        public bool Held(string id, Keyboard keyboard) => !FiredThisFrame && HeldThroughCommands(id, keyboard);
+
+        // Held even on a frame a command fired: a hold key whose modifier
+        // the command's chord shares stays down through it.
+        public bool HeldThroughCommands(string id, Keyboard keyboard)
+        {
+            if (Find(id) is not { } definition) return false;
+            LoadBindings();
+            return Held(bindings.Get(definition), keyboard) || Held(bindings.Get(definition, true), keyboard);
+        }
+
+        private bool Held(C3HotkeyChord chord, Keyboard keyboard) => chord.Key switch
+        {
+            Key.None => false,
+            // A modifier alone is down whatever else is.
+            Key.LeftAlt => keyboard.altKey.isPressed,
+            Key.LeftCtrl => keyboard.ctrlKey.isPressed,
+            Key.LeftShift => keyboard.shiftKey.isPressed,
+            _ => HeldChord(chord, keyboard)
+        };
+
+        private bool HeldChord(C3HotkeyChord chord, Keyboard keyboard) =>
+            chord.Command == C3ControlKey.CommandHeld(keyboard, MacOS) &&
+            chord.Control == keyboard.ctrlKey.isPressed &&
+            chord.Alt == keyboard.altKey.isPressed && (!chord.Shift || keyboard.shiftKey.isPressed) &&
+            keyboard[chord.Key].isPressed;
+    }
+}

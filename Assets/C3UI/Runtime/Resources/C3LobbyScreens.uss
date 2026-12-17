@@ -1,0 +1,75 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* LAN lobby screens. */
+.c3-lobby-room { flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: rgb(9, 7, 5); }
+
+
+.c3-lobby-seats .c3-custom-game-team-color-cell > .c3-select .c3-select-trigger { padding: 0; }
+.c3-lobby-seats .c3-custom-game-team-color-cell > .c3-select .c3-select-value { height: 100%; -unity-text-align: middle-center; }
+
+/* Equal spacers centre the action buttons; Use my settings holds the right
+   one at its width and the buttons' gap, so they move left only when they
+   would come closer. */
+.c3-action-spacer { flex-grow: 1; flex-basis: 0; }
+.c3-lobby-room #room-chat { width: 100%; flex-grow: 1; flex-shrink: 1; min-height: 80px; }
+
+/* Create Room, Join Room and Join by Address: C3LobbyDialog, a C3Paper
+   over a scrim (as the in-game menu). The original's inputs are 396px
+   with a centered label above. */
+.c3-lobby-dialog {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.65);
+}
+.c3-lobby-dialog-title {
+    height: var(--c3-size-header);
+    margin: 0;
+    padding: 0;
+    font-size: var(--c3-font-21);
+    text-shadow: var(--c3-shadow-header);
+    -unity-text-align: middle-center;
+    color: var(--c3-text-ink);
+}
+.c3-lobby-dialog-close { position: absolute; top: 7px; right: 5px; }
+
+.c3-lobby-notice #content { width: 100%; align-items: center; }
+.c3-lobby-notice-message { margin: 0; padding: var(--c3-space-gap) 0; font-size: 18px; white-space: normal; color: var(--c3-text-ink); width: 100%; -unity-text-align: middle-center; }
+
+.c3-controls .c3-button.c3-lobby-fully-ready > .c3-button-caption { color: var(--c3-text-positive); }
+/* Fully ready: the seat's read-only tick lit gold, over the disabled tint. */
+.c3-controls .c3-lobby-seats .c3-checkbox.c3-lobby-fully-ready:disabled .unity-toggle__checkmark {
+    -unity-background-image-tint-color: rgb(255, 214, 92);
+}
+.c3-lobby-seats .c3-lobby-ready-downloading {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: 20px;
+    color: var(--c3-text-list);
+    -unity-text-align: middle-center;
+    /* The dots sit on the baseline; lifted, they centre on the row as the
+       tick does. */
+    translate: 0 -6px;
+}
+/* The player's own download, out of the layout and centred in the band
+   between C3Modal's title plate and the content: the shell's top padding
+   below the plate art. */
+#download-progress {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+    color: var(--c3-text-list);
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}

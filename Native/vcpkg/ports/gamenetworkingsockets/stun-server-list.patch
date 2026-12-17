@@ -1,0 +1,56 @@
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
+index de4b490..05438d0 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
+@@ -1211,7 +1211,10 @@ CSteamNetworkingICESession::CSteamNetworkingICESession( const ICESessionConfig&
+ 			{
+ 				netadr_t adr;
+ 				SteamNetworkingIPAddrToNetAdr( adr, ip );
+-				m_vecSTUNServers.push_back( adr );
++				// The fallback to the next server finds the current one by
++				// address, so a duplicate would loop back onto itself.
++				if ( !has_element( m_vecSTUNServers, adr ) )
++					m_vecSTUNServers.push_back( adr );
+ 			}
+ 		}
+ 	}
+@@ -1235,6 +1238,8 @@ CSteamNetworkingICESession::CSteamNetworkingICESession( const ICESessionConfig&
+ 		{
+ 			netadr_t adr;
+ 			SteamNetworkingIPAddrToNetAdr( adr, ip );
++			if ( has_element( m_vecTURNServers, adr ) )
++				continue;
+ 			m_vecTURNServers.push_back( adr );
+ 			TURNCredentials cred;
+ 			cred.m_strUsername = pszUsername;
+@@ -2295,7 +2300,9 @@ void CSteamNetworkingICESession::STUNRequestCallback_ServerReflexiveKeepAlive( c
+     }
+ 
+     // Timed out -- try the next STUN server (cycling through the list).
+-    if ( m_vecSTUNServers.empty() )
++    // A request that could not be sent at all waits for the next keepalive
++    // instead: when every server fails to send, cycling would never stop.
++    if ( m_vecSTUNServers.empty() || info.m_pRequest->m_usecLastSentTime == 0 )
+         return;
+ 
+     const int nSTUNServerIdx = std::max( 0, index_of( m_vecSTUNServers, info.m_pRequest->m_remoteAddr ) );
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
+index d7dd408..3418752 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
+@@ -3999,11 +3999,13 @@ bool ResolveHostname( const char* pszHostname, CUtlVector< SteamNetworkingIPAddr
+ 	hints.ai_flags = AI_ADDRCONFIG;
+ #endif
+ 	hints.ai_family = AF_UNSPEC;
+-	hints.ai_socktype = 0;
++	// One entry per address: with socktype 0, glibc returns each address once
++	// per socket type.
++	hints.ai_socktype = SOCK_DGRAM;
+ 	hints.ai_protocol = 0;
+ 
+ 	addrinfo *result = NULL;
+-	int nResult = getaddrinfo( pszHostname, pszPortStr, NULL, &result );
++	int nResult = getaddrinfo( pszHostname, pszPortStr, &hints, &result );
+ 
+ 	if ( nResult != 0 )
+ 	{

@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls">
+    <Style src="C3UnitControl.uss" />
+    <ui:VisualElement class="c3-unit-meter-track" picking-mode="Ignore">
+        <c3:C3Image class="c3-unit-meter-background c3-unit-fill" source="hud-material://icons.progress.background" background-size="Stretch" />
+        <ui:VisualElement name="fill" picking-mode="Ignore">
+            <c3:C3Image class="c3-unit-meter-texture c3-unit-fill" source="hud-material://icons.progress.meter" background-size="Stretch" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <c3:C3Image class="c3-unit-meter-frame c3-unit-fill" source="hud-material://icons.progress.frame" background-size="Stretch" pixel-aligned="true" />
+</ui:UXML>

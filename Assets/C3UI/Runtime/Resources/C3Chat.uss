@@ -1,0 +1,200 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-hud-chat {
+    width: 360px;
+    color: var(--c3-text-light);
+    flex-shrink: 0;
+}
+
+/* The same textured input and warm text as the internet shell. */
+.c3-hud-chat-input {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+/* The internet shell's framed list: metal, the skin behind the rows, the
+   metal rail and scrollbar, a metal rule, then the input. */
+.c3-hud-chat-surface {
+    height: 170px;
+}
+
+.c3-hud-chat-history {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.c3-hud-chat-divider {
+    flex-grow: 0;
+}
+
+/* As in the original, lines start cTextPadding (4) inside the log, one
+   cLogLineHeight (23) apart. */
+.c3-hud-chat-lines {
+    padding: 4px;
+}
+
+/* Closed, the same tree shows its lines alone: the frame, skin, scrollbar
+   and input hide but keep their place, so opening never moves a line. */
+.c3-hud-chat-closed .c3-metal-edge,
+.c3-hud-chat-closed .c3-hud-chat-skin,
+.c3-hud-chat-closed .c3-scroll-view-skin,
+.c3-hud-chat-closed .c3-scroll-view-vertical-rail,
+.c3-hud-chat-closed .c3-hud-chat-history .unity-scroller--vertical,
+.c3-hud-chat-closed .c3-hud-chat-divider,
+.c3-hud-chat-closed .c3-hud-chat-input {
+    visibility: hidden;
+}
+
+.c3-hud-chat .c3-hud-chat-message {
+    flex-direction: row;
+    align-items: flex-start;
+    margin: 0;
+    min-height: 23px;
+    padding: 0;
+}
+
+/* The original's overlay: serif13, white, with the log's 2px shadow, open
+   or closed. */
+.c3-hud-chat-message > .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    font-size: var(--c3-font-13);
+    color: var(--c3-text-light);
+    -unity-font-style: normal;
+    text-shadow: var(--c3-shadow-log);
+}
+
+.c3-hud-chat-message > .c3-hud-chat-time {
+    margin-right: var(--c3-space-tight);
+    flex-shrink: 0;
+    color: var(--c3-text-secondary);
+}
+
+.c3-hud-chat-open .c3-hud-chat-message > .c3-hud-chat-time {
+    color: var(--c3-text-disabled);
+}
+
+.c3-hud-chat-message > .c3-hud-chat-sender,
+.c3-hud-chat-message > .c3-hud-chat-channel {
+    margin-right: var(--c3-space-tight);
+    flex-shrink: 0;
+    -unity-font-style: bold;
+}
+
+.c3-hud-chat-message > .c3-hud-chat-channel {
+    color: var(--c3-text-ally);
+}
+
+.c3-hud-chat-event > .c3-hud-chat-text {
+    color: var(--c3-text-caption);
+    -unity-font-style: italic;
+}
+
+.c3-hud-chat-notice > .c3-hud-chat-text {
+    color: var(--c3-text-notice);
+}
+
+/* A coordinator announcement (the message of the day): set off by an indent and
+   a rule, as the coordinator's console shows it. */
+.c3-hud-chat .c3-hud-chat-message.c3-hud-chat-block {
+    flex-direction: column;
+    margin: var(--c3-space-tight) 0;
+    padding-left: var(--c3-space-inset);
+    border-left-width: 2px;
+    border-left-color: var(--c3-text-value);
+}
+
+.c3-hud-chat-message > .c3-hud-chat-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.c3-chat-persistent .c3-hud-chat-surface { height: auto; flex-grow: 1; min-height: 0; }
+/* The original lobby's chat list is serif11. */
+.c3-chat-persistent .c3-hud-chat-message > .unity-label { font-size: var(--c3-font-11); text-shadow: none; }
+/* Its smaller text stands in the middle of the line, not at its top. */
+.c3-chat-persistent .c3-hud-chat-message > .unity-label { min-height: 23px; -unity-text-align: middle-left; }
+
+.c3-chat-persistent .c3-hud-chat-player > .c3-hud-chat-text,
+.c3-chat-persistent .c3-hud-chat-block > .c3-hud-chat-text {
+    color: var(--c3-text-own);
+}
+
+/* The input, then the pin beside it. */
+.c3-hud-chat-footer {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.c3-hud-chat-footer > .c3-hud-chat-input {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+/* The typed text never sizes the input: a long line scrolls inside it. */
+.c3-hud-chat .c3-hud-chat-input .c3-input-field,
+.c3-hud-chat .c3-hud-chat-input .c3-input-field > .unity-base-field__input {
+    min-width: 0;
+    flex-shrink: 1;
+    flex-basis: 0;
+    overflow: hidden;
+}
+
+.c3-hud-chat-closed .c3-hud-chat-pin {
+    visibility: hidden;
+}
+
+/* The replay window's resize grip, mirrored for the top-right corner, in a
+   cell of its own above the scrollbar. */
+.c3-hud-chat-resizable .c3-hud-chat-history .unity-scroller--vertical {
+    margin-top: 22px;
+}
+
+.c3-hud-chat-resize {
+    position: absolute;
+    top: 6px;
+    right: 7px;
+    width: 16px;
+    height: 16px;
+    scale: 1 -1;
+    background-image: resource("C3Window/window.resize.normal");
+}
+
+.c3-hud-chat-resize:hover { background-image: resource("C3Window/window.resize.hover"); }
+.c3-hud-chat-resize:active { background-image: resource("C3Window/window.resize.pressed"); }
+
+.c3-hud-chat-closed .c3-hud-chat-resize {
+    visibility: hidden;
+}
+
+.c3-chat-persistent .c3-hud-chat-resize {
+    display: none;
+}
+
+.c3-hud-chat .c3-chat-action-row {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+/* The btn.acceptalliance and btn.cancelalliance art is 24x23, a chat line's height. */
+.c3-hud-chat .c3-chat-action-button,
+.c3-hud-chat .c3-chat-action-button:hover,
+.c3-hud-chat .c3-chat-action-button:active,
+.c3-hud-chat .c3-chat-action-button:focus {
+    width: 24px;
+    height: 23px;
+    margin: 0 0 0 var(--c3-space-tight);
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+}
+
+.c3-chat-persistent .c3-hud-chat-player.c3-chat-deleted > .unity-label {
+    color: var(--c3-text-secondary);
+}

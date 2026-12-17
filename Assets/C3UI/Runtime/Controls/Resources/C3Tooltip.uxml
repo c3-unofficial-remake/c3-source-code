@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls">
+    <c3:C3Flex name="sections" gap="Block" picking-mode="Ignore">
+        <ui:VisualElement name="header" picking-mode="Ignore">
+            <ui:Label name="title" picking-mode="Ignore" />
+            <ui:Label name="costs" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Label name="description" picking-mode="Ignore" />
+        <c3:C3Flex name="notes" gap="Block" picking-mode="Ignore" />
+        <c3:C3Flex name="requirements" gap="Block" picking-mode="Ignore" />
+        <ui:Label name="error" picking-mode="Ignore" />
+    </c3:C3Flex>
+</ui:UXML>

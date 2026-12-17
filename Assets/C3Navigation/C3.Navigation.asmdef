@@ -1,0 +1,25 @@
+{
+    "name": "C3.Navigation",
+    "rootNamespace": "C3Navigation",
+    "references": [
+        "GUID:83639fd965c94adaba3efefaf27eb7a1",
+        "GUID:91bdfe5108af40ca9cadfa316a7921fe",
+        "C3.Catalogs",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Jobs",
+        "Unity.Mathematics",
+        "Unity.Profiling.Core",
+        "Unity.Transforms"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

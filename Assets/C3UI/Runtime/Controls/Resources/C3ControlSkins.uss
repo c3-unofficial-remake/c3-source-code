@@ -1,0 +1,650 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-button {
+    justify-content: center;
+    align-items: stretch;
+    position: relative;
+    flex-shrink: 0;
+    min-height: 44.8px;
+    margin: 0;
+    padding: 10.4px 32px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+    color: var(--c3-text-label);
+    font-size: 16px;
+    -unity-font-style: normal;
+    -unity-text-align: middle-center;
+}
+
+.c3-button:hover,
+.c3-button:active,
+.c3-button:focus {
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+}
+
+.c3-button-size-large {
+    width: 235px;
+    min-width: 235px;
+    max-width: 235px;
+    height: 51px;
+    min-height: 51px;
+    max-height: 51px;
+    padding: 11px 40px;
+    font-size: var(--c3-font-15);
+}
+
+.c3-button-size-medium {
+    width: 205px;
+    min-width: 205px;
+    max-width: 205px;
+    height: 45px;
+    min-height: 45px;
+    max-height: 45px;
+    padding: 10px 32px;
+}
+
+/* btn.small's native 177x39; the padding scales with the old 160x35 box. */
+.c3-button-size-small {
+    width: 177px;
+    min-width: 177px;
+    max-width: 177px;
+    height: 39px;
+    min-height: 39px;
+    max-height: 39px;
+    padding: 6px 26px;
+}
+
+/* btn.mini's native 151x29, as the original's AI assistant settings use it. */
+.c3-button-size-mini {
+    width: 151px;
+    min-width: 151px;
+    max-width: 151px;
+    height: 29px;
+    min-height: 29px;
+    max-height: 29px;
+    padding: 2px 20px;
+}
+
+.c3-button-size-plain {
+    min-height: 28.8px;
+    padding: 5.6px 12.8px;
+}
+
+/* A sized variant's caption fills whole-pixel insets: layout rounding keeps
+   a fractional inset from the pass that last laid it out, so a caption
+   re-laid out alone (on hover) would land a pixel off. */
+.c3-button-caption {
+    flex-grow: 1;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.c3-single-line-actions > .c3-button-size-medium {
+    width: auto;
+    max-width: initial;
+}
+
+.c3-single-line-actions > .c3-button > .c3-button-caption {
+    white-space: nowrap;
+}
+
+.c3-button-size-large > .c3-button-caption {
+    min-height: 28.8px;
+}
+
+.c3-button-hover,
+.c3-button-pressed,
+.c3-button-checked,
+.c3-button-disabled {
+    display: none;
+}
+
+.c3-button:hover:enabled > .c3-button-hover,
+.c3-button:active:enabled > .c3-button-pressed,
+.c3-button-checked-state:enabled > .c3-button-checked,
+.c3-button:disabled > .c3-button-disabled {
+    display: flex;
+}
+
+/* The disabled art is already the original's disabled look. The caption
+   outranks hosts that recolour button text (C3Panels.uss). */
+.c3-controls .c3-button:disabled > .c3-button-disabled {
+    -unity-background-image-tint-color: white;
+}
+
+.c3-controls .c3-button:disabled > .c3-button-caption {
+    color: var(--c3-text-disabled);
+}
+
+.c3-checkbox {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    min-height: var(--c3-size-row);
+    margin: 0;
+    padding: 0;
+}
+
+.c3-checkbox > .unity-toggle__label { min-width: 0; margin-left: var(--c3-space-inset); }
+.c3-checkbox-label-left { flex-direction: row; }
+.c3-checkbox-label-left > .unity-toggle__label { margin: 0 var(--c3-space-inset) 0 0; }
+
+.c3-checkbox > .unity-toggle__input {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
+    width: 22px;
+    min-width: 22px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.c3-checkbox .unity-toggle__checkmark,
+.c3-checkbox:checked .unity-toggle__checkmark,
+.c3-checkbox:focus .unity-toggle__checkmark,
+.c3-checkbox .unity-toggle__checkmark:hover,
+.c3-checkbox .unity-toggle__checkmark:active {
+    width: 22px;
+    height: 21px;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: white;
+}
+
+/* Slider: 24px high like its slot; the 7px line and 16x23 knob center on it. */
+.c3-slider {
+    height: var(--c3-size-row);
+    min-height: var(--c3-size-row);
+    margin: 0;
+    padding: 0;
+}
+.c3-slider > .unity-base-field__input,
+.c3-slider .unity-base-slider__drag-container { height: 100%; min-height: 0; }
+
+/* Combobox: always 24px high; the layout decides the width. */
+.c3-select {
+    min-width: 0;
+    height: var(--c3-size-row);
+    min-height: var(--c3-size-row);
+    margin: 0;
+    padding: 0;
+}
+
+.c3-slider .unity-base-slider__tracker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 7px;
+    margin: -3.5px 0 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-size: 100% 100%;
+    -unity-background-image-tint-color: white;
+}
+
+/* Replay track endpoints follow the center of the 16px thumb. */
+#replay-timeline .unity-base-slider__tracker { left: 8px; right: 8px; }
+
+.c3-slider .unity-base-slider__dragger {
+    position: absolute;
+    top: 50%;
+    width: 16px;
+    height: 23px;
+    margin: -11.5px 0 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-size: 100% 100%;
+    -unity-background-image-tint-color: white;
+}
+
+.c3-slider .unity-base-slider__tracker:hover,
+.c3-slider .unity-base-slider__tracker:active,
+.c3-slider .unity-base-slider__dragger:hover,
+.c3-slider .unity-base-slider__dragger:active {
+    -unity-background-image-tint-color: white;
+}
+
+.c3-slider .unity-base-slider__dragger-border {
+    display: none;
+}
+
+.c3-scroller {
+    width: 22px;
+    min-width: 22px;
+    max-width: 22px;
+    margin: 0;
+    padding: 0;
+    align-items: flex-start;
+    background-color: rgba(0, 0, 0, 0);
+    background-position: left top;
+    background-repeat: no-repeat;
+    -unity-background-image-tint-color: white;
+}
+
+
+.c3-scroll-view-content-column {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 0;
+}
+/* Headers keep their height; only the viewport gives way to a long list. */
+.c3-scroll-view-content-column > * { flex-shrink: 0; }
+.c3-scroll-view-content-column > .unity-scroll-view__content-viewport { flex-shrink: 1; }
+
+/* The rail sizes to whatever rule a composition places in it (nothing by default). */
+.c3-scroll-view-vertical-rail {
+    min-width: 0;
+    flex-shrink: 0;
+    align-self: stretch;
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.c3-scroller > .unity-scroller__low-button,
+.c3-scroller > .unity-scroller__high-button,
+.c3-scroller > .unity-scroller__low-button:hover,
+.c3-scroller > .unity-scroller__high-button:hover,
+.c3-scroller > .unity-scroller__low-button:active,
+.c3-scroller > .unity-scroller__high-button:active {
+    width: 22px;
+    height: 21px;
+    min-width: 22px;
+    min-height: 21px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-size: 100% 100%;
+    -unity-background-image-tint-color: white;
+}
+
+.c3-scroller > .unity-scroller__slider {
+    position: absolute;
+    top: 21px;
+    bottom: 21px;
+    left: 0;
+    right: 0;
+    height: auto;
+}
+
+.c3-scroller .unity-base-slider {
+    width: 22px;
+    min-width: 22px;
+    margin: 0;
+    padding: 0;
+    flex-grow: 1;
+}
+
+.c3-scroller .unity-base-slider__input {
+    margin: 0;
+    padding: 0;
+}
+
+/* scroller.tile is 21px wide; the original stretches it only in height. */
+.c3-scroller .unity-base-slider__tracker {
+    left: 0;
+    right: auto;
+    top: 0;
+    bottom: 0;
+    width: 21px;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-position: left top;
+    /* The track artwork has end caps; repeating it adds horizontal seams. */
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    -unity-background-image-tint-color: white;
+}
+
+.c3-scroller .unity-base-slider__dragger {
+    left: 1.5px;
+    width: 18px;
+    min-height: 29px;
+    /* Match the original artwork even when ScrollView assigns a proportional height. */
+    max-height: 29px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-position: center top;
+    background-repeat: no-repeat;
+    background-size: 18px 29px;
+    -unity-background-image-tint-color: white;
+}
+
+.c3-scroller .unity-base-slider__dragger:hover,
+.c3-scroller .unity-base-slider__dragger:active,
+.c3-scroller .unity-slider__drag-container {
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: white;
+}
+
+.c3-scroller .unity-repeat-button {
+    border-radius: 0;
+}
+
+/* Art above sets its own tint per state, outranking the shared disabled rule
+   (C3Controls.uss); disabled, it darkens in every state. A list too short
+   to scroll disables its scroller: it darkens like any disabled control. */
+.c3-controls .c3-checkbox:disabled .unity-toggle__checkmark,
+.c3-controls .c3-slider:disabled .unity-base-slider__tracker,
+.c3-controls .c3-slider:disabled .unity-base-slider__dragger,
+.c3-controls .c3-scroller:disabled,
+.c3-controls .c3-scroller:disabled > .unity-scroller__low-button,
+.c3-controls .c3-scroller:disabled > .unity-scroller__high-button,
+.c3-controls .c3-scroller:disabled .unity-base-slider__tracker,
+.c3-controls .c3-scroller:disabled .unity-base-slider__dragger {
+    -unity-background-image-tint-color: var(--c3-disabled-tint);
+}
+
+/* An unchecked disabled checkbox shows the original's disabled box; a
+   checked one keeps its mark, darkened, so the value stays readable. */
+.c3-checkbox-disabled-art {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: none;
+}
+
+/* Part of a set holds: an inset dash in the tick's orange, lit above and
+   shaded below as the tick is, inside the empty box. */
+.c3-checkbox-mixed-art {
+    position: absolute;
+    left: 5px;
+    top: 8px;
+    width: 12px;
+    height: 4px;
+    display: none;
+    background-color: rgb(219, 107, 33);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-top-color: rgb(255, 217, 140);
+    border-bottom-color: rgb(89, 26, 5);
+    border-radius: 1px;
+}
+
+.c3-checkbox-mixed .c3-checkbox-mixed-art { display: flex; }
+
+.c3-checkbox-mixed:checked .c3-checkbox-mixed-art { display: none; }
+
+.c3-controls .c3-checkbox:disabled .c3-checkbox-disabled-art {
+    display: flex;
+    -unity-background-image-tint-color: white;
+}
+
+.c3-controls .c3-checkbox:disabled:checked .c3-checkbox-disabled-art {
+    display: none;
+}
+
+.c3-close-button,
+.c3-close-button:hover,
+.c3-close-button:active,
+.c3-close-button:focus {
+    width: 48px;
+    height: 22px;
+    min-width: 48px;
+    min-height: 22px;
+    flex-shrink: 0;
+    padding: 0;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+}
+
+.c3-close-button > .c3-close-normal,
+.c3-close-button > .c3-close-hover,
+.c3-close-button > .c3-close-pressed,
+.c3-art-button > .c3-art-normal,
+.c3-art-button > .c3-art-hover,
+.c3-art-button > .c3-art-pressed {
+    left: -3px;
+    top: -2px;
+    right: -3px;
+    bottom: -4px;
+}
+
+.c3-close-hover,
+.c3-close-pressed,
+.c3-art-hover,
+.c3-art-pressed {
+    display: none;
+}
+
+.c3-close-button:hover:enabled > .c3-close-normal,
+.c3-close-button:active:enabled > .c3-close-hover,
+.c3-art-button:hover:enabled > .c3-art-normal,
+.c3-art-button:active:enabled > .c3-art-hover {
+    display: none;
+}
+
+.c3-close-button:hover:enabled > .c3-close-hover,
+.c3-close-button:active:enabled > .c3-close-pressed,
+.c3-art-button:hover:enabled > .c3-art-hover,
+.c3-art-button:active:enabled > .c3-art-pressed {
+    display: flex;
+}
+
+.c3-select-trigger,
+.c3-select-trigger:hover,
+.c3-select-trigger:active,
+.c3-select-trigger:focus {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: var(--c3-size-row);
+    height: var(--c3-size-row);
+    align-self: center;
+    padding: 1px var(--c3-space-inset);
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-image: none;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--c3-text-list);
+    font-size: 16px;
+    -unity-font-style: normal;
+}
+
+.c3-select-value {
+    position: relative;
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+.c3-select-trigger .c3-select-value {
+    color: var(--c3-text-list);
+}
+/* A section's title over its group of rows, as Load Game's date groups show it. */
+.unity-label.c3-section-title { font-size: var(--c3-font-12); color: var(--c3-text-section); -unity-font-style: bold; }
+/* A setting off its default, and the heading over it, take the original's value colour. */
+.c3-setting-changed .c3-select-trigger .c3-select-value,
+.unity-label.c3-setting-changed { color: var(--c3-text-value); }
+
+.c3-select-arrow {
+    position: relative;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+.c3-select-no-indicator .c3-select-arrow { display: none; }
+
+.c3-select-popup {
+    position: absolute;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    color: var(--c3-text-list);
+    font-size: 16px;
+    background-color: rgb(36, 28, 23);
+    -unity-font-definition: url('../../Fonts/LibertinusSerif-Regular.otf');
+}
+
+.c3-select-options {
+    position: relative;
+    flex-grow: 1;
+    min-height: 0;
+    max-height: 320px;
+}
+
+.c3-select-options > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    flex-shrink: 0;
+}
+
+.c3-select-option,
+.c3-select-option:hover,
+.c3-select-option:active,
+.c3-select-option:focus {
+    position: relative;
+    min-height: var(--c3-size-row);
+    margin: 0;
+    padding: 1px var(--c3-space-inset);
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+    color: var(--c3-text-list);
+    font-size: 16px;
+    -unity-font-style: normal;
+    -unity-text-align: middle-left;
+}
+
+.c3-select-option-hover-background,
+.c3-select-option-selected-background {
+    display: none;
+}
+
+.c3-select-option:hover > .c3-select-option-hover-background,
+.c3-select-option:focus > .c3-select-option-hover-background,
+.c3-select-option-selected > .c3-select-option-selected-background {
+    display: flex;
+}
+
+/* A row with an action button: the text takes what the button leaves. */
+.c3-select-option-actionable {
+    flex-direction: row;
+    align-items: center;
+}
+
+.c3-select-option-actionable > .c3-select-option-label {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+/* The btn.cancelalliance art and its kind are 24x23, a row's height; the
+   art's box leaves its bottom rows clear, so it sits 1px low to look
+   centred in the row. */
+.c3-select-option-action,
+.c3-select-option-action:hover,
+.c3-select-option-action:active,
+.c3-select-option-action:focus {
+    position: relative;
+    width: 24px;
+    height: 23px;
+    flex-shrink: 0;
+    top: 1px;
+    margin: 0 0 0 var(--c3-space-tight);
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+}
+
+.c3-select-option-action > .c3-select-option-action-hover,
+.c3-select-option-action:hover > .c3-select-option-action-normal {
+    display: none;
+}
+
+.c3-select-option-action:hover > .c3-select-option-action-hover {
+    display: flex;
+}
+
+.c3-select-option-label {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    color: var(--c3-text-list);
+    font-size: 16px;
+    -unity-font-style: normal;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+.c3-select-option-selected,
+.c3-select-option-selected:hover,
+.c3-select-option-selected:focus,
+.c3-select-option-selected:active {
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+}
+
+.c3-select-option .c3-select-option-label {
+    color: var(--c3-text-list);
+}
+
+/* A choice the list cannot take reads as a disabled button's caption does. */
+.c3-select-option:disabled .c3-select-option-label {
+    color: var(--c3-text-disabled);
+}
+
+/* The hovered item brightens, as in the original. */
+.c3-select-option:hover .c3-select-option-label,
+.c3-select-option:focus .c3-select-option-label {
+    color: var(--c3-text-bright);
+}
+
+.c3-select-flagged { flex-direction: row; align-items: center; }
+.c3-select-flag { width: var(--c3-size-flag-width); height: var(--c3-size-flag-height); flex-shrink: 0; margin-right: var(--c3-space-tight); }
+
+/* A label beside a field on one row: the select's and input's text box
+   (a row high, no margin or padding, centred), not Unity's default label
+   (2px margin and padding, top-left). A window may set its font and colour;
+   the box stays this one. */
+.c3-field-label { min-height: var(--c3-size-row); margin: 0; padding: 0; font-size: 16px; -unity-text-align: middle-left; color: var(--c3-text-label); flex-shrink: 0; }
+
+/* A moveable window's header (C3WindowHeader): its close button an inset
+   off the metal on the right, as every tool window's is. */
+.c3-skin-header.c3-window-header > .c3-skin-header-slot { padding-right: var(--c3-space-inset); }
+.c3-window-grip { width: 14px; height: 22px; margin-left: var(--c3-space-gap); flex-shrink: 0; background-image: resource("C3Window/window.grip.normal"); }
+.c3-cursor-move:hover .c3-window-grip { background-image: resource("C3Window/window.grip.hover"); }
+.c3-cursor-move:active .c3-window-grip { background-image: resource("C3Window/window.grip.pressed"); }
+
+/* A settings list of rows: every row, however many a generator adds and
+   whenever, a row high and a tight gap above the next. The last row's gap
+   comes off the list's bottom padding. */
+#fields.c3-map-fields > * { margin-bottom: var(--c3-space-tight); }
+.c3-map-fields { flex-shrink: 0; }
+.c3-map-fields-wide { padding: var(--c3-space-gap) var(--c3-space-block) var(--c3-space-gap) var(--c3-space-block); }
+.c3-map-fields-inset { padding: var(--c3-space-inset) var(--c3-space-inset) var(--c3-space-tight) var(--c3-space-inset); }

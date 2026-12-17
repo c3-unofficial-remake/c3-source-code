@@ -1,0 +1,11 @@
+<!-- Newtonsoft binds and C3Config.Help reflects over these at run time. -->
+<linker>
+  <assembly fullname="C3.Runtime.Core">
+    <type fullname="C3Runtime.C3ServerConfig" preserve="all"/>
+    <type fullname="C3Runtime.C3MatchInput" preserve="all"/>
+    <type fullname="C3Runtime.C3DevFlags" preserve="all"/>
+    <type fullname="C3Runtime.C3KeyedValuesConverter" preserve="all"/>
+    <type fullname="C3Runtime.C3SecretAttribute" preserve="all"/>
+    <type fullname="C3Runtime.C3RangeAttribute" preserve="all"/>
+  </assembly>
+</linker>

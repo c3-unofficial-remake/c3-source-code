@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <c3:C3Image class="c3-fill"
+                 source="hud-material://combobox.list.background" />
+    <c3:C3ScrollView name="options" class="c3-select-options" skin="false" />
+</ui:UXML>

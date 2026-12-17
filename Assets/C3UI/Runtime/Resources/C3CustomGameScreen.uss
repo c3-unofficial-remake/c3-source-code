@@ -1,0 +1,112 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-custom-game { flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: rgb(9, 7, 5); }
+.c3-custom-game > .c3-custom-game-mark { position: absolute; transform-origin: left top; }
+
+/* Player table: the static arrow-less team value sits beside the flag. */
+.c3-custom-game-players .c3-table-cell > .c3-select { width: 100%; }
+.c3-custom-game-players .c3-select-value { white-space: nowrap; }
+.c3-custom-game-team-color-header { height: var(--c3-size-line); }
+.c3-custom-game-team-color-header > .unity-label { flex-grow: 0; }
+.c3-custom-game-team-color-cell { height: var(--c3-size-row); }
+.c3-custom-game-team-color-cell > .c3-select { width: 37px; flex-grow: 0; flex-shrink: 0; }
+.c3-custom-game-flag { width: var(--c3-size-flag-width); height: var(--c3-size-flag-height); flex-shrink: 0; }
+/* A seat's colour: its flag, then the arrow of the select that lists the
+   colours, padded as a select's box is. */
+.c3-custom-game-colour { height: var(--c3-size-row); padding: 0 var(--c3-space-inset); }
+.c3-custom-game-colour > .c3-select { flex-grow: 0; flex-shrink: 0; }
+.c3-custom-game-colour > .c3-select .c3-select-trigger { padding: 0; }
+.c3-custom-game-colour > .c3-select .c3-select-trigger > #background,
+.c3-custom-game-colour > .c3-select .c3-select-trigger > .c3-select-value,
+.c3-custom-game-colour > .c3-select .c3-select-trigger > .c3-select-flag { display: none; }
+
+/* Settings fields: label and combobox share each 24px row half and half. */
+.c3-custom-game #fields .unity-base-field__label {
+    min-width: 0;
+    flex-basis: 0;
+    flex-grow: 1;
+    margin-right: var(--c3-space-tight);
+    color: var(--c3-text-bright);
+}
+.c3-custom-game #fields .c3-select-trigger { flex-basis: 0; }
+.c3-custom-game #fields .c3-select-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* In a list, a category off its default turns green, apart from the selected highlight. */
+.c3-custom-game .c3-select-option.c3-setting-changed .c3-select-option-label { color: var(--c3-text-positive); }
+/* List items keep one line and elide, as the boxes do. */
+.c3-custom-game .c3-select-option .c3-select-option-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-custom-game-additional-label { margin: 0; padding: 0; height: var(--c3-size-row); -unity-text-align: middle-left; color: var(--c3-text-bright); }
+
+.c3-custom-game #preview-surface > .c3-slot { align-items: center; justify-content: center; }
+/* The logo takes the middle of an empty preview; status text sits below it. */
+.c3-custom-game-generation-status { position: absolute; left: 0; right: 0; bottom: var(--c3-space-inset); min-width: 0; margin: 0; padding: var(--c3-space-inset); white-space: normal; font-size: 16px; -unity-text-align: middle-center; }
+.unity-label.c3-preset-load-error {
+    flex-grow: 1;
+    align-self: center;
+    width: 100%;
+    max-width: 720px;
+    margin: 0;
+    padding: var(--c3-space-panel);
+    white-space: normal;
+    font-size: 20px;
+    -unity-text-align: middle-center;
+}
+
+/* The spawn preview also shows on the loading screen. */
+.c3-custom-game, .c3-spawn-preview {
+    --c3-spawn-disc: #221409;
+    --c3-spawn-number: var(--c3-text-label);
+    --c3-spawn-red: #cf0000;
+    --c3-spawn-blue: #1470fd;
+    --c3-spawn-turquoise: #38e4bb;
+    --c3-spawn-purple: #9a3de6;
+    --c3-spawn-orange: #ff7700;
+    --c3-spawn-green: #00b400;
+    --c3-spawn-cyan: #b9ffff;
+    --c3-spawn-pink: #ff589a;
+}
+.c3-spawn-preview { position: absolute; }
+.c3-spawn-logo { position: absolute; left: 25%; top: 25%; right: 25%; bottom: 25%; opacity: 0.35; }
+.c3-spawn-marker {
+    position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0;
+    border-radius: 10px; border-width: 2px; border-color: var(--c3-spawn-disc);
+    background-color: var(--c3-spawn-disc); color: var(--c3-spawn-number);
+    font-size: var(--c3-font-10); -unity-text-align: middle-center;
+}
+.c3-spawn-draggable { cursor: move; }
+.c3-spawn-drop-ring { display: none; position: absolute; left: -5px; top: -5px; width: 26px; height: 26px; border-radius: 13px; border-width: 1px; border-color: var(--c3-spawn-number); }
+.c3-spawn-draggable:hover > .c3-spawn-drop-ring, .c3-spawn-drop > .c3-spawn-drop-ring { display: flex; }
+.c3-spawn-ghost { opacity: 0.8; }
+.c3-spawn-lifted { opacity: 0.4; }
+.c3-spawn-color-0 { border-color: var(--c3-spawn-red); }
+.c3-spawn-color-1 { border-color: var(--c3-spawn-blue); }
+.c3-spawn-color-2 { border-color: var(--c3-spawn-turquoise); }
+.c3-spawn-color-3 { border-color: var(--c3-spawn-purple); }
+.c3-spawn-color-4 { border-color: var(--c3-spawn-orange); }
+.c3-spawn-color-5 { border-color: var(--c3-spawn-green); }
+.c3-spawn-color-6 { border-color: var(--c3-spawn-cyan); }
+.c3-spawn-color-7 { border-color: var(--c3-spawn-pink); }
+.c3-spawn-color-8 { border-color: #ffbe00; }
+.c3-spawn-color-9 { border-color: #00808c; }
+.c3-spawn-color-10 { border-color: #8cbe50; }
+.c3-spawn-color-11 { border-color: #796327; }
+.c3-spawn-color-12 { border-color: #6f3900; }
+.c3-spawn-color-13 { border-color: #3c3c52; }
+.c3-spawn-color-14 { border-color: #e8e8ee; }
+.c3-spawn-color-15 { border-color: #d430d4; }
+.c3-spawn-player-cell { flex-direction: row; flex-grow: 1; min-width: 0; align-items: center; }
+.c3-spawn-player-cell > .c3-select { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; }
+/* A long choice ellipsizes inside the column; the open list may be wider. */
+.c3-spawn-player-cell .c3-select-value { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-player-index { width: 23px; height: var(--c3-size-row); flex-shrink: 0; margin: 0; padding: 0; color: var(--c3-text-bright); font-size: 16px; -unity-text-align: middle-center; }
+.c3-icon-button { margin: 0 0 0 var(--c3-space-tight); }
+/* Shuffle shares the label's column with its text, so the box keeps the column and width of every
+   other row (C3CustomGameV2Tests checks it); the text ellipsizes short of the button. */
+.c3-custom-game #start-positions-label { flex-direction: row; min-width: 0; flex-basis: 0; flex-grow: 1; margin: 0 var(--c3-space-tight) 0 0; }
+.c3-custom-game #start-positions-label > .unity-base-field__label { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#adjustable-speed { margin: 0 var(--c3-space-tight) 0 0; }
+#refresh-map { position: absolute; right: 6px; top: 50%; margin: -11px 0 0 0; }
+/* The original's settings list at its full height: the heading, Generator,
+   five map fields, Additional Options and its two rows. A generator with
+   more fields scrolls in it. */
+.c3-map-settings-original { flex-shrink: 0; max-height: 330px; }

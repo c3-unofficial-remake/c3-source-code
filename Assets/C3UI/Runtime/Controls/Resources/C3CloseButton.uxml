@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <c3:C3Image name="background-normal"
+                 class="c3-fill c3-close-normal"
+                 source="hud-material://btn.close.normal" />
+    <c3:C3Image name="background-hover"
+                 class="c3-fill c3-close-hover"
+                 source="hud-material://btn.close.hover" />
+    <c3:C3Image name="background-pressed"
+                 class="c3-fill c3-close-pressed"
+                 source="hud-material://btn.close.pressed" />
+</ui:UXML>

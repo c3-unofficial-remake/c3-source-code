@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-multiplayer-screen { flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: rgb(9, 7, 5); }
+/* Only artwork fills the screen; the sidebar places the workspace and Arrange the chat. */
+.c3-multiplayer-background { flex-direction: row; }
+.c3-multiplayer-portrait { flex-grow: 1; flex-basis: 0; overflow: hidden; }
+/* Centred in its half at full height; Arrange sets the width from the art's 1920x1024. */
+.c3-multiplayer-portrait-art { position: absolute; top: 0; bottom: 0; left: 50%; translate: -50% 0; }
+.c3-multiplayer-shade { background-color: rgba(6, 4, 3, .5); }
+/* In the wider window the expanded seats and the room chat take the extra
+   width; the old room's window fits its content instead. */
+.c3-multiplayer-workspace > .c3-lobby-room .c3-custom-game-v2 #seat-column { flex-grow: 1; }
+.c3-multiplayer-chat-slot { position: absolute; bottom: 0; width: 1190px; transform-origin: 0 100%; }
+.c3-multiplayer-room-name { margin: 0; padding: 0; font-size: var(--c3-font-12); color: var(--c3-text-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; -unity-text-align: middle-center; }
+/* Between the portraits a dark band hides their seam. */
+.c3-multiplayer-seam { position: absolute; top: 0; bottom: 0; left: 37.5%; width: 25%; background-size: 100% 100%; background-repeat: no-repeat no-repeat; }
+.c3-multiplayer-screen .c3-button-size-large { font-size: 16px; }
+.c3-multiplayer-screen #heading .c3-checkbox .unity-toggle__label { font-size: 16px; }
+/* The search stands as high as the filter comboboxes under it. */
+.c3-multiplayer-screen #search,
+.c3-multiplayer-screen #search .c3-input-frame,
+.c3-multiplayer-screen #search .c3-input-field,
+.c3-multiplayer-screen #search .c3-input-field > .unity-base-field__input { height: var(--c3-size-row); min-height: var(--c3-size-row); }
+.c3-multiplayer-screen #filters .c3-select { height: var(--c3-size-row); min-height: var(--c3-size-row); flex-grow: 1; flex-basis: 0; min-width: 0; }
+.c3-multiplayer-screen #search { flex-shrink: 0; }
+/* The count gives way first when a locale runs long. */
+.c3-multiplayer-count { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.c3-multiplayer-count, .c3-multiplayer-chat-line { margin: 0; padding: 0; font-size: var(--c3-font-12); color: var(--c3-text-list); white-space: nowrap; -unity-text-align: middle-left; }
+.c3-multiplayer-chat-line { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.c3-multiplayer-chat-strip { height: 36px; }
+.c3-multiplayer-chat-drawer { height: 440px; }
+/* One metal frame around the drawer; the chat's own frame gives way to it. */
+.c3-multiplayer-chat-drawer .c3-hud-chat-surface > .c3-metal-edge { display: none; }
+.c3-multiplayer-chat-drawer .c3-hud-chat-surface { padding: 0; }
+.c3-multiplayer-host { flex-direction: row; align-items: center; }
+/* Cells nested in a row are the original's list items too. */
+.c3-multiplayer-host .unity-label { margin: 0; padding: 0; font-size: var(--c3-font-12); color: var(--c3-text-list); }
+.c3-multiplayer-flag { width: var(--c3-size-flag-width); height: var(--c3-size-flag-height); flex-shrink: 0; }
+.c3-multiplayer-settings-cell .unity-label { margin: 0; padding: 0; font-size: var(--c3-font-12); color: var(--c3-text-list); white-space: nowrap; }
+.c3-multiplayer-centered { margin: 0; padding: 0; font-size: var(--c3-font-12); color: var(--c3-text-list); -unity-text-align: middle-center; flex-grow: 1; }
+.c3-multiplayer-rooms .c3-table-header-slot .unity-label { font-size: 17px; height: var(--c3-size-row); }
+.c3-multiplayer-rooms #column-header-3 .unity-label,
+.c3-multiplayer-rooms #column-header-4 .unity-label,
+.c3-multiplayer-rooms #column-header-5 .unity-label { -unity-text-align: middle-center; }
+.c3-multiplayer-dialog #content { width: 100%; }
+.c3-multiplayer-dialog-form .unity-label { margin: 0; padding: 0; font-size: 16px; white-space: normal; }
+.c3-multiplayer-dialog-error { color: var(--c3-text-ink-negative); white-space: normal; }
+.c3-multiplayer-screen #online-players .unity-label { margin: 0; padding: 0; font-size: var(--c3-font-12); color: var(--c3-text-list); white-space: nowrap; }
+
+.c3-multiplayer-screen #filters .c3-select-trigger .c3-select-value { color: var(--c3-text-list); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-multiplayer-rooms .c3-table-cell .unity-label, .c3-multiplayer-rooms .c3-table-header-slot .unity-label { min-width: 0; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-multiplayer-screen .unity-label.c3-multiplayer-ping-good { color: var(--c3-text-ping-good); }
+.c3-multiplayer-screen .unity-label.c3-multiplayer-ping-slow { color: var(--c3-text-ping-slow); }
+.c3-multiplayer-screen .unity-label.c3-multiplayer-status-game { color: var(--c3-text-positive); }
+.c3-multiplayer-screen .unity-label.c3-multiplayer-status-lobby { color: var(--c3-text-attention); }
+.c3-multiplayer-screen .unity-label.c3-multiplayer-status-idle { color: var(--c3-text-list); }
+/* No monospace font is bundled: the sans face, letter-spaced. */
+.c3-multiplayer-screen #sign-in-code { margin: 0; padding: 0; font-size: 52px; letter-spacing: 8px; color: var(--c3-text-ink-accent); -unity-text-align: middle-center; -unity-font-definition: url('../Fonts/LibertinusSans-Regular.otf'); }
+.c3-multiplayer-screen #sign-in-message, .c3-multiplayer-screen #sign-in-error { margin: 0; padding: 0; font-size: var(--c3-font-13); color: var(--c3-text-ink); white-space: normal; -unity-text-align: middle-center; }
+.c3-multiplayer-screen #sign-in-error { color: var(--c3-text-ink-negative); }
+
+.c3-multiplayer-state-title { max-width: 424px; margin: 0; padding: 0; font-size: var(--c3-font-13); color: var(--c3-text-ink); white-space: normal; -unity-text-align: middle-center; }
+/* The logo's art leaves the bottom of its box empty: the mark rises into it. */
+
+.c3-multiplayer-chat-line.c3-chat-deleted { color: var(--c3-text-secondary); }

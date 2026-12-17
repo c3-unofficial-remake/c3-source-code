@@ -1,0 +1,339 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-hud-layout {
+    position:absolute;
+    left:0;
+    right:0;
+    top:0;
+    bottom:0;
+    overflow:hidden;
+}
+#hud-canvas { position:absolute; left:0; top:0; transform-origin:0 0; }
+#hud-backdrop {
+    position:absolute; left:0; right:0; top:0; bottom:0;
+    background-color:rgba(0, 0, 0, 0);
+    transition-property:background-color;
+    transition-duration:0.25s;
+}
+/* The original's Game Menu dims to 0.675 of the frame (a pure multiply). */
+#hud-backdrop.c3-hud-backdrop-shown { background-color:rgba(0, 0, 0, .325); }
+/* Top centre, under the resource bar (51) at the screen inset. */
+#players-overlay { position:absolute; left:0; right:0; top:59px; align-items:center; }
+#players-overlay-window { width:568px; }
+.c3-hud-players-overlay-identity { flex-direction:row; align-items:center; }
+.c3-hud-players-overlay .unity-label { margin:0; padding:0; white-space:nowrap; -unity-text-align:middle-left; }
+.c3-hud-players-overlay-heading { color:var(--c3-text-label); font-size:15px; }
+.c3-hud-players-overlay-name { flex-shrink:1; min-width:0; color:var(--c3-text-bright); font-size:16px; overflow:hidden; text-overflow:ellipsis; }
+.c3-hud-players-overlay-state { color:var(--c3-text-list); font-size:15px; overflow:hidden; text-overflow:ellipsis; }
+.c3-hud-players-overlay .unity-label.c3-hud-players-overlay-ping { font-size:15px; -unity-text-align:middle-center; }
+/* The room list's ping colours (C3MultiplayerScreen.uss), red when poor. */
+.c3-hud-players-overlay .unity-label.c3-hud-players-overlay-ping-good { color:var(--c3-text-ping-good); }
+.c3-hud-players-overlay .unity-label.c3-hud-players-overlay-ping-fair { color:var(--c3-text-ping-slow); }
+.c3-hud-players-overlay .unity-label.c3-hud-players-overlay-ping-poor { color:var(--c3-text-negative); }
+.c3-hud-players-overlay .unity-label.c3-hud-players-overlay-dropped { color:var(--c3-text-negative); }
+/* A defeated side's line greys as the minimap's list (C3HudControls.uss). */
+.c3-hud-players-overlay-out .unity-label,
+.c3-hud-players-overlay-out .unity-label.c3-hud-players-overlay-ping { color:var(--c3-text-inactive); }
+.c3-hud-players-overlay-actions { flex-direction:row; justify-content:flex-end; }
+/* The chat's Allow and Deny art (C3Chat.uss), a row's height. */
+.c3-hud-players-overlay-actions > .c3-chat-action-button,
+.c3-hud-players-overlay-actions > .c3-chat-action-button:hover,
+.c3-hud-players-overlay-actions > .c3-chat-action-button:active,
+.c3-hud-players-overlay-actions > .c3-chat-action-button:focus {
+    width:24px; height:23px; flex-shrink:0;
+    margin:0 0 0 var(--c3-space-tight); padding:0;
+    border-width:0; border-radius:0;
+    background-color:rgba(0, 0, 0, 0); background-image:none;
+}
+#resources { position:absolute; transform-origin:0 0; }
+#left-hud { position:absolute; left:0; width:180px; }
+#left-hud > .c3-hud-status-stack { margin-left:3px; margin-top:6px; }
+/* Under the idle buttons with their gap: the squads' and the control groups'
+   tabs one over the other, and right of them the one expanded; beside rather
+   than under, the five rows of groups stay clear of the unit control. The squads are a framed grid of five
+   command cells a row, at most six rows; more scroll. */
+#hud-unit-lists { margin-left:3px; flex-direction:row; align-items:flex-start; align-self:flex-start; }
+#hud-unit-list-tabs { flex-shrink:0; margin-right:4px; }
+#hud-unit-list-tabs > .c3-unit-command { margin:0 0 2px 0; }
+.c3-hud-unit-list-tab-state { position:absolute; right:1px; bottom:1px; width:16px; height:16px; }
+#hud-formations { align-items:flex-start; }
+/* C3HudFormations sizes the frame and the list to the cells shown. */
+#hud-formations-frame { flex-shrink:0; }
+#hud-formations-list { flex-direction:row; flex-wrap:wrap; }
+/* The control groups under their tab: C3HudControlGroups sizes the columns
+   and rows. */
+#hud-control-groups { flex-shrink:0; }
+.c3-hud-control-groups-column {
+    position:absolute; top:0; bottom:0; width:30px;
+    transition-property:opacity; transition-duration:120ms; transition-timing-function:ease-out;
+}
+.c3-hud-control-groups-faded { opacity:0.5; }
+/* The row takes the gap to its types too, so crossing it keeps a row open. */
+.c3-hud-control-group { position:absolute; left:0; width:32px; height:46px; }
+.c3-hud-control-group-fading { opacity:0.5; }
+/* How many types a closed row hides, at the end of its last peek. */
+#hud-control-group-more {
+    position:absolute; left:46px; width:48px; bottom:3px; margin:0; padding:0;
+    -unity-text-align:lower-right; font-size:14px; color:var(--c3-text-bright);
+    text-shadow:var(--c3-shadow-log);
+    -unity-font-definition:url('../Fonts/LibertinusSerif-Regular.otf');
+}
+#hud-control-group-cells { position:absolute; left:32px; top:0; width:46px; height:46px; }
+#hud-control-group-cells > .c3-unit-command {
+    position:absolute; left:0; top:0; margin:0;
+    transition-property:translate; transition-timing-function:ease-out;
+}
+/* A closed row shows only its front cell's count. */
+#hud-control-group-cells > .c3-hud-control-group-behind > .c3-unit-count { display:none; }
+.c3-hud-control-group-open #hud-control-group-cells > .c3-hud-control-group-behind > .c3-unit-count { display:flex; }
+#hud-control-group-label { position:absolute; left:0; top:0; width:30px; height:46px; }
+#hud-control-group-label .unity-label {
+    position:absolute; margin:0; padding:0;
+    -unity-font-definition:url('../Fonts/LibertinusSerif-Regular.otf');
+}
+#hud-control-group-key { left:4px; top:2px; font-size:16px; color:var(--c3-text-bright); }
+#hud-control-group-total { right:3px; bottom:4px; font-size:14px; color:var(--c3-text-light); }
+.c3-hud-control-group-empty > #hud-control-group-label { opacity:0.5; }
+.c3-hud-control-group-empty #hud-control-group-key { color:rgba(255, 255, 255, 0.9); }
+#menu { position:absolute; right:0; top:0; }
+/* The build line sits under the 41px menu button, in the minimap readouts' text. */
+#hud-build {
+    position:absolute;
+    right:8px;
+    top:41px;
+    opacity:0.5;
+    color:var(--c3-text-light);
+    font-size:var(--c3-font-10);
+    -unity-font-definition:url('../Fonts/LibertinusSans-Regular.otf');
+    -unity-text-align:middle-right;
+}
+/* The plan queue: under the build line at the right edge, in Figma's
+   places: 50px a row, a lack's 30px market circle and its amount 9px left of
+   the cell, the next column 3px further out. C3HudLayout sets its top. */
+#hud-plans { position:absolute; right:4px; align-items:flex-end; }
+#hud-plans-toggle, #hud-plans-toggle:hover, #hud-plans-toggle:active, #hud-plans-toggle:focus { margin:0 0 4px 0; }
+#hud-plans-list { align-items:flex-end; }
+/* Beside the toggle, whose wheel scrolls the queue: the scrollbar's arrows
+   at their own size while rows wait above or below. */
+#hud-plans-more-above, #hud-plans-more-below { position:absolute; right:50px; width:22px; height:21px; }
+#hud-plans-more-above { top:2px; }
+#hud-plans-more-below { top:23px; }
+.c3-hud-plan { flex-direction:row-reverse; align-items:center; height:46px; margin-bottom:4px; }
+.c3-hud-plan > .c3-unit-command, .c3-hud-plan > .c3-unit-command:hover,
+.c3-hud-plan > .c3-unit-command:active, .c3-hud-plan > .c3-unit-command:focus { margin:0 0 0 9px; }
+.c3-hud-plan-column { justify-content:center; align-items:flex-start; height:46px; margin-left:3px; }
+.c3-hud-plan-shortfall { flex-direction:row; align-items:center; height:23px; }
+/* Figma's 30px market circle: the 'hud.res' cell, whose disc spans half
+   its side. */
+.c3-hud-plan-resource { width:30px; height:30px; flex-shrink:0; }
+/* The amount's digits centred on its disc (the serif's line box sits them
+   a pixel low), starting where Figma's do: 2px into the circle's cell,
+   clear of its disc. */
+.c3-hud-plan .unity-label.c3-hud-plan-amount {
+    height:23px;
+    top:-1px;
+    margin:0 0 0 -2px;
+    padding:0;
+    -unity-text-align:middle-left;
+    font-size:14px;
+    color:var(--c3-text-negative);
+    text-shadow:var(--c3-shadow-hud);
+    white-space:nowrap;
+    -unity-font-definition:url('../Fonts/LibertinusSerif-Regular.otf');
+}
+#minimap { position:absolute; right:0; bottom:0; }
+#bottom-left { position:absolute; left:0; bottom:0; }
+#hud-messages { margin:0 8px 8px; max-width:100%; align-items:flex-start; }
+#hud-messages > .c3-hud-chat { width:364px; max-width:100%; }
+/* The original's log: single lines in a 1000px area whose newest line ends
+   240px over the bottom-left corner, 4px in, whatever the unit panel shows. */
+#hud-canvas > .c3-hud-notifications { position:absolute; left:4px; bottom:240px; width:1000px; margin:0; }
+#hud-selection { height:199px; flex-direction:row; align-items:flex-end; }
+/* Centred on the canvas; the original's paper is at least 145x68 inside 32px
+   and 16px margins, in serif21, #400000. */
+#waiting-players { position:absolute; left:0; right:0; top:0; bottom:0; align-items:center; justify-content:center; }
+#waiting-players > .c3-paper { min-width:209px; min-height:100px; padding:16px 32px; }
+#waiting-players > .c3-paper > .c3-slot { justify-content:center; }
+#waiting-players .unity-label {
+    margin:0;
+    padding:0;
+    font-size:var(--c3-font-21);
+    color:var(--c3-text-ink-banner);
+    -unity-text-align:middle-center;
+    -unity-font-definition:url('../Fonts/LibertinusSerif-Regular.otf');
+}
+#waiting-players .unity-label.c3-waiting-loaded { color:var(--c3-text-loaded); }
+#waiting-players .unity-label.c3-waiting-loading { color:var(--c3-text-loading); }
+
+#selection-rectangle {
+    position:absolute;
+    display:none;
+    border-left-width:1px;
+    border-right-width:1px;
+    border-top-width:1px;
+    border-bottom-width:1px;
+    border-left-color:yellow;
+    border-right-color:yellow;
+    border-top-color:yellow;
+    border-bottom-color:yellow;
+    transform-origin:0 0;
+}
+
+#hud-overlay { position:absolute; left:0; top:0; right:0; bottom:0; }
+
+/* A replay: what it plays where the home indicator would be, its players
+   under the menu, and its floating window. */
+/* The spectator's menu bar at the screen's very corner, its own width. */
+#replay-badge { position:absolute; left:0; top:0; margin:0; }
+#replay-badge #app-menu-strip, #replay-badge #app-menu-frame { min-width:0; width:auto; }
+
+/* Below the build line. */
+#replay-players { position:absolute; right:0; top:61px; width:380px; height:170px; }
+#replay-players > .c3-metal { flex-grow:1; }
+#replay-players-header .c3-skin-header-slot { padding-right:8px; }
+#spectator-players-collapse { width:48px; height:22px; margin-right:6px; }
+#replay-players-body { flex-grow:1; min-height:0; }
+#replay-players-list { flex-grow:1; }
+#replay-players-list .replay-player-identity { flex-direction:row; align-items:center; min-width:0; }
+.replay-player-flag { width:var(--c3-size-flag-width); height:var(--c3-size-flag-height); margin-left:-2px; margin-right:7px; flex-shrink:0; }
+#replay-players-list .replay-player-name { flex-grow:1; flex-basis:0; min-width:0; font-size:17px; overflow:hidden; text-overflow:ellipsis; }
+#replay-players-list .replay-player-bot { font-size:15px; color:var(--c3-text-secondary); overflow:hidden; text-overflow:ellipsis; }
+#replay-players-list .replay-player-country { font-size:16px; overflow:hidden; text-overflow:ellipsis; -unity-text-align:middle-right; }
+#replay-players-list .replay-player-score { font-size:16px; -unity-text-align:middle-right; }
+#replay-players-list .unity-label { margin:0; padding:0; white-space:nowrap; color:var(--c3-text-list); }
+
+#replay-window { position:absolute; }
+#replay-frame { flex-grow:1; }
+#replay-header .c3-skin-header-slot { padding-right:8px; }
+#replay-grip {
+    width:14px;
+    height:22px;
+    margin-left:10px;
+    flex-shrink:0;
+    background-image:resource("C3Window/window.grip.normal");
+}
+#replay-grip:hover { background-image:resource("C3Window/window.grip.hover"); }
+#replay-grip:active { background-image:resource("C3Window/window.grip.pressed"); }
+#replay-title { margin:0 0 0 1px; padding:0 var(--c3-space-inset); font-size:17px; white-space:nowrap; -unity-text-align:middle-left; }
+#replay-header-space { flex-grow:1; }
+#replay-collapse { margin-right:6px; }
+#replay-resize {
+    position:absolute;
+    right:6px;
+    bottom:6px;
+    width:16px;
+    height:16px;
+    background-image:resource("C3Window/window.resize.normal");
+}
+#replay-resize:hover { background-image:resource("C3Window/window.resize.hover"); }
+#replay-resize:active { background-image:resource("C3Window/window.resize.pressed"); }
+#replay-content { padding:var(--c3-space-inset) var(--c3-space-gap); }
+#replay-content .unity-label { margin:0; padding:0; font-size:17px; }
+#replay-time-row { flex-direction:row; align-items:center; height:30px; }
+#replay-played, #replay-length { width:60px; }
+#replay-length { -unity-text-align:middle-right; }
+#replay-timeline { flex-grow:1; height:30px; margin:0; }
+#replay-hover { position:absolute; width:431px; height:280px; }
+#replay-hover-body { flex-direction:row; flex-shrink:0; }
+#replay-hover-players { width:180px; height:239px; padding:6px 8px; color:var(--c3-text-light); font-size:var(--c3-font-12); -unity-font-definition:url('../Fonts/LibertinusSans-Regular.otf'); }
+#replay-hover-map { width:239px; height:239px; flex-shrink:0; background-color:rgb(28, 28, 26); }
+#replay-hover-image { position:absolute; left:0; top:0; right:0; bottom:0; }
+#replay-hover-map.replay-hover-loading, #replay-hover-map.replay-hover-loading > #replay-hover-image { -unity-background-image-tint-color:rgb(170, 170, 170); }
+#replay-hover-header .unity-label { margin:0; padding:0; height:var(--c3-size-row); font-size:17px; color:var(--c3-text-label); -unity-text-align:middle-left; }
+#replay-hover-time { -unity-font-style:bold; }
+#replay-hover-separator, #replay-hover-length { opacity:0.55; }
+#replay-played-fill { position:absolute; left:3px; top:2px; height:3px; background-color:rgba(242, 173, 64, 0.85); }
+/* The video recorder's In to Out: the HUD art's orange inside the line,
+   its own colour under the art should the art not draw, and the select's
+   16px arrow over each end, pointing down at it, in a layer as wide as the
+   track (#replay-timeline's tracker: 8px in from each side) over the knob. */
+#replay-record-range { position:absolute; top:1px; height:5px; background-size:100% 100%; background-color:rgb(232, 118, 26); }
+#replay-record-markers { position:absolute; left:8px; right:8px; top:0; bottom:0; overflow:visible; }
+.replay-record-marker { position:absolute; top:50%; width:16px; height:16px; margin:-20px 0 0 -8px; background-size:100% 100%; }
+/* The other chosen segments' stretches, behind the one with knobs. */
+.replay-record-range-other { opacity:0.55; }
+/* A placed camera's number beside its frame in the world (C3CamerasMode). */
+.recorder-camera-marker-number { margin:0; padding:0; color:var(--c3-text-light); -unity-font-style:bold; }
+/* Clear of the resize corner. */
+#replay-controls-row { flex-direction:row; align-items:center; margin-top:var(--c3-space-tight); margin-right:var(--c3-space-gap); }
+.replay-space { flex-grow:1; min-width:var(--c3-space-gap); }
+/* A gap between buttons; the row's own margin takes the first. */
+#replay-buttons { flex-direction:row; margin-left:-8px; }
+#replay-buttons > * { margin-left:8px; }
+#replay-speed-group { flex-direction:row; align-items:center; height:24px; }
+.replay-group-label { white-space:nowrap; flex-shrink:0; -unity-text-align:middle-left; }
+/* After the content's label reset, which would take the gap. */
+#replay-content .replay-group-label { margin-right:8px; }
+#replay-speed { width:117px; height:24px; }
+.replay-medium #replay-speed { width:160px; min-width:117px; flex-shrink:1; }
+.replay-medium #replay-choices, .replay-medium #replay-speed-group { flex-shrink:1; }
+#replay-buttons { flex-shrink:0; }
+.replay-small #replay-speed-group { flex-grow:1; flex-basis:0; }
+.replay-small #replay-speed { flex-grow:1; width:auto; }
+/* As wide as its longest choice in the language (the window sizes its value):
+   in one row it never shrinks, so a row too narrow for it pushes the buttons
+   out and the window stacks. */
+#replay-camera { min-width:160px; height:24px; margin-left:var(--c3-space-gap); flex-shrink:0; }
+#replay-camera .c3-select-value { margin-right:var(--c3-space-tight); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Under the speed, beside the buttons: a row would not fit. */
+.replay-medium #replay-camera { margin-left:0; margin-top:var(--c3-space-tight); width:auto; }
+.replay-small #replay-controls-row { flex-direction:column; align-items:stretch; }
+.replay-small #replay-choices { flex-direction:row; align-items:center; margin-top:var(--c3-space-tight); }
+/* A replay's last frame, held under the HUD while it seeks, and its mark.
+   It sits beside the HUD root, outside .c3-controls and its variables. */
+.replay-seek-frame { position:absolute; left:0; top:0; right:0; bottom:0; align-items:center; }
+.replay-seek-frame .unity-label {
+    position:absolute;
+    top:64px;
+    margin:0;
+    padding:4px 14px;
+    font-size:17px;
+    color:rgb(255, 255, 255);
+    background-color:rgba(0, 0, 0, 0.6);
+}
+.replay-collapsed #replay-divider,
+.replay-collapsed #replay-body,
+.replay-collapsed #replay-resize { display:none; }
+
+/* Mission objectives overlay: translucent black box beside the left-rail scroll toggle. */
+#mission-objectives {
+    position:absolute;
+    left:59px;
+    top:66px;
+    max-width:516px;
+    padding:8px;
+    background-color:rgba(0, 0, 0, 0.5);
+}
+#mission-objectives-list {
+    flex-direction:column;
+    align-items:flex-start;
+}
+.c3-mission-objective-row {
+    margin:0 0 6px 0;
+    padding:0;
+    max-width:500px;
+    -unity-font-definition:url('../Fonts/LibertinusSerif-Regular.otf');
+    font-size:var(--c3-font-12);
+    color:rgb(247, 247, 247);
+    text-shadow:1px 1px 1px rgba(0, 0, 0, 0.9);
+    white-space:normal;
+    -unity-text-align:upper-left;
+}
+.c3-mission-objective-last { margin-bottom:0; }
+.c3-mission-objective-done { color:rgb(123, 123, 123); }
+.c3-hud-objectives-empty > .c3-image { opacity:.5; }
+.c3-hud-objectives-toggle:hover > .c3-image { -unity-background-image-tint-color:rgb(255, 255, 220); }
+
+/* All a recording shows on screen besides its video: the top left corner, clear of the game menu button. */
+#recording-indicator { position:absolute; top:12px; left:12px; padding:6px 12px; background-color:rgba(24, 18, 14, 0.85); border-width:1px; border-color:rgb(112, 86, 60); border-radius:2px; }
+#recording-indicator .unity-label { font-size:16px; -unity-font-definition:url('../Fonts/LibertinusSerif-Regular.otf'); }
+#recording-row { flex-direction:row; align-items:center; }
+#recording-row > * { flex-shrink:0; }
+#recording-indicator .unity-label { white-space:nowrap; margin:0; padding:0; }
+#recording-dot { width:12px; height:12px; border-radius:6px; margin-right:8px; background-color:rgb(226, 40, 30); transition-property:opacity; transition-duration:0.3s; }
+#recording-dot.recording-dot-dim { opacity:0.25; }
+#recording-clock { -unity-font-style:bold; color:rgb(240, 232, 214); }
+#recording-indicator #recording-hint { margin-left:12px; color:rgb(190, 178, 156); }
+#recording-bar { height:4px; margin-top:5px; background-color:rgba(0, 0, 0, 0.5); }
+#recording-fill { height:100%; background-color:rgb(226, 40, 30); }

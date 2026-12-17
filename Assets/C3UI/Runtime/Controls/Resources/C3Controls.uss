@@ -1,0 +1,218 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* The original's bitmap fonts sansN and serifN are N pt at 96 DPI, so the
+   Libertinus size that matches them is N * 4/3 px. Text that exists in the
+   original uses its font through these; the shadows are the original's
+   second copy of the text, drawn hard under it. */
+.c3-controls {
+    --c3-font-10: 13.33px;
+    --c3-font-11: 14.67px;
+    --c3-font-12: 16px;
+    --c3-font-13: 17.33px;
+    --c3-font-14: 18.67px;
+    --c3-font-15: 20px;
+    --c3-font-16: 21.33px;
+    --c3-font-17: 22.67px;
+    --c3-font-21: 28px;
+    --c3-shadow-hud: 1px 1px 0 rgb(0, 0, 0);
+    --c3-shadow-log: 2px 2px 0 rgb(0, 0, 0);
+    --c3-shadow-log-warning: 2px 2px 0 rgba(0, 0, 0, 0.5);
+    --c3-shadow-header: 1px 2px 0 rgba(255, 238, 223, 0.66);
+    /* Text colours by role. The original's warm text is the colour
+       (255, 220, 170, 255) at a brightness k, which scales alpha with the
+       colour; k picks the role. */
+    /* Buttons, labels, column heads. */
+    --c3-text-label: rgba(230, 198, 153, 0.9);
+    /* Window titles on dark frames. */
+    --c3-text-heading: rgba(236, 204, 157, 0.925);
+    /* Captions and notes above lists. */
+    --c3-text-caption: rgba(217, 187, 145, 0.85);
+    /* List and combo items. */
+    --c3-text-list: rgba(223, 193, 149, 0.875);
+    /* Hovered items, lobby heads and setting labels. */
+    --c3-text-bright: rgb(255, 220, 170);
+    /* The player's own row. */
+    --c3-text-own: rgb(255, 238, 204);
+    /* Log, chat, minimap list, counts, hints, inputs. */
+    --c3-text-light: rgb(255, 255, 255);
+    /* Disabled captions and inputs. */
+    --c3-text-disabled: rgb(138, 121, 75);
+    /* Descriptions. */
+    --c3-text-secondary: rgb(172, 172, 172);
+    /* Defeated and departed players. */
+    --c3-text-inactive: rgb(160, 160, 160);
+    /* Amounts, qualifiers, chat senders. */
+    --c3-text-value: rgb(255, 170, 0);
+    /* Shortfalls and errors. */
+    --c3-text-negative: rgb(255, 0, 0);
+    /* Allies-only chat. */
+    --c3-text-ally: rgb(156, 241, 110);
+    /* Production queue. */
+    --c3-text-production: rgb(0, 255, 0);
+    /* Resource bar readouts. */
+    --c3-text-hud: rgb(221, 187, 148);
+    /* Unit panel and trade. */
+    --c3-text-panel: rgb(255, 225, 185);
+    /* Text on paper. */
+    --c3-text-ink: rgb(48, 32, 32);
+    /* Pause and waiting banner. */
+    --c3-text-ink-banner: rgb(64, 0, 0);
+    /* Loading strip. */
+    --c3-text-ink-progress: rgb(51, 26, 26);
+    /* Victory and defeat paper. */
+    --c3-text-ink-result: rgb(50, 25, 0);
+    --c3-text-loaded: rgb(240, 240, 240);
+    --c3-text-loading: rgb(25, 25, 25);
+    /* Roles the original has no text for. */
+    --c3-text-section: rgb(242, 199, 107); /* a section's title (.c3-section-title, C3ControlSkins.uss) */
+    --c3-text-positive: rgb(128, 204, 82);
+    --c3-text-ping-good: rgb(128, 204, 82);
+    --c3-text-ping-slow: rgb(245, 173, 56);
+    --c3-text-attention: rgb(245, 173, 56);
+    --c3-text-notice: rgb(235, 151, 112);
+    --c3-text-ink-negative: rgb(128, 35, 24);
+    --c3-text-ink-accent: rgb(128, 26, 13);
+    /* Disabled art darkens, never fades. Light: a disabled scroller reads
+       about as bright as its art half-blended over a panel skin. Text takes
+       --c3-text-disabled. */
+    --c3-disabled-tint: rgb(200, 200, 200);
+    flex-grow: 1;
+    color: var(--c3-text-label);
+    font-size: var(--c3-font-12);
+    -unity-font-definition: url('../../Fonts/LibertinusSerif-Regular.otf');
+}
+
+/* Layout spacing and sizes by role. Sizes that come from a material stay
+   with that material. C# takes the same values from C3Space and C3Size, so
+   a change here goes there too. The rule lists C3Flex and C3Table next to
+   the root for elements built outside it. A list row is the original's font
+   height + 4, its inset cmargin + 1. */
+.c3-controls, .c3-flex, .c3-table {
+    --c3-space-hairline: 2px;
+    --c3-space-tight: 4px;
+    --c3-space-inset: 8px;
+    --c3-space-gap: 12px;
+    --c3-space-block: 16px;
+    --c3-space-panel: 20px;
+    --c3-space-section: 32px;
+    --c3-space-screen: 40px;
+    --c3-size-line: 20px;
+    --c3-size-row: 24px;
+    --c3-size-header: 32px;
+    --c3-size-flag-width: 31px;
+    --c3-size-flag-height: 18px;
+}
+
+.c3-fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* C3Rule: the original's metalframe strip thickness; placement is the caller's.
+   It grows along its length (capped across it) so it fills rails and rows. */
+.c3-rule { flex-grow: 1; flex-shrink: 0; }
+/* A horizontal strip's third row is shadow: it lies over what follows. */
+.c3-rule-horizontal { height: 3px; min-height: 3px; max-height: 3px; margin-bottom: -1px; align-self: stretch; }
+.c3-rule-vertical { width: 4px; min-width: 4px; max-width: 4px; align-self: stretch; }
+
+.c3-controls .unity-base-field { margin: 0; min-width: 0; }
+
+.c3-controls .unity-base-field__label {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--c3-text-label);
+    -unity-font-style: normal;
+}
+
+.c3-controls .unity-base-field__input { min-width: 0; }
+
+/* Disabled darkens, never fades. The default theme fades the
+   element that was disabled; its descendants all match :disabled. */
+.c3-controls .unity-disabled { opacity: 1; }
+.c3-controls *:disabled {
+    color: var(--c3-text-disabled);
+    -unity-background-image-tint-color: var(--c3-disabled-tint);
+}
+/* C3IconButton: frame and content at 22px and 14px, art exported at 3x so interface scale stays sharp; one state shows at a time. */
+.c3-icon-button { width: 22px; min-width: 22px; max-width: 22px; height: 22px; min-height: 22px; max-height: 22px; flex-shrink: 0; align-self: center; margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: transparent; }
+.c3-icon-button > .c3-icon-frame { position: absolute; left: 0; top: 0; width: 22px; height: 22px; }
+.c3-icon-button > .c3-icon-content { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 14px; height: 14px; }
+.c3-icon-button > .c3-icon-hover, .c3-icon-button > .c3-icon-pressed, .c3-icon-button > .c3-icon-disabled { display: none; }
+.c3-icon-button:hover > .c3-icon-normal { display: none; }
+.c3-icon-button:hover > .c3-icon-hover { display: flex; }
+.c3-icon-button:active > .c3-icon-normal, .c3-icon-button:active > .c3-icon-hover { display: none; }
+.c3-icon-button:active > .c3-icon-pressed { display: flex; }
+.c3-icon-button:disabled > .c3-icon-normal, .c3-icon-button:disabled > .c3-icon-hover, .c3-icon-button:disabled > .c3-icon-pressed { display: none; }
+.c3-icon-button:disabled > .c3-icon-disabled { display: flex; }
+
+/* C3BuildLine: the version over the unofficial note. */
+.c3-build-line { flex-shrink: 0; align-items: center; }
+.c3-build-line > .unity-label {
+    margin: 0;
+    padding: 0;
+    color: var(--c3-text-caption);
+    font-size: var(--c3-font-10);
+    -unity-text-align: middle-center;
+}
+.c3-build-line > .c3-build-line-version { margin-bottom: var(--c3-space-tight); }
+/* A screen's build line in its bottom-right corner, over everything and
+   taking no room; its screen sets the scale. */
+.c3-build-line-overlay {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    align-items: flex-end;
+    padding: 0 var(--c3-space-inset) var(--c3-space-tight);
+    transform-origin: right bottom;
+}
+/* C3RemakeMark: the badge and words trimmed to their ink at 2x, so a box
+   of its 117x47 or that ratio holds the mark edge to edge. C3RemakeMark
+   sets the image. */
+.c3-remake-mark {
+    flex-shrink: 0;
+    width: 117px;
+    height: 47px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+/* C3Sidebar: the frame panel at the screen's left edge, or centred while the
+   main menu has nothing beside it, on a flat fill in place of the frame's own
+   background art. Fit sizes the panel and scales the column from its top left. */
+.c3-sidebar { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.c3-sidebar > .c3-sidebar-panel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(22, 16, 12, .92);
+    overflow: visible;
+}
+.c3-sidebar-centered > .c3-sidebar-panel { left: 50%; translate: -50% 0; }
+.c3-sidebar-panel > .c3-material-frame .c3-frame-background { display: none; }
+.c3-sidebar-panel > .c3-slot { overflow: visible; }
+.c3-sidebar-column { flex-shrink: 0; overflow: visible; transform-origin: left top; }
+/* Above the logo: up to the screen spacing, less on a short screen. */
+.c3-sidebar-top { flex-grow: 1; flex-shrink: 1; max-height: var(--c3-space-screen); }
+/* The logo's 468x193 at its ratio, its lettering a panel gap and more
+   inside the frame, its shadow past the column; the remake mark under the
+   lettering, pulled up over the shadow below it by all but a gap. The main
+   menu's logo is larger, its shadow reaching over the frame. */
+.c3-sidebar-logo { flex-shrink: 0; width: 351px; height: 145px; }
+.c3-sidebar-mark { margin-top: -24px; }
+.c3-sidebar-centered .c3-sidebar-logo { width: 410px; height: 169px; }
+.c3-sidebar-centered .c3-sidebar-mark { width: 140px; height: 56px; margin-top: -34px; }
+.c3-sidebar-column > #sidebar-content { align-self: stretch; }
+.c3-sidebar-workspace { position: absolute; }
+/* A screen in the workspace beside the sidebar: the menu's background and
+   the sidebar's mark and build line stand in for its own, its window's
+   shadow draws past the workspace, and Custom Game's lifted shell lines up
+   with the workspace top. */
+.c3-sidebar-workspace > .c3-custom-game,
+.c3-sidebar-workspace > .c3-load-game,
+.c3-sidebar-workspace > .c3-lobby-room { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0); overflow: visible; }
+.c3-sidebar-workspace .c3-custom-game-mark,
+.c3-sidebar-workspace .c3-custom-game-v2-artwork,
+.c3-sidebar-workspace .c3-build-line-overlay { display: none; }
+.c3-sidebar-workspace .c3-modal-fitted,
+.c3-sidebar-workspace .c3-modal-fitted > .c3-modal-viewport,
+.c3-sidebar-workspace .c3-modal-fitted > .c3-modal-viewport > .unity-scroll-view__content-and-vertical-scroll-container,
+.c3-sidebar-workspace .c3-modal-fitted > .c3-modal-viewport > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport { overflow: visible; }
+.c3-sidebar-workspace .c3-modal .c3-modal-shell { margin-top: 0; }

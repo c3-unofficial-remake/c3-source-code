@@ -1,0 +1,186 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* The cheats: a panel at the HUD's left edge, the palette window and the
+   match dialog. Rows and cells reuse the unit control's command slots, the
+   transfer dialog's flags and resource icons and the Custom Game rule
+   form. */
+
+#cheats-bar { position:absolute; }
+/* Centred, the same small gap either side: after the rule and before the strip's end, whose padding and frame add to the right. */
+#cheats-close { align-self:center; margin-left:4px; margin-right:0; }
+
+/* The palette window: fixed content above scrolling tiles, beside the sidebar. */
+#cheats-panel { position:absolute; width:325px; height:480px; }
+#cheats-panel > .c3-metal { flex-grow:1; }
+#cheats-panel .c3-metal > .c3-slot { flex-grow:1; min-height:0; }
+#cheats-header .c3-skin-header-slot { padding-right:var(--c3-space-inset); }
+#cheats-body { flex-grow:1; min-height:0; }
+#cheats-fold, #cheats-dialog-fold { margin-right:6px; }
+/* Six command slots, their inset and the scroller, so the window keeps
+   its width whether the scroller shows. */
+#cheats-scroll { flex-grow:1; min-height:0; min-width:0; }
+#cheats-scroll .c3-scroller { width:22px; min-width:22px; margin:0; padding:0; }
+#object-palette { padding:0; }
+#cheats-body > #object-palette { flex-grow:1; min-height:0; }
+#cheats-nation { margin:0; }
+
+/* Six command slots across, packed like the HUD's command grid. Its
+   heading rules span the window: the palette's inset, outward. */
+#palette-grid { padding:var(--c3-space-inset); padding-top:var(--c3-space-tight); }
+#palette-grid > .c3-rule { margin-left:-8px; margin-right:-8px; margin-bottom:0; }
+/* A group heading sits one tight step below what is above it and its rows
+   one below its rule, the step the Custom Game restrictions keep between a
+   heading and its rows; the same in every tool window. */
+#cheats-panel .c3-custom-game-rule-group { margin-top:var(--c3-space-tight); }
+.c3-palette-group { flex-direction:row; flex-wrap:wrap; margin-top:var(--c3-space-tight); }
+/* The original's tile border, in the placing side's colour. */
+#palette-grid .c3-palette-group > .c3-unit-command,
+#palette-grid .c3-palette-group > .c3-unit-command:hover,
+#palette-grid .c3-palette-group > .c3-unit-command:active,
+#palette-grid .c3-palette-group > .c3-unit-command:focus,
+#terrain-tiles .c3-palette-group > .c3-unit-command,
+#terrain-tiles .c3-palette-group > .c3-unit-command:hover,
+#terrain-tiles .c3-palette-group > .c3-unit-command:active,
+#terrain-tiles .c3-palette-group > .c3-unit-command:focus { border-width:1px; }
+/* A tile's texture inside the slot's dark frame, as the scenery's pictures sit. */
+#terrain-tiles .c3-palette-group > .c3-unit-command { background-color:black; }
+#terrain-tiles .c3-palette-group > .c3-unit-command > .c3-unit-command-icon { left:3px; top:3px; right:3px; bottom:3px; }
+
+/* Landscape templates: the terrain switch, metal, then the list on the
+   window's skin, a group's heading over its templates set in. */
+#cheats-body > #pattern-palette { flex-grow:1; min-height:0; }
+#pattern-search { margin:0; }
+#pattern-search .unity-base-text-field__input--placeholder { color:var(--c3-text-secondary); }
+#patterns .unity-label.c3-custom-game-rule-heading,
+#patterns .c3-pattern-row { height:var(--c3-size-line); margin:0; padding:0 0 0 var(--c3-space-tight); -unity-text-align:middle-left; }
+#patterns .c3-pattern-row { padding-left:var(--c3-space-block); }
+
+/* The players window: the replay view's (C3HudLayout.uss), without its
+   Everyone row, under the menu button. */
+
+/* The cheats dialogs: Send Resources' shell over the whole screen. */
+.c3-cheats-dialog { position:absolute; left:0; right:0; top:0; bottom:0; }
+/* A tool window's page sits the kit's inset inside its skin, so no page
+   has to pad itself; one whose scrollbar runs along the edge opts out. */
+#cheats-dialog-body > .c3-slot { flex-grow:1; padding:var(--c3-space-inset); }
+#editor-new-map-dialog #cheats-dialog-body > .c3-slot { padding:0; }
+#cheats-players { flex-shrink:0; }
+#cheats-players .c3-field-label { color:var(--c3-text-list); }
+.c3-cheats-name { flex-grow:1; min-width:0; overflow:hidden; }
+.c3-cheats-name > .unity-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.transfer-recipient-flag { width:var(--c3-size-flag-width); height:var(--c3-size-flag-height); flex-shrink:0; }
+/* The transfer dialog's resource icons, at their row's size. */
+.c3-cheats-icon { width:28px; height:28px; }
+.c3-cheats-balloon, .c3-cheats-stock { flex-shrink:0; align-items:center; }
+.c3-cheats-balloon { width:28px; justify-content:center; }
+/* Under the input art's 122px caps (C3Input.uss), wide enough for
+   millions: the art is cut at the box's edge, never squeezed, and its
+   right cap overlays the left. */
+.c3-cheats-stock { width:84px; }
+.c3-cheats-bot { width:150px; flex-shrink:0; }
+.c3-cheats-stock .c3-input-skin { overflow:hidden; }
+.c3-cheats-stock .c3-input-m { display:none; }
+#cheats-environment, #cheats-rules, #editor-new-map, #cheats-terrain, #cheats-inspector, #photo-mode, #recorder { flex-direction:column; }
+/* The palette window's pages pad themselves: the panel is no tool window. */
+#cheats-terrain, #cheats-inspector { padding:var(--c3-space-inset); }
+/* The recorder's and the Cameras window's groups: a section title over
+   its rule, a gap between groups, and one right column of controls;
+   Record ends the recorder's, on the right. */
+.recorder-page { flex-direction:column; }
+.recorder-page .recorder-group { flex-shrink:0; margin-top:var(--c3-space-gap); }
+.recorder-page #recorder-output, .recorder-page #cameras-placed { margin-top:0; }
+.recorder-page .unity-label.c3-section-title { margin:0; padding:0; height:var(--c3-size-row); -unity-text-align:lower-left; }
+.recorder-page .c3-environment-editor { width:200px; }
+.recorder-current-time { flex-shrink:0; margin-left:var(--c3-space-tight); }
+#recorder-in .unity-base-text-field__input--placeholder,
+#recorder-out .unity-base-text-field__input--placeholder { color:var(--c3-text-secondary); }
+.recorder-current-time .c3-icon-content { width:18px; height:18px; }
+#recorder-buttons { justify-content:flex-end; margin-top:var(--c3-space-gap); }
+#recorder-segment-buttons, #cameras-list-buttons, #cameras-buttons { margin-top:var(--c3-space-tight); }
+/* A list a drag reorders, a row each as the game's lists draw them; a line where a dragged row lands. */
+.c3-drag-list { flex-shrink:0; }
+.c3-drag-list-row { height:var(--c3-size-row); justify-content:center; flex-shrink:0; }
+.c3-drag-list-row .c3-drag-list-line { margin:0; padding:0 var(--c3-space-tight); -unity-text-align:middle-left; white-space:nowrap; overflow:hidden; }
+.c3-drag-list-row-with-button { flex-direction:row; align-items:center; }
+.c3-drag-list-row-with-button .c3-drag-list-line { flex-grow:1; flex-shrink:1; }
+.c3-drag-list-row-button { margin-right:var(--c3-space-tight); }
+.c3-drag-list-drop { position:absolute; left:0; right:0; height:2px; background-color:var(--c3-text-section); }
+/* Photo mode's readings hold a map coordinate. */
+#photo-mode .c3-environment-reading { width:56px; }
+#photo-buttons { margin-top:var(--c3-space-tight); }
+/* The Inspector is as tall as its panels, up to the palette window's
+   height; its readings take names, its numbers a stock box beside the slider. */
+#cheats-panel.cheats-inspector { height:auto; width:377px; }
+#cheats-inspector .c3-environment-reading { width:auto; }
+#cheats-inspector .c3-environment-editor { width:220px; }
+/* A kind's heading rule spans the window, and its rows start a tight
+   step below it, as the palettes' groups do. */
+#cheats-inspector .c3-rule { margin-left:-8px; margin-right:-8px; margin-bottom:var(--c3-space-tight); }
+#cheats-inspector { padding-top:var(--c3-space-tight); }
+/* A component's fields sit under its name. */
+#inspector-components .inspector-component-field .c3-environment-title { padding-left:var(--c3-space-inset); }
+/* A value too long for the rest of its row drops below its name and wraps there. */
+#inspector-components .c3-environment-row { height:auto; min-height:var(--c3-size-row); flex-wrap:wrap; }
+#inspector-components .c3-environment-title { flex-grow:0; flex-shrink:0; flex-basis:auto; }
+#inspector-components .c3-environment-editor { width:auto; flex-grow:1; flex-shrink:1; min-width:0; }
+#inspector-components .c3-environment-reading { white-space:normal; flex-shrink:1; min-width:0; -unity-text-align:middle-right; }
+/* The Terrain window is as tall as its rows. */
+#cheats-panel.cheats-terrain { height:auto; width:377px; }
+/* The readings fit the filters' "any" in every locale, and the sliders keep
+   one length beside them. */
+#cheats-terrain .c3-environment-reading { width:68px; }
+#cheats-terrain .c3-environment-editor { width:184px; }
+/* The family headings' rules span the window, out over the page's inset,
+   as the scenery palette's do. */
+#terrain-tiles > .c3-rule { margin-left:-8px; margin-right:-8px; margin-bottom:0; }
+#environment-clock-column, #environment-sky-column, #rules-column, #terrain-column { min-width:0; }
+#environment-sky-column { margin-top:var(--c3-space-tight); }
+/* Rule values are long; their titles are short. */
+#cheats-rules .c3-environment-editor { width:210px; }
+#cheats-rules-dialog #cheats-dialog-window > .c3-slot,
+#cheats-rules { flex-grow:1; min-height:0; }
+#cheats-rules { padding:0; }
+#rules-search { flex-shrink:0; }
+#rules-scroll { flex-grow:1; min-height:0; }
+/* Its parts pad themselves, so the fields' scrollbar runs flush along the window's edge. */
+#editor-new-map { padding:0; }
+#editor-new-map .c3-environment-editor { width:200px; }
+
+/* The Custom Game rule rows (C3CustomGameV2.uss, #rule-fields). */
+/* A title longer than what its control leaves wraps there, the row growing
+   to hold it; it never runs under the control. */
+.c3-environment-row { min-height:var(--c3-size-row); flex-shrink:0; }
+.c3-environment-title { min-width:0; flex-grow:1; flex-basis:0; font-size:17px; color:var(--c3-text-bright); white-space:normal; overflow:hidden; }
+.c3-environment-editor { width:160px; flex-shrink:0; justify-content:flex-end; }
+.c3-environment-editor > .c3-select, .c3-environment-editor > .c3-slider { flex-grow:1; margin:0; }
+/* As Custom Game's rule fields: a long value is cut, the box keeps its width. */
+.c3-environment-editor > .c3-select { min-width:0; }
+.c3-environment-editor > .c3-select .c3-select-trigger { flex-grow:1; flex-basis:0; min-width:0; }
+.c3-environment-editor .c3-select-value { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.c3-environment-value { margin:0; padding:0; flex-shrink:0; font-size:17px; color:var(--c3-text-bright); -unity-text-align:middle-left; }
+/* A slider's reading keeps one width, so the sliders line up. */
+.c3-environment-reading { width:44px; -unity-text-align:middle-right; }
+
+/* The editor's menu bar at the top left: its metal's top and left edges
+   past the screen's, so only its bottom and right show. */
+#cheats-bar.c3-app-menu { left:-4px; right:-4px; top:-3px; }
+#editor-map:hover { color:var(--c3-text-bright); }
+/* The map history's select before Play, centred on the strip. */
+#editor-history { align-self:center; width:180px; flex-shrink:0; margin:0 0 0 var(--c3-space-inset); }
+/* ★: a narrow title right after the select, its star centred. */
+#editor-history-pin { width:24px; padding:0; justify-content:center; }
+#editor-history-pin > .c3-button-caption { flex-grow:1; margin:0; padding:0; font-size:20px; -unity-text-align:middle-center; }
+#editor-history .c3-select-trigger { min-width:0; }
+#editor-history .c3-select-value { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* The strip's readings: the current tool, the map, the pointer's cell and
+   the selection, in the titles' colour. */
+.c3-editor-menu-status { margin:0; padding:0 var(--c3-space-inset); -unity-text-align:middle-left; color:var(--c3-text-label); font-size:15px; }
+.c3-app-menu-row > .replay-player-flag { margin-left:0; margin-right:var(--c3-space-tight); }
+/* The research window's chain cells: levels done of all, on a dark plate
+   so they read over any icon. */
+.c3-research-chain > #badge { right:1px; bottom:1px; padding:0 2px; font-size:14px; background-color:rgba(0, 0, 0, 0.7); }
+
+/* The video recorder's line under Record: where the video went, or why it failed. */
+#recorder-status { margin:0; padding:0; font-size:16px; color:var(--c3-text-label); -unity-text-align:middle-right; }
+#recorder-status.recorder-status-failure { color:var(--c3-text-negative); -unity-text-align:middle-left; }

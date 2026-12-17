@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+.c3-settings {
+    -unity-font-definition: url('../Fonts/LibertinusSerif-Regular.otf');
+}
+.c3-settings #settings-categories .c3-button-caption { white-space: nowrap; }
+.c3-settings-lead { flex-grow: 1; flex-direction: row; align-items: center; }
+.c3-settings-build-line { width: 205px; align-items: flex-start; }
+/* The note is wider than the column: it runs right, toward the free row, never into the frame. */
+.c3-settings-build-line > .unity-label { -unity-text-align: middle-left; }
+.c3-settings-scroll .c3-scroller { width: 22px; min-width: 22px; margin: 0; padding: 0; }
+.c3-settings-empty { margin: var(--c3-space-block); white-space: normal; }
+
+/* ---- Third party licenses ---- */
+.c3-settings-license .c3-settings-item-label { white-space: normal; }
+.c3-settings-license-text > .unity-label { margin: 0; padding: 0; font-size: 13px; color: var(--c3-text-caption); white-space: normal; }
+
+/* ---- SettingsItem ---- */
+.c3-settings-item #title-line { height: var(--c3-size-line); }
+.c3-settings-item-label { margin: 0; padding: 0; font-size: 16px; color: var(--c3-text-label); white-space: nowrap; }
+/* Long descriptions wrap; the item grows from its 44px minimum. */
+.c3-settings-item-description {
+    min-height: var(--c3-size-line);
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+    color: var(--c3-text-caption);
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+/* A notice under the description: why the row is not as usual, in the notice colour. */
+.c3-settings-item-description.c3-settings-item-notice { color: var(--c3-text-notice); }
+/* The reset button shows only for changed values; it overhangs the 20px label line so showing it moves nothing. */
+.c3-settings-item-reset { margin: -1px 0; }
+/* Only the icon: the frame states switch display, so visibility hides every one of them. */
+.c3-settings-item-reset > .c3-icon-frame { visibility: hidden; }
+/* Editor variants own their slot width; the slot is 24px high. */
+.c3-settings-item-slot { flex-direction: row; justify-content: flex-end; align-items: center; height: var(--c3-size-row); flex-shrink: 0; }
+.c3-settings-item-slot > .c3-select { width: 222px; }
+/* One line whatever the locale: a long choice ends in an ellipsis. */
+.c3-settings-item-slot > .c3-select .c3-select-value { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c3-settings-item-slot > .c3-input { width: 222px; }
+.c3-settings-item-slot > .c3-checkbox { width: 97px; min-height: var(--c3-size-row); }
+.c3-settings-item-slot > .c3-checkbox > .unity-toggle__label { font-size: 16px; }
+/* An addon's row: its icon before the text, order arrows before the toggle;
+   its name and status sit close, and so do the rows. */
+.c3-settings-addon { min-height: 35px; padding-top: 0; padding-bottom: 0; }
+/* The list's gap is the settings'; an addon's row sits closer to the one before it. */
+.c3-settings-addon-next { margin-top: -9px; }
+.c3-settings-addon #title-line { height: 18px; }
+.c3-settings-addon .c3-settings-item-description { min-height: 15px; margin-top: -2px; }
+.c3-settings-addon-icon { width: 33px; height: 33px; flex-shrink: 0; background-color: rgba(23, 18, 13, 0.8); }
+.c3-settings-addon-editor { flex-direction: row; align-items: center; }
+.c3-settings-addon-editor > .c3-checkbox { width: 97px; min-height: var(--c3-size-row); }
+.c3-settings-addon-editor > .c3-checkbox > .unity-toggle__label { font-size: 16px; }
+/* The grip art's own size. */
+.c3-settings-addon-grip { width: 14px; height: 22px; flex-shrink: 0; background-image: resource("C3Window/window.grip.normal"); }
+.c3-settings-addon-grip:hover { background-image: resource("C3Window/window.grip.hover"); }
+.c3-settings-addon-grip:disabled { background-image: resource("C3Window/window.grip.normal"); }
+.c3-settings-addon-dragged .c3-settings-addon-grip { background-image: resource("C3Window/window.grip.pressed"); }
+.c3-settings-addon-version { width: 120px; margin-right: var(--c3-space-gap); }
+/* A dragged row floats above the others on the icon well's dark; stock
+   rules mark the place it drops at, and rows that move slide there. */
+.c3-settings-addon-dragged { background-color: rgba(23, 18, 13, 0.8); }
+.c3-settings-addon-drop { position: absolute; left: 0; right: 0; }
+.c3-settings-addon-drop-top { top: 0; }
+.c3-settings-addon-drop-bottom { bottom: 0; }
+.c3-settings-addon, .c3-settings-addon-placeholder { transition-property: translate; transition-duration: 0s; }
+.c3-settings-addon-sliding { transition-duration: 0.12s; }
+.c3-settings-addon-refused { opacity: 0.45; }
+.c3-settings-addon-option { margin-left: 96px; }
+/* The track draws slider.line at its native 229px, inset like the original's knob travel. */
+.c3-settings-slider > .c3-slider { width: 244px; flex-shrink: 0; }
+.c3-settings-slider .unity-base-slider__tracker { left: 7px; right: 8px; }
+.c3-settings-item-value { width: 40px; margin: 0; padding: 0; font-size: 16px; color: var(--c3-text-label); -unity-text-align: middle-right; }
+
+.c3-controls .c3-settings .c3-button.c3-settings-player-color { margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: transparent; background-image: none; width: var(--c3-size-flag-width); min-width: var(--c3-size-flag-width); max-width: var(--c3-size-flag-width); height: var(--c3-size-row); min-height: var(--c3-size-row); max-height: var(--c3-size-row); flex-shrink: 0; align-items: center; justify-content: center; }
+.c3-controls .c3-settings .c3-settings-player-color > .c3-fill,
+.c3-controls .c3-settings .c3-settings-player-color > .c3-button-caption { display: none; }
+.c3-settings .c3-settings-player-color-flag { width: var(--c3-size-flag-width); height: 22px; flex-shrink: 0; }
+.c3-settings .c3-settings-player-color.c3-button-checked-state > .c3-settings-player-color-flag { height: var(--c3-size-flag-height); }
+.c3-settings #player-color-item .c3-settings-item-slot { height: auto; }
+.c3-settings #player-name-item .c3-input { width: 350px; }

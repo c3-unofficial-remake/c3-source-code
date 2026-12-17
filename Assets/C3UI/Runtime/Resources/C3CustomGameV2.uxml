@@ -1,0 +1,62 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3CustomGameScreen.uss" />
+    <ui:Style src="C3LobbyScreens.uss" />
+    <ui:Style src="C3CustomGameV2.uss" />
+    <c3:C3Image class="c3-custom-game-v2-artwork" source="hud-material://progressbar1" background-size="Stretch" background-position="0.5,0.5" />
+    <c3:C3Modal name="window" class="c3-custom-game-v2" title="@menu.customgame" design-size="1640,1040" show-close="true" style="background-color: transparent;">
+        <ui:Label name="download-progress" style="display: none;" />
+        <c3:C3Flex name="body" gap="Block" grow="1">
+            <c3:C3Flex name="columns" direction="Row" gap="Panel" style="height: 675px; flex-shrink: 0;">
+                <c3:C3Flex name="seat-column" gap="Gap" style="width: 586px; flex-shrink: 0;">
+                    <c3:C3Metal style="height: 285px; flex-shrink: 0;">
+                        <c3:C3Table name="players" class="c3-custom-game-players c3-lobby-seats" selectable="false" control-rows="true" style="flex-grow: 1;" />
+                    </c3:C3Metal>
+                </c3:C3Flex>
+                <c3:C3Flex name="settings-column" gap="Gap" style="width: 700px; flex-shrink: 0;">
+                    <c3:C3Flex direction="Row" gap="Gap" style="height: 288px; flex-shrink: 0;">
+                        <!-- 290x288: the metal leaves a square for the square map preview. -->
+                        <c3:C3Metal name="preview-frame" style="width: 290px; flex-shrink: 0;">
+                            <c3:C3Skin name="preview-surface" style="flex-grow: 1;">
+                                <ui:Label name="generation-status" class="c3-custom-game-generation-status" />
+                            </c3:C3Skin>
+                        </c3:C3Metal>
+                        <c3:C3Metal name="settings" style="width: 398px; flex-shrink: 0;">
+                            <c3:C3SkinHeader name="settings-heading" title="@ui.custom_game.map" />
+                            <c3:C3Rule />
+                            <!-- A generator with more fields than the frame holds scrolls them. -->
+                            <c3:C3ScrollView name="field-scroll" show-metal-divider="true" horizontal-scroller-visibility="Hidden" style="flex-grow: 1; min-height: 0;">
+                                <ui:VisualElement name="fields" class="c3-map-fields c3-map-fields-wide" />
+                            </c3:C3ScrollView>
+                        </c3:C3Metal>
+                    </c3:C3Flex>
+                    <c3:C3Metal name="rules" style="height: 375px; flex-shrink: 0;">
+                        <c3:C3SkinHeader name="rules-heading" title="@ui.custom_game.rules" />
+                        <c3:C3Rule />
+                        <c3:C3ScrollView name="rule-scroll" show-metal-divider="true" horizontal-scroller-visibility="Hidden" style="flex-grow: 1; min-height: 0;">
+                            <c3:C3Flex name="rule-fields" direction="Row" gap="Block" padding="Inset Gap">
+                                <c3:C3Flex name="rule-fields-left" gap="Tight" style="width: 297px; flex-shrink: 0;" />
+                                <c3:C3Rule name="rule-columns-divider" orientation="Vertical" />
+                                <c3:C3Flex name="rule-fields-right" gap="Tight" style="width: 309px; flex-shrink: 0;" />
+                            </c3:C3Flex>
+                        </c3:C3ScrollView>
+                    </c3:C3Metal>
+                </c3:C3Flex>
+            </c3:C3Flex>
+            <!-- The action buttons stay centred between two spacers. -->
+            <c3:C3Flex name="actions" direction="Row">
+                <ui:VisualElement class="c3-action-spacer" />
+                <c3:C3Flex name="action-buttons" direction="Row" gap="Panel">
+                    <c3:C3Button name="back" caption="@menu.btn.backtomainmenu" size="Medium" />
+                    <c3:C3Button name="load-save" caption="@ui.custom_game.from_save" size="Medium" />
+                    <ui:VisualElement name="start-hint">
+                        <c3:C3Button name="start-game" caption="@customgame.btn.startgame" size="Medium" />
+                    </ui:VisualElement>
+                </c3:C3Flex>
+                <ui:VisualElement class="c3-action-spacer" />
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Modal>
+</ui:UXML>

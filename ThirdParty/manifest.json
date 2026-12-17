@@ -1,0 +1,152 @@
+{
+  "components": [
+    { "name": "GameNetworkingSockets", "ports": ["c3net/gamenetworkingsockets"] },
+    { "name": "OpenSSL", "ports": ["c3net/openssl"] },
+    { "name": "Protocol Buffers", "ports": ["c3net/protobuf"] },
+    { "name": "utf8_range", "ports": ["c3net/utf8-range"] },
+    { "name": "Abseil", "ports": ["c3net/abseil"] },
+    { "name": "Luau", "ports": ["c3luau/luau"] },
+    {
+      "name": "SQLite",
+      "nuget": ["SQLite/SQLitePCLRaw.lib.e_sqlite3"],
+      "license": "Public domain",
+      "text": "Assets/Plugins/SQLite/SQLite-LICENSE.txt",
+      "files": [
+        "Assets/Plugins/SQLite/Linux/libe_sqlite3.so",
+        "Assets/Plugins/SQLite/macOS/libe_sqlite3.dylib",
+        "Assets/Plugins/SQLite/Windows/e_sqlite3.dll"
+      ]
+    },
+    {
+      "name": "SQLitePCLRaw",
+      "nuget": ["SQLite/SQLitePCLRaw.core", "SQLite/SQLitePCLRaw.provider.e_sqlite3"],
+      "license": "Apache-2.0",
+      "text": "Assets/Plugins/SQLite/SQLitePCLRaw-LICENSE.txt",
+      "files": [
+        "Assets/Plugins/SQLite/Managed/SQLitePCLRaw.core.dll",
+        "Assets/Plugins/SQLite/Managed/SQLitePCLRaw.provider.e_sqlite3.dll"
+      ]
+    },
+    {
+      "name": "Microsoft.Data.Sqlite",
+      "nuget": ["SQLite/Microsoft.Data.Sqlite.Core"],
+      "license": "MIT",
+      "text": "Assets/Plugins/SQLite/Microsoft.Data.Sqlite-LICENSE.txt",
+      "files": ["Assets/Plugins/SQLite/Managed/Microsoft.Data.Sqlite.dll"]
+    },
+    {
+      "name": "System.Runtime.CompilerServices.Unsafe",
+      "nuget": ["SQLite/System.Runtime.CompilerServices.Unsafe"],
+      "license": "MIT",
+      "text": "Assets/Plugins/SQLite/Unsafe-LICENSE.txt",
+      "files": ["Assets/Plugins/SQLite/Managed/System.Runtime.CompilerServices.Unsafe.dll"]
+    },
+    {
+      "name": "ZstdSharp",
+      "nuget": ["SQLite/ZstdSharp.Port"],
+      "license": "MIT",
+      "text": "Assets/Plugins/SQLite/ZstdSharp-LICENSE.txt",
+      "files": ["Assets/Plugins/SQLite/Managed/ZstdSharp.dll"]
+    },
+    {
+      "name": "Gameloop.Vdf",
+      "version": "0.6.2",
+      "license": "MIT",
+      "text": "ThirdParty/licenses/Gameloop.Vdf.txt",
+      "files": ["Assets/Plugins/Gameloop.Vdf.dll"],
+      "nupkg": { "path": "lib/netstandard1.0/Gameloop.Vdf.dll", "sha256": "c703e1d542c5c3168e6250880c140b5f792f1ea5affdb3f1be8c917b46dc64ec" }
+    },
+    {
+      "name": "StbImageSharp",
+      "version": "2.30.16",
+      "license": "Unlicense OR MIT",
+      "text": "ThirdParty/licenses/StbImageSharp.txt",
+      "files": ["Assets/Plugins/StbImageSharp.dll"],
+      "nupkg": { "path": "lib/netstandard2.0/StbImageSharp.dll", "sha256": "da576f9ddc474fff854896eb458dc20b67cc88fc727d98382112a91ef138e535" }
+    },
+    {
+      "name": "SteamPath",
+      "version": "1.2.1",
+      "license": "MIT",
+      "text": "ThirdParty/licenses/SteamPath.txt",
+      "files": ["Launcher/SteamPath.cs"]
+    },
+    {
+      "name": "Rain (loopable)",
+      "version": "2016-03-28",
+      "license": "CC0-1.0",
+      "text": "ThirdParty/licenses/Rain-loopable.txt",
+      "files": ["Assets/C3Audio/Resources/C3RainLight.ogg", "Assets/C3Audio/Resources/C3RainHeavy.ogg"]
+    },
+    {
+      "name": "Newtonsoft.Json",
+      "version": "13.0.2",
+      "license": "MIT",
+      "package": "com.unity.nuget.newtonsoft-json",
+      "text": "Packages/com.unity.nuget.newtonsoft-json/Third Party Notices.md"
+    },
+    {
+      "name": "FXAA 3.11 (Universal Render Pipeline)",
+      "version": "3.11",
+      "license": "NVIDIA FXAA License",
+      "package": "com.unity.render-pipelines.universal",
+      "text": "Packages/com.unity.render-pipelines.universal/Third Party Notices.md"
+    },
+    {
+      "name": "RadeonRays, Bullet Physics, Sobol sampler (Render Pipelines Core)",
+      "license": "MIT AND Zlib",
+      "package": "com.unity.render-pipelines.core",
+      "text": "Packages/com.unity.render-pipelines.core/THIRD PARTY NOTICES.md"
+    },
+    {
+      "name": "Libertinus Fonts",
+      "version": "7.051",
+      "license": "OFL-1.1",
+      "text": "Assets/C3UI/Runtime/Fonts/LICENSE-Libertinus.txt",
+      "files": [
+        "Assets/C3UI/Runtime/Fonts/LibertinusSans-Regular.otf",
+        "Assets/C3UI/Runtime/Fonts/LibertinusSerif-Regular.otf"
+      ]
+    },
+    {
+      "name": "Pirata One",
+      "version": "1.001",
+      "license": "OFL-1.1",
+      "text": "tools/branding/OFL.txt",
+      "files": ["tools/branding/PirataOne-Regular.ttf"]
+    },
+    {
+      "name": "FFmpeg",
+      "version": "8.0.1",
+      "license": "LGPL-2.1-or-later",
+      "text": "Native/ffmpeg/COPYING.LGPLv2.1",
+      "source": "Native/ffmpeg/sources.json",
+      "files": [
+        "ThirdParty/ffmpeg/Linux/x86_64/ffmpeg",
+        "ThirdParty/ffmpeg/macOS/ffmpeg",
+        "ThirdParty/ffmpeg/Windows/x86_64/ffmpeg.exe"
+      ]
+    },
+    {
+      "name": "libva",
+      "version": "2.14.0",
+      "license": "MIT",
+      "text": "ThirdParty/licenses/libva.txt",
+      "files": [
+        "ThirdParty/ffmpeg/Linux/x86_64/libva.so.2",
+        "ThirdParty/ffmpeg/Linux/x86_64/libva-drm.so.2"
+      ]
+    }
+  ],
+  "unshipped": {
+    "com.unity.ext.nunit": "tests only",
+    "com.unity.ide.visualstudio": "editor only",
+    "com.unity.nuget.mono-cecil": "editor only",
+    "com.unity.pipeline": "editor only",
+    "com.unity.sdk.linux-arm64": "build toolchain",
+    "com.unity.sdk.linux-x86_64": "build toolchain",
+    "com.unity.sysroot.base": "build toolchain",
+    "com.unity.test-framework.performance": "tests only",
+    "com.unity.toolchain.linux-x86_64-linux": "build toolchain"
+  }
+}

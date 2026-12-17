@@ -1,0 +1,141 @@
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
+index 05438d0..2e60d6b 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
+@@ -1100,6 +1100,41 @@ void ICESessionInterface::QueueRefreshRequest( RecvSTUNPacketCallback_t cb, int
+     QueueTURNRequest( k_nTURN_RefreshRequest, nEncoding, m_addrTURNServer, cb, nullptr, 0 );
+ }
+ 
++bool ICESessionInterface::BTakeStaleNonce( const RecvSTUNPktInfo_t &info )
++{
++    if ( info.m_pHeader == nullptr || m_strTURNRealm.empty() )
++        return false;
++    const STUNAttribute *pErrorAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nSTUN_Attr_ErrorCode );
++    if ( pErrorAttr == nullptr || pErrorAttr->m_nLength < 4 )
++        return false;
++    const uint8 *pErrBytes = reinterpret_cast<const uint8*>( pErrorAttr->m_pData );
++    if ( ( pErrBytes[2] & 7 ) * 100 + pErrBytes[3] != 438 )
++        return false;
++    const STUNAttribute *pNonceAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nSTUN_Attr_Nonce );
++    if ( pNonceAttr == nullptr )
++        return false;
++    m_strTURNNonce.assign( reinterpret_cast<const char*>( pNonceAttr->m_pData ), pNonceAttr->m_nLength );
++
++    // The key is MD5(username:realm:password), so a new realm needs a new key.
++    const STUNAttribute *pRealmAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nSTUN_Attr_Realm );
++    if ( pRealmAttr != nullptr )
++    {
++        std::string strRealm( reinterpret_cast<const char*>( pRealmAttr->m_pData ), pRealmAttr->m_nLength );
++        const int nSrvIdx = index_of( m_session.m_vecTURNServers, m_addrTURNServer );
++        if ( strRealm != m_strTURNRealm && nSrvIdx >= 0 )
++        {
++            m_strTURNRealm = std::move( strRealm );
++            const auto &cred = m_session.m_vecTURNCredentials[ nSrvIdx ];
++            std::string strKeyInput = cred.m_strUsername + ":" + m_strTURNRealm + ":" + cred.m_strPassword;
++            CCrypto::GenerateMD5Digest( strKeyInput.c_str(), strKeyInput.size(), &m_arrTURNKey );
++        }
++    }
++
++    SpewVerboseGroup( GlobalConfig::LogLevel_P2PRendezvous.Get(), "ICE: TURN server %s sent 438 Stale Nonce, retrying with the new nonce.\n",
++        CUtlNetAdrRender( m_addrTURNServer ).String() );
++    return true;
++}
++
+ // Send a gathered packet to the pair, routing via TURN Send Indication if the
+ // local candidate is a relay.  For non-relay pairs this is a thin wrapper around
+ // BSendRawPacketGather.
+@@ -2074,7 +2109,7 @@ void CSteamNetworkingICESession::STUNRequestCallback_RefreshAllocation( const Re
+     ICESessionInterface * const pIntf = info.m_pRequest->m_pInterface;
+     pIntf->m_pPendingSTUNRequest = nullptr;
+ 
+-    if ( info.m_pHeader != nullptr )
++    if ( info.m_pHeader != nullptr && info.m_pHeader->m_nMessageType == k_nTURN_RefreshSuccess )
+     {
+         // Refresh succeeded -- parse the returned LIFETIME and schedule the next one.
+         const STUNAttribute *pLifetimeAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nTURN_Attr_Lifetime );
+@@ -2086,11 +2121,19 @@ void CSteamNetworkingICESession::STUNRequestCallback_RefreshAllocation( const Re
+         return;
+     }
+ 
+-    // Refresh timed out -- the allocation is gone.  Tear down relay state so
++    // An expired nonce: refresh again at once.  Without this, the refresh was
++    // never scheduled again and the allocation expired a lifetime later.
++    if ( pIntf->BTakeStaleNonce( info ) )
++    {
++        pIntf->m_usecRefreshAfter = info.m_usecNow;
++        return;
++    }
++
++    // Refresh timed out or was refused -- the allocation is gone.  Tear down relay state so
+     // Think_DiscoverRelayCandidate will re-allocate, and remove all candidate
+     // pairs that depended on this relay.
+-    SpewMsg( "ICE: TURN Refresh timed out for %s -- tearing down relay allocation\n",
+-        CUtlNetAdrRender( pIntf->m_addrTURNServer ).String() );
++    SpewMsg( "ICE: TURN Refresh %s for %s -- tearing down relay allocation\n",
++        info.m_pHeader != nullptr ? "refused" : "timed out", CUtlNetAdrRender( pIntf->m_addrTURNServer ).String() );
+ 
+     for ( int j = len( m_vecCandidatePairs ) - 1; j >= 0; --j )
+     {
+@@ -2106,6 +2149,7 @@ void CSteamNetworkingICESession::STUNRequestCallback_RefreshAllocation( const Re
+     pIntf->m_addrTURNServer.Clear();   // clears "discovery done" signal; re-allocation starts next tick
+     pIntf->m_usecRefreshAfter  = 0;
+     pIntf->m_nTURNPermissionRevision = 0;
++    pIntf->m_usecPermissionRefreshAfter = 0;
+     // Leave m_bRelayFailed = false so Think_DiscoverRelayCandidate retries.
+ }
+ 
+@@ -2131,7 +2175,9 @@ void CSteamNetworkingICESession::Think_TURNMaintenance( SteamNetworkingMicroseco
+         const std_vector<CIPAddress> &vecPermitted = bIsIPv4 ? m_vecTURNPermittedIPv4 : m_vecTURNPermittedIPv6;
+         int nSessionRevision = bIsIPv4 ? m_nTURNPermissionRevisionIPv4 : m_nTURNPermissionRevisionIPv6;
+ 
+-        if ( pIntf->m_nTURNPermissionRevision >= nSessionRevision || vecPermitted.empty() )
++        // New IPs to permit, or the permissions are due for their refresh.
++        const bool bPermissionsExpiring = pIntf->m_usecPermissionRefreshAfter != 0 && usecNow >= pIntf->m_usecPermissionRefreshAfter;
++        if ( ( pIntf->m_nTURNPermissionRevision >= nSessionRevision && !bPermissionsExpiring ) || vecPermitted.empty() )
+             continue;
+ 
+         // Build one XOR-PEER-ADDRESS attribute per permitted IP.
+@@ -2235,10 +2281,23 @@ void CSteamNetworkingICESession::STUNRequestCallback_CreatePermission( const Rec
+         return;
+     }
+ 
++    // An expired nonce: the next Think() sweep sends it again with the new one.
++    if ( pIntf->BTakeStaleNonce( info ) )
++        return;
++
+     // Advance to the revision that was current when we sent this request.
+     // If more IPs arrived while the request was in flight, the revision will still be
+     // behind the session's current revision, and we'll send another CreatePermission.
+     pIntf->m_nTURNPermissionRevision = info.m_pRequest->m_nTURNPermissionRevision;
++
++    // Refresh well before the 300 s lifetime, so a lost request still has
++    // retries left.  A refused one is tried again sooner, without spinning.
++    const bool bSucceeded = info.m_pHeader->m_nMessageType == k_nTURN_CreatePermissionSuccess;
++    if ( !bSucceeded )
++    {
++        SpewMsg( "ICE: TURN CreatePermission refused by %s\n", CUtlNetAdrRender( pIntf->m_addrTURNServer ).String() );
++    }
++    pIntf->m_usecPermissionRefreshAfter = info.m_usecNow + ( bSucceeded ? 120 : 10 ) * k_nMillion;
+ }
+ 
+ void CSteamNetworkingICESession::STUNRequestCallback_ServerReflexiveCandidate( const RecvSTUNPktInfo_t &info )
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
+index 26e9572..4cde9e4 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
+@@ -117,6 +117,15 @@ namespace SteamNetworkingSocketsLib {
+         // new CreatePermission sweep is needed.
+         int m_nTURNPermissionRevision = 0;
+ 
++        // When to send the permitted IPs' CreatePermission again: a TURN
++        // permission lasts 300 s (RFC 8656 section 9) and the relay drops
++        // the peer's packets once it expires.  Zero until one succeeded.
++        SteamNetworkingMicroseconds m_usecPermissionRefreshAfter = 0;
++
++        // Takes the NONCE (and REALM) of a 438 Stale Nonce error response, so
++        // the request can be sent again.  Returns false for any other response.
++        bool BTakeStaleNonce( const RecvSTUNPktInfo_t &info );
++
+         /// Send a packet through this interface to the destination remote address.
+         /// If relay address is non-zero, send via Send Indication to the TURN server
+         bool SendPacketGather( int nChunks, const iovec *pChunks, int cbPayload, const netadr_t &addrPeer, const netadr_t &addrRelay );

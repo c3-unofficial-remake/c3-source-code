@@ -1,0 +1,69 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls" xmlns:unit="C3UI.Controls.UnitControl">
+    <ui:Style src="C3UnitControl.uss" />
+    <!-- The original's unitpanel artwork, bottom to top; the panel width decides where the right edge goes.
+         The frames and backgrounds take the pointer, so the whole body is the interface's, as in the original,
+         gaps between cells and empty cells included. The name plate, whose art fades out and may overhang a
+         narrow panel, and the shadows leave it to the world, as the original's do. -->
+    <c3:C3Image name="right-shadow" source="hud-material://unitpanel.rightframe.shadow" background-size="Stretch" style="position: absolute; right: 0; top: 21px; width: 9px; height: 178px;" />
+    <c3:C3Image name="top-frame" picking-mode="Position" source="hud-material://unitpanel.topframe" horizontal-mode="Tile" background-size="Native" style="position: absolute; left: 0; right: 9px; top: 39px; height: 15px;" />
+    <c3:C3Image name="top-shadow" source="hud-material://unitpanel.topframe.shadow" horizontal-mode="Tile" background-size="Native" style="position: absolute; left: 0; right: 9px; top: 21px; height: 18px;" />
+    <c3:C3Image name="title-background" source="hud-material://unitpanel.unitname.background" background-size="Stretch" style="position: absolute; left: 0; top: 0; width: 380px; height: 39px;" />
+    <c3:C3Image name="bottom-frame" picking-mode="Position" source="hud-material://unitpanel.bottomframe" horizontal-mode="Tile" background-size="Native" style="position: absolute; left: 0; right: 9px; bottom: 0; height: 15px;" />
+    <c3:C3Image name="right-frame" picking-mode="Position" source="hud-material://unitpanel.rightframe" background-size="Stretch" style="position: absolute; right: 9px; top: 39px; width: 35px; height: 160px;" />
+    <c3:C3Image name="contents-background" picking-mode="Position" source="hud-material://unitpanel.rightbackground" horizontal-mode="Tile" vertical-mode="Tile" background-size="Native" style="position: absolute; left: 209px; right: 19px; top: 48px; height: 142px;" />
+    <c3:C3Image name="info-background" picking-mode="Position" source="hud-material://unitpanel.leftbackground" background-size="Stretch" style="position: absolute; left: 0; top: 48px; width: 209px; height: 142px;" />
+    <ui:Label name="title" picking-mode="Ignore" />
+    <ui:VisualElement name="market-headers" picking-mode="Ignore" style="display: none; position: absolute; left: 220px; top: 8px; height: 36px;">
+        <ui:Label name="market-sell" style="position: absolute; left: 0; width: 90px; height: 36px; -unity-text-align: middle-center;" />
+        <ui:Label name="market-buy" style="position: absolute; left: 315px; width: 90px; height: 36px; -unity-text-align: middle-center;" />
+    </ui:VisualElement>
+    <c3:C3Flex name="body" direction="Row" picking-mode="Ignore" style="position: absolute; left: 0; top: 48px; height: 142px;">
+        <ui:VisualElement name="info" picking-mode="Ignore">
+            <ui:VisualElement name="info-contents" picking-mode="Ignore">
+                <c3:C3Flex name="summary" direction="Row" align="Start" picking-mode="Ignore">
+                    <unit:C3UnitPortrait name="portrait" />
+                    <ui:VisualElement name="primary-stats" picking-mode="Ignore">
+                        <ui:VisualElement class="c3-unit-stat-row" picking-mode="Ignore">
+                            <unit:C3UnitStat name="primary-0" />
+                            <unit:C3UnitStat name="primary-2" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="c3-unit-stat-row" picking-mode="Ignore">
+                            <unit:C3UnitStat name="primary-1" />
+                            <unit:C3UnitStat name="primary-3" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="market-resources" picking-mode="Ignore" style="display: none;">
+                        <unit:C3UnitStat source="hud-material://hud.res.2" />
+                        <unit:C3UnitStat source="hud-material://hud.res.1" />
+                        <unit:C3UnitStat source="hud-material://hud.res.3" />
+                        <unit:C3UnitStat source="hud-material://hud.res.4" />
+                        <unit:C3UnitStat source="hud-material://hud.res.5" />
+                        <unit:C3UnitStat source="hud-material://hud.res.6" />
+                    </ui:VisualElement>
+                </c3:C3Flex>
+                <ui:VisualElement name="protection-stats" picking-mode="Ignore">
+                    <ui:VisualElement class="c3-unit-stat-row" picking-mode="Ignore">
+                        <unit:C3UnitStat name="protection-0" />
+                        <unit:C3UnitStat name="protection-1" />
+                        <unit:C3UnitStat name="protection-2" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="c3-unit-stat-row" picking-mode="Ignore">
+                        <unit:C3UnitStat name="protection-3" />
+                        <unit:C3UnitStat name="protection-4" />
+                        <unit:C3UnitStat name="protection-5" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="inside" picking-mode="Ignore" />
+                <ui:Label name="fish" picking-mode="Ignore" />
+                <ui:Label name="artillery-limits" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="reload" picking-mode="Ignore">
+            <ui:VisualElement name="reload-fill" picking-mode="Ignore" style="width: 4px; height: 134px; background-color: rgb(230, 204, 0);" />
+        </ui:VisualElement>
+        <ui:VisualElement name="commands" picking-mode="Ignore" />
+    </c3:C3Flex>
+</ui:UXML>

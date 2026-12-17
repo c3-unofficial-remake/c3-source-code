@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* Tooltip: 8px frame and slot; a detailed tooltip is 433px of text
+   wide, a compact one hugs its title up to that width (C3Tooltip sets
+   the max width). The controls root moves it. */
+.c3-tooltip {
+    position: absolute;
+    -unity-font-definition: url('../../Fonts/LibertinusSerif-Regular.otf');
+    font-size: var(--c3-font-13);
+    color: var(--c3-text-light);
+}
+.c3-tooltip-detailed { width: 449px; }
+.c3-tooltip .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    -unity-text-align: middle-left;
+    -unity-font-style: normal;
+}
+/* Every line box is 20px. The <line-height=20px> tag spaces the
+   lines; Libertinus' own box for the first line is 19px at 16px and 22px at
+   19px, so the labels make up the difference. A detailed header keeps
+   its 41px (22 + 19). */
+/* A plain hint is serif13; a detailed header serif17. */
+.c3-tooltip #title { margin: -1px 0; }
+.c3-tooltip-detailed #title { font-size: var(--c3-font-17); margin: 0; }
+.c3-tooltip #description { padding-bottom: 1px; font-size: var(--c3-font-12); color: var(--c3-text-secondary); }
+.c3-tooltip #requirement { padding-bottom: 1px; }
+.c3-tooltip #note { padding-bottom: 1px; white-space: nowrap; }
+.c3-tooltip.c3-tooltip-wrap-notes #note { white-space: normal; }
+.c3-tooltip #error { padding-bottom: 1px; color: var(--c3-text-negative); }

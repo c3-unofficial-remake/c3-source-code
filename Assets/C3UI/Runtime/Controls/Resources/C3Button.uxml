@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <c3:C3Image name="background-normal"
+                 class="c3-fill c3-button-normal" />
+    <c3:C3Image name="background-hover"
+                 class="c3-fill c3-button-hover" />
+    <c3:C3Image name="background-pressed"
+                 class="c3-fill c3-button-pressed" />
+    <c3:C3Image name="background-checked"
+                 class="c3-fill c3-button-checked" />
+    <c3:C3Image name="background-disabled"
+                 class="c3-fill c3-button-disabled" />
+    <ui:Label name="caption" class="c3-button-caption" />
+</ui:UXML>

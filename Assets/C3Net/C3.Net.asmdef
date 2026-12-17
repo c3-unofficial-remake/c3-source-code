@@ -1,0 +1,17 @@
+{
+    "name": "C3.Net",
+    "rootNamespace": "C3Net",
+    "references": [
+        "GUID:2f79c2c338c64bc88480f5ad35df69ad",
+        "Unity.Collections"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

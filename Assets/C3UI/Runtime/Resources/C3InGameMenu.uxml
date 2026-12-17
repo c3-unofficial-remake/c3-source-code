@@ -1,0 +1,37 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3Menu.uss" />
+    <c3:C3Paper name="panel" design-size="294,0">
+        <ui:VisualElement name="layout">
+            <ui:Label name="title" class="c3-in-game-menu-title" text="Game Menu" />
+            <!-- Groups of what goes together: items close, groups apart. -->
+            <c3:C3Flex name="actions" gap="Section" align="Center">
+                <c3:C3Flex name="session" gap="Block" align="Center">
+                    <c3:C3Button name="continue" caption="Continue" />
+                    <ui:VisualElement name="pause-hint" style="display: none;">
+                        <c3:C3Button name="pause" caption="@text.pause" />
+                    </ui:VisualElement>
+                    <c3:C3Button name="cheats" caption="@ui.cheats.title" style="display: none;" />
+                    <c3:C3Button name="transfer-resources" caption="@menu.btn.traderesources" />
+                </c3:C3Flex>
+                <c3:C3Flex name="setup" gap="Block" align="Center">
+                    <c3:C3Button name="settings" caption="Settings" />
+                    <c3:C3Button name="addons" caption="@ui.settings.category.addons" />
+                </c3:C3Flex>
+                <ui:VisualElement name="save-hint">
+                    <c3:C3Button name="save-game" caption="Save Game" />
+                </ui:VisualElement>
+                <c3:C3Flex name="leave" gap="Block" align="Center">
+                    <c3:C3Button name="surrender" caption="@menu.btn.surrender" />
+                    <c3:C3Button name="statistics" caption="@endgamestatistics.header" />
+                    <c3:C3Button name="exit" caption="Exit to Main Menu" />
+                </c3:C3Flex>
+            </c3:C3Flex>
+            <ui:Label name="status" class="c3-in-game-menu-status" />
+            <ui:Label name="version" class="c3-in-game-menu-version" />
+        </ui:VisualElement>
+    </c3:C3Paper>
+</ui:UXML>

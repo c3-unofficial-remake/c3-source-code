@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception
+// Copyright (C) C3 contributors
+
+// Converts a frame to NV12 (BT.709, limited range) on the GPU, top row
+// first, so a recording reads back 12 bits a pixel instead of 32 and the
+// encoder takes it as is (C3VideoFrameFeed).
+#pragma kernel Luma
+#pragma kernel Chroma
+
+Texture2D<float4> Source;
+RWStructuredBuffer<uint> Target;
+uint Width;
+uint Height;
+// The source reads back bottom row first; 1 flips it.
+uint FlipRows;
+// The source stores sRGB, which a load decodes; 1 encodes it again.
+uint EncodeSrgb;
+
+float3 Pixel(uint x, uint y)
+{
+    uint row = FlipRows != 0 ? Height - 1 - y : y;
+    float3 c = saturate(Source.Load(int3(x, row, 0)).rgb);
+    if (EncodeSrgb != 0)
+        c = c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
+    return c;
+}
+
+uint Byte(float v) { return (uint)clamp(round(v), 0.0, 255.0); }
+
+float Y(float3 c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
+
+// One thread per four pixels of a row: one word of the luma plane.
+[numthreads(8, 8, 1)]
+void Luma(uint3 id : SV_DispatchThreadID)
+{
+    uint x = id.x * 4;
+    if (x >= Width || id.y >= Height) return;
+    uint word = 0;
+    [unroll] for (uint i = 0; i < 4; i++)
+        word |= Byte(16.0 + 219.0 * Y(Pixel(x + i, id.y))) << (8 * i);
+    Target[(id.y * Width + x) / 4] = word;
+}
+
+// One thread per two chroma pairs (U V U V) of a chroma row, each the mean
+// of a 2x2 block.
+[numthreads(8, 8, 1)]
+void Chroma(uint3 id : SV_DispatchThreadID)
+{
+    uint x = id.x * 4;
+    if (x >= Width || id.y * 2 >= Height) return;
+    uint word = 0;
+    [unroll] for (uint pair = 0; pair < 2; pair++)
+    {
+        uint px = x + pair * 2;
+        float3 c = (Pixel(px, id.y * 2) + Pixel(px + 1, id.y * 2) + Pixel(px, id.y * 2 + 1) + Pixel(px + 1, id.y * 2 + 1)) * 0.25;
+        float y = Y(c);
+        float u = 128.0 + 224.0 * (c.b - y) / 1.8556;
+        float v = 128.0 + 224.0 * (c.r - y) / 1.5748;
+        word |= (Byte(u) | Byte(v) << 8) << (16 * pair);
+    }
+    Target[(Width * Height + id.y * Width + x) / 4] = word;
+}

@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3Menu.uss" />
+    <!-- The title, then the message over one row of actions; the row sets the width. -->
+    <c3:C3Paper name="paper">
+        <c3:C3Flex name="layout" gap="Gap" align="Center" padding="Inset Section Section">
+            <ui:Label name="title" class="c3-confirm-dialog-title" />
+            <c3:C3Flex name="body" gap="Panel" align="Center">
+                <ui:Label name="message" class="c3-confirm-dialog-message" />
+                <ui:VisualElement name="buttons" class="c3-confirm-dialog-buttons">
+                    <c3:C3Button name="cancel" />
+                    <c3:C3Button name="confirm" />
+                </ui:VisualElement>
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Paper>
+</ui:UXML>

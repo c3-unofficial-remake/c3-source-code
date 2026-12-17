@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls" xmlns:unit="C3UI.Controls.UnitControl">
+    <Style src="C3UnitControl.uss" />
+    <c3:C3Image name="formation-frame" class="c3-unit-fill" source="hud-material://btn.56x56.frame" background-size="Stretch" />
+    <ui:VisualElement class="c3-unit-command-icon c3-unit-fill" picking-mode="Ignore">
+        <c3:C3Image name="icon" class="c3-unit-fill" background-size="Contain" />
+    </ui:VisualElement>
+    <ui:VisualElement class="c3-unit-progress-mask c3-unit-fill" picking-mode="Ignore" />
+    <c3:C3Image class="c3-unit-selection c3-unit-fill" source="hud-material://icons.control.frame.active.3" background-size="Stretch" />
+    <ui:Label name="count" class="c3-unit-count" picking-mode="Ignore" />
+    <ui:Label name="queue" picking-mode="Ignore" />
+    <c3:C3Image class="c3-unit-infinity" source="hud-material://sign.infinity" background-size="Stretch" tint="#00FF00" />
+    <ui:Label name="badge" picking-mode="Ignore" />
+    <c3:C3Image name="level" background-size="Contain" />
+    <c3:C3Image name="resource" picking-mode="Ignore" background-size="Contain" />
+    <ui:VisualElement name="mask" class="c3-unit-fill" picking-mode="Ignore" />
+    <unit:C3UnitMeter name="progress" framed="true" />
+    <ui:VisualElement name="limit" picking-mode="Ignore" />
+    <c3:C3Image name="owner" picking-mode="Ignore" background-size="Stretch" />
+</ui:UXML>

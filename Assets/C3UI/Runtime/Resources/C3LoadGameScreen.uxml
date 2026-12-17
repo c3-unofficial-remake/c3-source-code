@@ -1,0 +1,93 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3LoadGameScreen.uss" />
+    <c3:C3Modal name="load-game-modal" title="Load Game" design-size="2088,1224" show-close="true" style="background-color: transparent;">
+        <c3:C3Flex name="body" gap="Block" grow="1" shrink="1" style="min-width: 0; min-height: 0;">
+            <c3:C3Flex name="browser" gap="Inset" padding="Gap None Tight" grow="1" shrink="1" style="min-height: 0;">
+                <c3:C3Flex name="top-bar" direction="Row" align="Center" justify="SpaceBetween" style="height: 40px; flex-shrink: 0;">
+                    <c3:C3Input name="search" style="width: 320px; height: 22px; margin: 0;" />
+                    <c3:C3Flex name="filters" direction="Row" align="Center" gap="Panel">
+                        <c3:C3Flex name="kind-bar" direction="Row" align="Center" gap="Inset">
+                            <ui:Label name="kind-label" class="c3-load-game-filter-label" />
+                            <c3:C3Select name="kind" style="width: 180px;" />
+                        </c3:C3Flex>
+                        <c3:C3Flex name="sort-bar" direction="Row" align="Center" gap="Inset">
+                            <ui:Label name="sort-label" class="c3-load-game-filter-label" />
+                            <c3:C3Select name="sort" style="width: 180px;" />
+                        </c3:C3Flex>
+                    </c3:C3Flex>
+                </c3:C3Flex>
+                <c3:C3Flex name="columns" direction="Row" gap="Panel" grow="1" shrink="1" style="min-height: 0;">
+                    <c3:C3Metal name="files" style="flex-grow: 1; min-width: 0; min-height: 0;">
+                        <c3:C3Table name="files-table" style="flex-grow: 1;" />
+                    </c3:C3Metal>
+                    <!-- The details over the checkpoint Continue takes -->
+                    <c3:C3Flex name="details-column" style="width: 526px; min-height: 0;">
+                        <!-- Metal > Skin Header (file name, player count), MetalH, Skin, then MetalH and a Skin for the checkpoint Continue takes -->
+                        <c3:C3Metal name="details" style="flex-grow: 1; min-height: 0;">
+                            <c3:C3SkinHeader name="details-heading">
+                                <c3:C3Flex direction="Row" align="Center" justify="SpaceBetween" gap="Inset" padding="None Inset" grow="1" shrink="1" style="min-width: 0;">
+                                    <ui:Label name="details-title" style="flex-shrink: 1; min-width: 0;" />
+                                    <ui:Label name="details-meta" class="c3-load-game-small c3-load-game-secondary" style="flex-shrink: 1; min-width: 0; -unity-text-align: middle-right;" />
+                                </c3:C3Flex>
+                            </c3:C3SkinHeader>
+                            <c3:C3Rule />
+                            <c3:C3ScrollView name="details-scroll" style="flex-grow: 1; min-height: 0;">
+                                <c3:C3Flex name="details-body" gap="Gap" padding="Gap">
+                                    <c3:C3Flex name="images" direction="Row" gap="Tight" style="height: 186px; flex-shrink: 0;">
+                                        <c3:C3Paper name="preview-paper" style="flex-grow: 1; flex-shrink: 1;">
+                                            <c3:C3Image name="preview-placeholder" source="hud-material://logo_small" background-size="Contain" background-position="0.5,0.5" class="c3-load-game-placeholder" />
+                                            <ui:Image name="preview" scale-mode="ScaleToFit" class="c3-load-game-image c3-load-game-screenshot" />
+                                        </c3:C3Paper>
+                                        <c3:C3Paper name="minimap-paper" style="width: 182px;">
+                                            <c3:C3Image name="minimap-placeholder" source="hud-material://logo_small" background-size="Contain" background-position="0.5,0.5" class="c3-load-game-placeholder" />
+                                            <ui:Image name="minimap" scale-mode="ScaleToFit" class="c3-load-game-image c3-load-game-minimap" />
+                                        </c3:C3Paper>
+                                    </c3:C3Flex>
+                                    <!-- Two-column grids of key | value cells, filled row by row, 10px under the images. -->
+                                    <c3:C3Flex name="facts" padding="None Tight" style="margin-top: -2px;" />
+                                    <!-- A battle's description, under its preview as the original shows it. -->
+                                    <ui:Label name="description" class="c3-load-game-description" />
+                                    <c3:C3Flex name="players-section" padding="None Tight Hairline">
+                                        <ui:Label name="players-title" class="c3-load-game-section-title c3-section-title" />
+                                        <c3:C3Rule />
+                                        <c3:C3Flex name="players" />
+                                    </c3:C3Flex>
+                                    <c3:C3Flex name="rules-section" padding="None Tight">
+                                        <ui:Label name="rules-title" class="c3-load-game-section-title c3-section-title" />
+                                        <c3:C3Rule />
+                                        <c3:C3Flex name="rules" padding="Tight None None" />
+                                    </c3:C3Flex>
+                                    <c3:C3Flex name="addons-section" padding="None Tight">
+                                        <ui:Label name="addons-title" class="c3-load-game-section-title c3-section-title" />
+                                        <c3:C3Rule />
+                                        <c3:C3Flex name="addons" padding="Tight None None" />
+                                    </c3:C3Flex>
+                                </c3:C3Flex>
+                            </c3:C3ScrollView>
+                            <c3:C3Flex name="details-footer">
+                                <c3:C3Rule />
+                                <c3:C3Skin>
+                                    <c3:C3Flex name="details-footer-body" padding="Tight Inset" />
+                                </c3:C3Skin>
+                            </c3:C3Flex>
+                        </c3:C3Metal>
+                    </c3:C3Flex>
+                </c3:C3Flex>
+            </c3:C3Flex>
+            <c3:C3Flex name="bottom-bar" direction="Row" align="Center" justify="SpaceBetween" style="height: 45px; flex-shrink: 0;">
+                <c3:C3Button name="open-folder" caption="Open folder" size="Medium" />
+                <c3:C3Flex name="actions" direction="Row" gap="Block">
+                    <c3:C3Button name="delete" caption="Delete" size="Medium" />
+                    <c3:C3Button name="statistics" caption="Statistics" size="Medium" />
+                    <c3:C3Button name="watch" caption="Watch" size="Medium" />
+                    <c3:C3Button name="continue" caption="Continue" size="Medium" />
+                    <c3:C3Button name="load" caption="Load" size="Medium" />
+                </c3:C3Flex>
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Modal>
+</ui:UXML>

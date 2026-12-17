@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls">
+    <ui:VisualElement name="header" class="c3-table-heading">
+        <ui:VisualElement name="header-skins" class="c3-table-paint" picking-mode="Ignore" />
+        <ui:VisualElement name="header-columns" class="c3-table-header-columns" />
+        <ui:VisualElement name="header-dividers" class="c3-table-paint" picking-mode="Ignore" />
+        <c3:C3Rule name="header-rule" class="c3-table-header-rule" />
+    </ui:VisualElement>
+    <c3:C3ScrollView name="scroll" class="c3-table-scroll" show-metal-divider="true" />
+</ui:UXML>

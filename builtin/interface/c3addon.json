@@ -1,0 +1,9 @@
+{
+  "id": "interface",
+  "name": "Interface",
+  "version": "1.0.0",
+  "core": true,
+  "dependencies": { "api": "^1", "vanilla": "^1" },
+  "assets": { "side": "client" },
+  "texts": {}
+}

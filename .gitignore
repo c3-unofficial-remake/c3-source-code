@@ -1,0 +1,71 @@
+# Unity generated files
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# IDE generated files
+.idea/
+.vs/
+.vscode/
+*.csproj
+!/Launcher/C3Launcher.csproj
+!/Launcher/Tests/C3Launcher.Tests.csproj
+/Launcher/bin/
+/Launcher/Tests/bin/
+/Launcher/native/
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Local game installation override
+c3.json
+
+# Python cache
+__pycache__/
+
+# Unity build artifacts
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Crash reports
+sysinfo.txt
+
+# Local diagnostics and generated profiling output
+ProfilerCaptures/
+Assets/Resources/PerformanceTestRun*.json
+Assets/Resources/PerformanceTestRun*.json.meta
+
+# Written by C3BuildStampBuild for the length of a player build
+Assets/Resources/C3Runtime/C3BuildCommit.txt*
+
+node_modules/
+.venv/
+
+# The SDK's editor settings
+!/sdk/*/.vscode/
+
+# Compiled libraries come from tools/natives.py; their .meta files stay.
+/Assets/Plugins/**/*.dll
+/Assets/Plugins/**/*.so
+/Assets/Plugins/**/*.dylib
+/Assets/Plugins/**/*.build-info.txt
+# The recorder's ffmpeg (Native/ffmpeg/build.py), fetched by tools/natives.py.
+/ThirdParty/ffmpeg/

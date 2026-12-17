@@ -1,0 +1,20 @@
+{
+    "name": "C3.Lua",
+    "rootNamespace": "C3Lua",
+    "references": [
+        "C3.Catalogs",
+        "C3.Runtime.Core",
+        "Unity.Mathematics",
+        "GUID:83639fd965c94adaba3efefaf27eb7a1",
+        "GUID:91bdfe5108af40ca9cadfa316a7921fe"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

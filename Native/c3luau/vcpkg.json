@@ -1,0 +1,7 @@
+{
+  "name": "c3luau",
+  "version-string": "0",
+  "dependencies": [
+    "luau"
+  ]
+}

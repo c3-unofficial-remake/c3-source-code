@@ -1,0 +1,46 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:c3="C3UI.Controls">
+    <ui:Style src="C3CustomGameScreen.uss" />
+    <c3:C3Modal name="window" title="Custom Game" design-size="1242,987" show-close="true" style="background-color: transparent;">
+        <c3:C3Flex name="body" gap="Gap" grow="1" shrink="1" style="min-height: 0;">
+            <!-- The columns keep their height; the buttons under them reach into the
+                 frame's empty bottom band, short of its border. -->
+            <c3:C3Flex name="columns" direction="Row" gap="Gap" grow="1" shrink="0">
+                <c3:C3Metal style="width: 586px; height: 285px; flex-shrink: 0;">
+                    <c3:C3Table name="players" class="c3-custom-game-players" selectable="false" control-rows="true" style="flex-grow: 1;" />
+                </c3:C3Metal>
+                <c3:C3Flex name="settings-column" gap="Gap" style="width: 310px;">
+                    <!-- Metal > Skin Header, MetalH, Skin(fields). The original's
+                         list, Generator and Additional Options among it, fills the
+                         metal; a generator with more fields scrolls them, so the
+                         preview and the buttons stay put. -->
+                    <c3:C3Metal name="settings" class="c3-map-settings-original">
+                        <c3:C3SkinHeader name="settings-heading" title="Settings" />
+                        <c3:C3Rule />
+                        <c3:C3Skin name="settings-skin" style="flex-shrink: 1; min-height: 0;">
+                            <c3:C3ScrollView name="field-scroll" show-metal-divider="true" horizontal-scroller-visibility="Hidden" style="flex-shrink: 1; min-height: 0;">
+                                <ui:VisualElement name="fields" class="c3-map-fields c3-map-fields-inset" />
+                            </c3:C3ScrollView>
+                        </c3:C3Skin>
+                    </c3:C3Metal>
+                    <!-- 310x306: the metal leaves a square for the square map preview;
+                         a taller surface shows the skin's bevel above the map. -->
+                    <c3:C3Metal name="preview-frame" style="height: 306px; flex-shrink: 0;">
+                        <c3:C3Skin name="preview-surface" style="flex-grow: 1; min-height: 0;">
+                            <ui:Label name="generation-status" class="c3-custom-game-generation-status" />
+                        </c3:C3Skin>
+                    </c3:C3Metal>
+                </c3:C3Flex>
+            </c3:C3Flex>
+            <c3:C3Flex name="actions" direction="Row" gap="Panel" justify="Center">
+                <c3:C3Button name="load-save" caption="@ui.custom_game.from_save" size="Medium" />
+                <ui:VisualElement name="start-hint">
+                    <c3:C3Button name="start-game" caption="Start Game" size="Medium" />
+                </ui:VisualElement>
+            </c3:C3Flex>
+        </c3:C3Flex>
+    </c3:C3Modal>
+</ui:UXML>

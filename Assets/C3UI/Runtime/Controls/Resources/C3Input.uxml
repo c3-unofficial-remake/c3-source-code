@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls">
+    <ui:Label name="label" class="c3-input-label" />
+    <ui:VisualElement class="c3-input-frame">
+        <ui:VisualElement class="c3-input-skin" picking-mode="Ignore">
+            <c3:C3Image source="hud-material://inputbox.l" class="c3-input-l" />
+            <c3:C3Image source="hud-material://inputbox.m" horizontal-mode="Tile" class="c3-input-m" />
+            <c3:C3Image source="hud-material://inputbox.r" class="c3-input-r" />
+        </ui:VisualElement>
+        <ui:Label name="prefix" class="c3-input-prefix" picking-mode="Ignore" />
+        <ui:TextField name="field" class="c3-input-field" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* C3AppMenu: titles and rows are the list's, with no button art and the
+   list's hover strip. Nothing on the strip shrinks: menus fold into »
+   instead. */
+#app-menu-strip > .c3-skin-header-slot { align-items:stretch; padding:0 var(--c3-space-tight); }
+#app-menu-strip > .c3-skin-header-slot > * { flex-shrink:0; }
+.c3-app-menu-title, .c3-app-menu-row { flex-direction:row; align-items:center; margin:0; min-height:0; }
+.c3-app-menu-title { padding:0 var(--c3-space-inset); }
+.c3-app-menu-title > .c3-select-option-hover-background { display:none; }
+.c3-app-menu-title:hover > .c3-select-option-hover-background,
+.c3-app-menu-title.c3-button-checked-state > .c3-select-option-hover-background { display:flex; }
+.c3-app-menu-title > .c3-button-caption { color:var(--c3-text-label); }
+.c3-app-menu-title:hover > .c3-button-caption, .c3-app-menu-title.c3-button-checked-state > .c3-button-caption { color:var(--c3-text-bright); }
+.c3-app-menu-list { position:absolute; top:37px; min-width:260px; flex-direction:column; background-color:rgb(36, 28, 23); color:var(--c3-text-list); font-size:16px; }
+.c3-app-menu-row { justify-content:space-between; }
+.c3-app-menu-row > .c3-button-caption { flex-grow:1; -unity-text-align:middle-left; color:var(--c3-text-list); }
+.c3-app-menu-row:hover > .c3-button-caption, .c3-app-menu-row.c3-button-checked-state > .c3-button-caption { color:var(--c3-text-bright); }
+.c3-app-menu-row.c3-button-checked-state > .c3-select-option-selected-background { display:flex; }
+.c3-app-menu-row > .c3-select, .c3-app-menu-row > .c3-checkbox { flex-grow:1; margin:0; }
+.c3-app-menu-shortcut { margin:0 0 0 var(--c3-space-block); padding:0; color:var(--c3-text-list); opacity:0.6; font-size:15px; }
+.c3-app-menu-arrow { width:var(--c3-space-gap); margin:0; padding:0; -unity-text-align:middle-right; color:var(--c3-text-list); font-size:15px; }
+.c3-app-menu-list > .c3-rule { margin:var(--c3-space-tight) 0; }
+
+#chat-menu {
+    min-width: 240px;
+    padding: 0;
+    border-width: 1px;
+    border-color: var(--c3-text-disabled);
+}
+#chat-menu > .c3-chat-menu-header {
+    margin: 0;
+    padding: 1px var(--c3-space-inset);
+    color: var(--c3-text-secondary);
+    font-size: 15px;
+    -unity-font-style: bold;
+}
+#chat-menu > .c3-rule { margin: 0; }
+#chat-menu > .c3-app-menu-row { padding: 0 var(--c3-space-inset); }
+#chat-menu > .c3-app-menu-row > .c3-button-caption { font-size: 16px; white-space: nowrap; }

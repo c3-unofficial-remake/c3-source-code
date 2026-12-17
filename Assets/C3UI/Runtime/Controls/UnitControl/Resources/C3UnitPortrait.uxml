@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception -->
+<!-- Copyright (C) C3 contributors -->
+
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:c3="C3UI.Controls" xmlns:unit="C3UI.Controls.UnitControl">
+    <ui:Style src="C3UnitControl.uss" />
+    <ui:VisualElement name="image" picking-mode="Ignore" style="width: 46px; height: 46px;">
+        <c3:C3Image name="icon" class="c3-unit-fill" background-size="Contain" />
+        <ui:Label name="count" class="c3-unit-count" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <unit:C3UnitMeter name="health" />
+    <ui:Label name="health-text" picking-mode="Ignore" />
+</ui:UXML>

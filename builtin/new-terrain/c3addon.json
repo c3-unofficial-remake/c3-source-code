@@ -1,0 +1,9 @@
+{
+  "id": "new-terrain",
+  "name": "New Terrain Mod maps",
+  "version": "1.0.0",
+  "adapts": "workshop-1255766623",
+  "dependencies": { "api": "^1", "classic": "^1" },
+  "entry": { "server": "server.luau" },
+  "texts": {}
+}

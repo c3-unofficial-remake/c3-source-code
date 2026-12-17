@@ -1,0 +1,9 @@
+{
+  "id": "larger-maps",
+  "name": "Larger maps",
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "dependencies": { "api": "^1", "classic": "^1" },
+  "entry": { "server": "server.luau" },
+  "texts": {}
+}

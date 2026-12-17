@@ -1,0 +1,158 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception */
+/* Copyright (C) C3 contributors */
+
+/* The original's serif13 in the market colour; only the queue count and
+   the squad digit are shadowed. */
+.c3-unit-control, .c3-unit-portrait, .c3-unit-stat, .c3-unit-command {
+    -unity-font-definition: url('../../../Fonts/LibertinusSerif-Regular.otf');
+    color: var(--c3-text-panel);
+    font-size: var(--c3-font-13);
+    -unity-font-style: normal;
+}
+.c3-unit-control .unity-label, .c3-unit-portrait .unity-label, .c3-unit-stat .unity-label,
+.c3-unit-command .unity-label {
+    margin: 0;
+    padding: 0;
+}
+.c3-unit-fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* The unit control: 199px high; the width follows the command columns. */
+.c3-unit-control { position: relative; height: 199px; flex-shrink: 0; }
+.c3-unit-control #info, .c3-unit-control #info-contents { width: 209px; height: 142px; flex-shrink: 0; }
+/* The original draws a value past the column unclipped: the widest stock damage, a
+   second weapon's 1000, ends left of the reload meter. */
+.c3-unit-control #info-contents { padding: 7px 2px 5px 14px; }
+.c3-unit-control #summary { margin-bottom: 7px; }
+.c3-unit-control #primary-stats { width: 128px; height: 69px; padding: 5px 1px; margin-left: 20px; flex-shrink: 0; }
+.c3-unit-control #protection-stats { height: 54px; padding: 0 1px; margin-bottom: 7px; flex-shrink: 0; }
+.c3-unit-stat-row { flex-direction: row; flex-shrink: 0; }
+.c3-unit-control #primary-2, .c3-unit-control #primary-3, .c3-unit-control #protection-1,
+.c3-unit-control #protection-2, .c3-unit-control #protection-4, .c3-unit-control #protection-5 { margin-left: 6px; }
+.c3-unit-control #primary-1, .c3-unit-control #primary-3, .c3-unit-control #protection-3,
+.c3-unit-control #protection-4, .c3-unit-control #protection-5 { margin-top: 6px; }
+.c3-unit-control #reload {
+    width: 11px; height: 142px; padding: 4px; overflow: hidden; flex-shrink: 0;
+    justify-content: flex-end; align-items: center;
+}
+.c3-unit-control #commands { height: 142px; padding: 1px 0; flex-direction: row; flex-wrap: wrap; overflow: hidden; flex-shrink: 0; }
+.c3-unit-control > #title {
+    position: absolute;
+    left: 11px;
+    top: 15px;
+    height: 18px;
+    white-space: nowrap;
+    -unity-text-align: upper-left;
+}
+
+.c3-unit-control #market-headers .unity-label { font-size: var(--c3-font-14); color: var(--c3-text-panel); }
+
+/* A market's stocks in place of its stats: a round icon and the whole amount per row. */
+.c3-unit-control #market-resources { margin-left: 2px; flex-shrink: 0; }
+.c3-unit-control #market-resources > .c3-unit-stat { width: auto; height: 21px; }
+.c3-unit-control #market-resources #text { margin-left: 0; }
+.c3-unit-control #inside, .c3-unit-control #fish { flex-grow: 1; font-size: var(--c3-font-12); white-space: normal; -unity-text-align: lower-left; }
+.c3-unit-control #artillery-limits {
+    position: absolute;
+    left: 72px;
+    bottom: 2px;
+    font-size: var(--c3-font-12);
+    white-space: nowrap;
+    -unity-paragraph-spacing: 3px;
+    -unity-text-align: lower-left;
+}
+
+.c3-unit-portrait { width: 46px; flex-shrink: 0; }
+.c3-unit-count { position: absolute; left: 2px; top: 0; color: var(--c3-text-light); }
+.c3-unit-portrait > #health { width: 46px; height: 4px; }
+.c3-unit-portrait > #health-text { height: 14px; -unity-text-align: middle-center; }
+.c3-unit-hide-health > #health, .c3-unit-hide-health > #health-text { visibility: hidden; }
+
+.c3-unit-stat { width: 60px; height: 24px; flex-direction: row; align-items: center; flex-shrink: 0; }
+.c3-unit-stat > #text { margin-left: 7px; flex-shrink: 0; }
+.c3-unit-stat-zero > #icon { opacity: 0.125; }
+.c3-unit-stat-zero > #text { display: none; }
+
+.c3-unit-meter { width: 46px; height: 4px; background-color: black; flex-shrink: 0; }
+.c3-unit-meter-track { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.c3-unit-meter-track > #fill { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; }
+.c3-unit-meter-frame, .c3-unit-meter-background, .c3-unit-meter-texture { display: none; }
+.c3-unit-meter-framed { width: 42px; height: 6px; }
+.c3-unit-meter-framed > .c3-unit-meter-track { left: 1px; right: 1px; top: 1px; bottom: 1px; }
+.c3-unit-meter-framed .c3-unit-meter-frame, .c3-unit-meter-framed .c3-unit-meter-background,
+.c3-unit-meter-framed .c3-unit-meter-texture { display: flex; }
+
+/* The original's 46px cells with a 1px row gap, the queue top left, the badge
+   bottom right and the progress meter 2px from the bottom edges. */
+.c3-unit-command, .c3-unit-command:hover, .c3-unit-command:active, .c3-unit-command:focus {
+    width: 46px; height: 46px; min-width: 46px; min-height: 46px; flex-shrink: 0;
+    padding: 0; margin: 0 0 1px 0; border-width: 0; border-radius: 0;
+    background-color: transparent; background-image: none; overflow: visible;
+}
+.c3-controls .c3-unit-command.unity-disabled { opacity: 1; }
+.c3-unit-command:disabled > .c3-unit-command-icon { opacity: 0.4; }
+.c3-unit-command > #mask { background-color: black; opacity: 0; }
+.c3-unit-selection, .c3-unit-progress-mask, .c3-unit-infinity,
+.c3-unit-command > #level, .c3-unit-command > #progress { display: none; }
+.c3-unit-command-selected > .c3-unit-selection { display: flex; }
+.c3-unit-progress-blocked > .c3-unit-progress-mask { display: flex; background-color: rgba(0, 0, 0, 0.15); }
+.c3-unit-command > #queue {
+    position: absolute; left: 2px; top: 0; color: var(--c3-text-production); text-shadow: var(--c3-shadow-hud);
+    font-size: var(--c3-font-14); -unity-font-definition: url('../../../Fonts/LibertinusSans-Regular.otf');
+}
+.c3-unit-infinity { position: absolute; left: 3px; top: 4px; width: 20px; height: 10px; }
+.c3-unit-infinite-queue > .c3-unit-infinity { display: flex; }
+.c3-unit-infinite-queue > #queue { left: auto; right: 2px; }
+.c3-unit-command > #badge { position: absolute; right: 2px; bottom: 0; color: var(--c3-text-light); text-shadow: var(--c3-shadow-log); }
+.c3-unit-command > #level { position: absolute; width: 9px; height: 9px; right: 3px; bottom: 5px; }
+.c3-unit-has-level > #level { display: flex; }
+/* The resource coin fills two thirds of its art. */
+.c3-unit-command > #resource { position: absolute; width: 22px; height: 22px; right: 0; bottom: 0; display: none; }
+.c3-unit-has-resource > #resource { display: flex; }
+.c3-unit-command > #progress { position: absolute; left: 2px; top: 38px; }
+.c3-unit-has-progress > #progress { display: flex; }
+/* The owner mark fits the HUD cell's free top-right corner. */
+.c3-unit-command > #owner { position: absolute; right: 2px; top: 2px; width: 8px; height: 8px; display: none; }
+/* The limit badge uses our own 16px gold lock, above an active meter. */
+.c3-unit-command > #limit {
+    position: absolute; right: 2px; bottom: 2px; width: 16px; height: 16px;
+    background-image: url('C3ProductionLock.png'); display: none;
+}
+.c3-unit-limit-reached > #limit { display: flex; }
+.c3-unit-limit-reached.c3-unit-has-progress > #limit { bottom: 10px; }
+
+/* The original screenshots keep 46px icons; the frame fits the grid cell behind them. */
+.c3-unit-command > #formation-frame { display: none; }
+.c3-unit-command-framed > #formation-frame, .c3-unit-formation-unit > #formation-frame { display: flex; }
+.c3-unit-formation-unit > .c3-unit-command-icon { left: 3px; top: 3px; right: 3px; bottom: 3px; }
+.c3-unit-formation-unit > #count { left: 5px; top: 3px; font-size: var(--c3-font-14); color: var(--c3-text-light); -unity-font-definition: url('../../../Fonts/LibertinusSans-Regular.otf'); }
+
+.c3-unit-hold-progress > #progress { left: 0; top: 42px; width: 46px; height: 4px; padding: 0; border-width: 0; }
+.c3-unit-hold-progress .c3-unit-meter-track { left: 0; right: 0; top: 0; bottom: 0; }
+.c3-unit-hold-progress .c3-unit-meter-frame,
+.c3-unit-hold-progress .c3-unit-meter-background,
+.c3-unit-hold-progress .c3-unit-meter-texture { display: none; }
+
+/* A market amount: text centred across its cell and the next, in the
+   original's market text colour. */
+.c3-unit-command-text > .c3-unit-command-icon { display: none; }
+.c3-unit-command-text > #count {
+    left: 0; top: 0; width: 92px; height: 46px;
+    -unity-text-align: middle-center; color: var(--c3-text-panel); font-size: var(--c3-font-14);
+}
+/* Market inputs use the amount label's two 46px cells and the panel underneath. */
+.c3-unit-control .c3-market-amount {
+    position: absolute; left: 0; top: 0; width: 92px; height: 46px; min-height: 0;
+    overflow: hidden;
+}
+.c3-unit-control .c3-market-amount .c3-input-skin { display: none; }
+.c3-unit-control .c3-market-amount .c3-input-frame {
+    height: 46px; min-height: 0; border-width: 1px; border-color: transparent;
+}
+.c3-unit-control .c3-market-amount-focused .c3-input-frame { border-color: var(--c3-text-panel); }
+.c3-unit-control .c3-market-amount.c3-input .c3-input-field,
+.c3-unit-control .c3-market-amount.c3-input .unity-text-field__input,
+.c3-unit-control .c3-market-amount.c3-input .unity-text-field__input:focus {
+    height: auto; min-height: 0; min-width: 0; padding: 0;
+    -unity-text-align: middle-center; color: var(--c3-text-panel); font-size: var(--c3-font-14);
+    --unity-cursor-color: var(--c3-text-panel);
+}
