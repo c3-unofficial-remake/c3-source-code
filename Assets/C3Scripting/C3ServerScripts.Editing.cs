@@ -30,6 +30,16 @@ namespace C3Scripting
 
     internal sealed partial class C3ServerScripts
     {
+        [C3ScriptFunction("editing.environment")]
+        private void EnvironmentAt(float hour, float windX, float windZ, int clouds, int precipitation)
+        {
+            Edit(new C3WorldEdit
+            {
+                Hours = hour, HourSet = true, Cycle = false, Wind = new float2(windX, windZ),
+                Weather = clouds, Precipitation = precipitation
+            }, "server.editing.environment");
+        }
+
         // Places an object now through the editor's object Place edit, which
         // also lays scenery, deposits and wall pieces (a piece joins the
         // slot's walls beside it, which it re-lays); answers its world

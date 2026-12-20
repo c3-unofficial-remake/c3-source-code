@@ -47,6 +47,9 @@ namespace C3World
                     // The units take the orders the commands gave them; only
                     // pathing and movement wait for the match to run.
                     World.GetExistingSystemManaged<C3Gameplay.C3UnitNavigationSystem>()?.Update();
+                    // A new squad's members join it now: its own replicas
+                    // show it, and a second click finds them taken.
+                    World.GetExistingSystemManaged<C3Gameplay.C3SquadSystem>()?.UpdateWhilePaused();
                     settle.Changed();
                 }
             }

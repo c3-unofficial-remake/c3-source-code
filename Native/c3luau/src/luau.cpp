@@ -7,11 +7,13 @@
 #include "luacode.h"
 #include "lualib.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <clocale>
 #include <cstdlib>
 #include <initializer_list>
+#include <vector>
 
 namespace
 {
@@ -34,6 +36,10 @@ struct Budget
     // The slice has ended: every check from here ends it or raises.
     bool ended = false;
     std::atomic<bool> cancelled{false};
+    // The host objects the collector has freed, oldest first.
+    std::vector<c3luau_object> collected;
+    // How many of collected the host has taken.
+    size_t taken = 0;
 };
 
 long long now()
@@ -137,6 +143,23 @@ int type_of(int type)
 
 const char* const thread_key = "c3luau.thread";
 
+// The tag of a host object's userdata, whose payload is a c3luau_object.
+constexpr int object_tag = 1;
+
+// Runs inside a collection step or lua_close, where no Lua call may run: it
+// only notes the object for the host to release later.
+void collect(lua_State* L, void* object)
+{
+    try
+    {
+        budget_of(L)->collected.push_back(*static_cast<c3luau_object*>(object));
+    }
+    catch (...)
+    {
+        // Out of memory: the object stays held until the state closes.
+    }
+}
+
 // The upvalues: the host, its context and the function's number. The cap is
 // lifted while the host runs, as it is between resumes, and what the host
 // left past it raises here, on Lua's side, once the host has returned.
@@ -184,6 +207,7 @@ lua_State* c3luau_open(long long memory_limit)
 
     lua_callbacks(L)->userdata = budget;
     lua_callbacks(L)->interrupt = interrupt;
+    lua_setuserdatadtor(L, object_tag, collect);
     static const luaL_Reg libraries[] = {
         {"", luaopen_base},
         {LUA_COLIBNAME, luaopen_coroutine},
@@ -411,6 +435,38 @@ void* c3luau_tobuffer(lua_State* thread, int index, int* size)
     void* bytes = lua_tobuffer(thread, index, &length);
     *size = bytes ? static_cast<int>(length) : 0;
     return bytes;
+}
+
+void c3luau_pushobject(lua_State* thread, int kind, long long key)
+{
+    *static_cast<c3luau_object*>(lua_newuserdatatagged(thread, sizeof(c3luau_object), object_tag)) = {key, kind};
+}
+
+long long c3luau_toobject(lua_State* thread, int index, int kind)
+{
+    auto* object = static_cast<c3luau_object*>(lua_touserdatatagged(thread, index, object_tag));
+    return object && object->kind == kind ? object->key : 0;
+}
+
+int c3luau_collected(lua_State* state, c3luau_object* objects, int capacity)
+{
+    Budget* budget = budget_of(state);
+    size_t left = budget->collected.size() - budget->taken;
+    int count = left < static_cast<size_t>(capacity < 0 ? 0 : capacity) ? static_cast<int>(left) : capacity;
+    std::copy_n(budget->collected.begin() + static_cast<ptrdiff_t>(budget->taken), count, objects);
+    budget->taken += static_cast<size_t>(count);
+    if (budget->taken == budget->collected.size())
+    {
+        budget->collected.clear();
+        budget->taken = 0;
+    }
+    return count;
+}
+
+void c3luau_step(lua_State* thread, int kilobytes)
+{
+    if (kilobytes > 0)
+        lua_gc(thread, LUA_GCSTEP, kilobytes);
 }
 
 void c3luau_pushvector(lua_State* thread, float x, float y, float z) { lua_pushvector(thread, x, y, z); }

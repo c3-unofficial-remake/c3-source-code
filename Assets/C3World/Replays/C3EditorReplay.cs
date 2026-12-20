@@ -628,7 +628,9 @@ namespace C3World
 
         internal void Save(C3SaveKind kind, string name, Action<C3RecordingFlushed> answered)
         {
-            if (session == null || peerId == 0 || joining || failure != null || capped)
+            // The editor's working file lies outside the player's matches:
+            // its saves are copies, and it never goes on in another file.
+            if (session == null || peerId == 0 || joining || failure != null || capped || kind == C3SaveKind.SaveAs)
             {
                 answered(new C3RecordingFlushed(null));
                 return;

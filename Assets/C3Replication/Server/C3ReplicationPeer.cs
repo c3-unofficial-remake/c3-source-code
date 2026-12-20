@@ -57,6 +57,42 @@ namespace C3Replication
         public NativeHashSet<ulong> PathStale => pathStale;
         public NativeHashSet<ulong> Fogged => fogged;
 
+        // Entities a connection may ask to resync in a tick; the rest of a
+        // request is dropped, and the client asks again.
+        public const int ResyncIdsPerTick = C3ReplicaResync.MaximumEntities;
+        // Seconds between resyncs of every held entity a connection may ask
+        // for; one sooner is dropped.
+        public const int FullResyncSeconds = 5;
+
+        // Its last resync of every held entity, and the tick and count of
+        // the entities it asked to resync.
+        private ulong fullResyncTick = ulong.MaxValue;
+        private ulong resyncTick;
+        private int resyncIds;
+
+        // Whether it may resync one more entity at this tick.
+        public bool TakeResyncId(ulong tick)
+        {
+            if (resyncTick != tick)
+            {
+                resyncTick = tick;
+                resyncIds = 0;
+            }
+
+            if (resyncIds == ResyncIdsPerTick) return false;
+            resyncIds++;
+            return true;
+        }
+
+        // Whether it may resync every held entity at this tick.
+        public bool TakeFullResync(ulong tick, ushort ticksPerSecond)
+        {
+            if (fullResyncTick != ulong.MaxValue && tick < fullResyncTick + (ulong)FullResyncSeconds * ticksPerSecond)
+                return false;
+            fullResyncTick = tick;
+            return true;
+        }
+
         // The snapshot under way.
         public C3ServerReplicationSystem.PendingEntitySnapshot? Snapshot { get; set; }
 

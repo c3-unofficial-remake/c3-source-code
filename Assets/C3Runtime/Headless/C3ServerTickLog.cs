@@ -98,6 +98,7 @@ namespace C3Runtime
             double now = Time.realtimeSinceStartupAsDouble;
             int entities = world.EntityManager.UniversalQuery.CalculateEntityCount();
             ulong number = clock.GetSingleton<C3SimulationClock>().Tick;
+            systems!.Tick = number;
             bool eligible = matchTime.GetSingleton<C3MatchTime>().IsPaused == 0;
             bool hitch = performance.Record(milliseconds, now, eligible, entities);
             systems!.EndTick(performance.SampleAccepted);

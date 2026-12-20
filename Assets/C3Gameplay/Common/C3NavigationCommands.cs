@@ -74,6 +74,11 @@ namespace C3Gameplay
         // zero is none. They only spare traces: a waypoint behind one that
         // still blocks stays hidden without a trace.
         public int4 HiddenBy;
+        // The corner cut of the waypoint at CornerCursor of the path at
+        // CornerRevision (C3UnitSystem); another place starts it over.
+        public int CornerHalvings;
+        public int CornerCursor;
+        public uint CornerRevision;
     }
 
     public enum C3NavigationRequestKind : byte

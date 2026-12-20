@@ -97,18 +97,23 @@ namespace C3World
 
         internal sealed class SquadCreation
         {
-            public SquadCreation(ulong officer, int formation, C3NationUnitId troop)
+            public SquadCreation(ulong officer, int formation, C3NationUnitId troop,
+                WorldEntityId[]? members = null)
             {
                 if (officer == 0) throw new ArgumentOutOfRangeException(nameof(officer));
                 if (formation <= 0) throw new ArgumentOutOfRangeException(nameof(formation));
                 Officer = officer;
                 Formation = formation;
                 Troop = troop;
+                Members = members ?? Array.Empty<WorldEntityId>();
             }
 
             public ulong Officer { get; }
             public int Formation { get; }
             public C3NationUnitId Troop { get; }
+            // The troops and leaders the client recruited, or none for the
+            // server to recruit.
+            public WorldEntityId[] Members { get; }
         }
 
         protected override void OnCreate()

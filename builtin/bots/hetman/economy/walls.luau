@@ -88,6 +88,24 @@ local HANDS = 5
 -- many: the economy keeps the rest of its hands.
 local SHORT_HANDS = 3
 local STONE_HANDS = 12
+-- Past those, the crew grows with the work left, a piece's building time
+-- and a step to the next each, to finish it within so long: a long front
+-- left to three hands stood half sites for the rest of the game. It takes
+-- at most a share of the town's peasants, a smaller one while the town is
+-- short of them, and a front that share cannot finish within the longer
+-- time waits until the town has grown.
+local FINISH_SECONDS = 5 * 60
+local START_SECONDS = 10 * 60
+local STEP_SECONDS = 4
+local CREW_SHARE = 0.15
+local SHORT_SHARE = 0.08
+-- A hand with nothing to build is given so many sites, nearest first; the
+-- crew is looked at once in so long; and a site its hands left so many
+-- times, alive and with no progress made, is one no hand reaches, left to
+-- stand as it is.
+local SITES_A_HAND = 4
+local FINISH_EVERY = 3
+local SITE_ORDERS = 3
 local ORDER_SECONDS = 10
 -- A laid line is looked at this long after it is ordered: its cells with no
 -- piece were refused and leave the plan.
@@ -100,13 +118,19 @@ local PATCH_SIDE = 4
 -- the enemy's way crosses it.
 local HOLE_SEARCH = 16
 local PATCHES_A_SPOT = 2
+-- A spot patched that often is tried again after so long: its hole was
+-- often a stretch still being built or units standing in it, gone since.
+local PATCH_AGAIN = 3 * 60
 -- Units in a hole are sent inside, at most once in so long, and its cells
 -- asked for so long after.
 local CLEAR_AGAIN = 30
 local CLEAR_SECONDS = 5
 local GATE_GAP = 5
--- The gate stands this many cells along the arm from the corner.
+-- The gate stands this many cells along the arm from the corner, on a
+-- piece at most so far from where it was wished: nearer than the corner,
+-- which takes no gate, so an arm not yet laid does not take the other's.
 local GATE_ALONG = 8
+local GATE_REACH = 6
 -- Gates: the most, how long before peace ends they are raised, how near a
 -- gate an enemy soldier shuts it, and how long the way must stay clear
 -- before it opens again. Own numbers at the gate never open it: an army
@@ -143,11 +167,31 @@ local BREACHER_REACH = 45
 local OFF_CENTRE = 14
 local TASK = "wall"
 
-type Line = { x: { number }, z: { number }, definition: string? }
-type Wish = { x: number, z: number, host: number?, asked: number, done: boolean }
+-- A line of a front (the town's front or a choke) and whether it is that
+-- front's closing cell.
+type Line = { x: { number }, z: { number }, definition: string?, front: string?, closing: boolean? }
+type Wish = {
+   x: number,
+   z: number,
+   host: number?,
+   asked: number,
+   done: boolean,
+   front: string?,
+   refused: { [number]: boolean }?,
+   origin: Point?,
+   waiting: number?,
+}
 -- A gate research that brought no gate in this long is tried on another
--- piece: a piece not finished or not straight is refused.
+-- piece, and one not running so long after it was ordered was refused: the
+-- menu offers the gate on every piece, but the server builds it only on a
+-- finished straight piece between two like it. A refused piece is not asked
+-- again, or the town walls itself in waiting for it.
 local GATE_WAIT = 45
+local GATE_REFUSED = 3
+-- A front's closing cell waits for a gate of that front: closed without
+-- one, it shuts the town's own in. It stands at least this far from the
+-- front's wished gates, past the neighbours a gate needs finished.
+local CLOSING_CLEAR = 2
 local definition_name: string? = nil
 local usage: C3ObjectUsage = Usage.WeakWall
 local started = false
@@ -156,6 +200,10 @@ local enemy: Point? = nil
 local planned: { [number]: Point } = {}
 local queue: { Line } = {}
 local laid: { { line: Line, at: number } } = {}
+-- The line each laid cell runs along, as the server picks its piece's
+-- shape from the order: the step to its neighbours, or false at a bend. A
+-- one-cell order runs along x whatever its arm.
+local shapes: { [number]: string | false } = {}
 local ordered_at = -math.huge
 local waited = ""
 local wishes: { Wish } = {}
@@ -167,6 +215,7 @@ local crew_kept = switch.new()
 local crew_worked = false
 local breaches: { { x: number, z: number, at: number } } = {}
 local patches: { [number]: number } = {}
+local patched_at: { [number]: number } = {}
 local cleared: { [number]: number } = {}
 local mended, breached, dropped, refused = 0, 0, 0, 0
 local last_tick = 0
@@ -183,6 +232,19 @@ end
 
 local function peace_end(): number
    return c3.rules.peace_end_tick / c3.turn().ticks_per_second
+end
+
+-- Whether ground is another landmass's, beyond water from the home's: a
+-- cell the coarse map calls water is not, as walls stand on its shore.
+local function foreign_ground(point: Point, land: number): boolean
+   local map = c3.map
+   local column = math.floor((point.x - map.origin.x) / map.cell_size)
+   local row = math.floor((point.z - map.origin.z) / map.cell_size)
+   if column < 0 or row < 0 or column >= map.columns or row >= map.rows then
+      return true
+   end
+   local index = row * map.columns + column
+   return buffer.readu8(map.cells, index) ~= 1 and buffer.readi32(map.regions, index * 4) ~= land
 end
 
 -- Whether a wall stands at a point: on the home landmass and on ground that
@@ -363,6 +425,143 @@ function walls.off_wall(point: Point): Point
    end
    local cell = planned_near(point, CLEARANCE)
    return if cell then inside_of(cell, at) else point
+end
+
+-- Towers by the front stand inside it, so many cells in, beside each
+-- standing gate so many cells along the arm, on whichever side stays inside
+-- the front, then along each arm every so many cells, where no gate's way
+-- passes: a gate waits for the pieces round it to stand, some fronts never
+-- get one, and a tower by the wall still keeps its enemy off it. The
+-- corner takes none: each arm's gate is wished near it. A tower keeps off
+-- the wall's planned cells, the closing cells among them, and off the way
+-- through a gate, standing or still wished: on either, the town walls
+-- itself in. A wished gate may yet go up on any piece so far from where it
+-- was first wished (GATE_REACH), so its way is kept that much wider; a gate
+-- is not raised on a piece whose way a tower stands in, and a gate the
+-- town's traffic asks for where towers stand is wished further along the
+-- arm.
+local TOWER_DEPTH = 6
+local TOWER_ALONG = 9
+local TOWER_LINE_CLEAR = 4
+-- A gate's way: so many cells either side of it, and so many in from it.
+local TOWER_GATE_CLEAR = 7
+local TOWER_GATE_WAY = 12
+-- Arm towers: the first so far from the corner, the next each so much
+-- further, and only by cells of the front that are laid this near.
+local TOWER_ARM_FIRST = 14
+local TOWER_ARM_STEP = 22
+local TOWER_ARM_MOST = 4
+local TOWER_ON_FRONT = 4
+
+-- Whether a point lies within so many cells of the front's planned cells.
+function walls.near_front(point: Point, reach: number): boolean
+   return planned_near(point, reach) ~= nil
+end
+
+-- Whether a point lies on a gate's way into the town, or near the gate,
+-- with so much more room either side.
+local function on_gate_way(gate: Point, point: Point, slack: number): boolean
+   local clear = TOWER_GATE_CLEAR + slack
+   if world.distance(gate, point) < clear then
+      return true
+   end
+   local at = corner
+   if at == nil then
+      return false
+   end
+   local on_x = math.abs(gate.x - at.x) >= math.abs(gate.z - at.z)
+   local along = if on_x then point.x - gate.x else point.z - gate.z
+   local depth = if on_x then (gate.z - point.z) * sz else (gate.x - point.x) * sx
+   return math.abs(along) < clear and depth > 0 and depth < TOWER_GATE_WAY + slack
+end
+
+-- Whether a tower may stand at a point by the front.
+function walls.tower_ground(point: Point): boolean
+   if not walls.inside(point) or planned_near(point, TOWER_LINE_CLEAR) then
+      return false
+   end
+   for _, gate in walls.gates do
+      if on_gate_way(gate, point, 0) then
+         return false
+      end
+   end
+   for _, wish in wishes do
+      -- A gate just raised joins the gates at the next pass over them.
+      local slack = if wish.done then 0 else GATE_REACH
+      local at = if wish.done then wish else wish.origin or wish
+      if (not wish.done or wish.host) and on_gate_way(at, point, slack) then
+         return false
+      end
+   end
+   return true
+end
+
+-- Whether an own tower, standing or being built, stands on the way a gate
+-- at a point would open.
+local function tower_in_way(at: Point): boolean
+   for _, list in { world.standing(world.ROLE.tower), world.unfinished(world.ROLE.tower) } do
+      for _, tower in list do
+         if on_gate_way(at, tower, 0) then
+            return true
+         end
+      end
+   end
+   return false
+end
+
+-- Whether the front is laid: every line ordered but the closing cells,
+-- which wait for a gate. Its lines no longer move.
+function walls.laid(): boolean
+   if corner == nil then
+      return false
+   end
+   for _, line in queue do
+      if not line.closing then
+         return false
+      end
+   end
+   return true
+end
+
+-- Where towers go by a laid front: beside its standing gates first, an
+-- enemy at the wall comes for them, then along its arms from the corner
+-- out.
+function walls.tower_spots(): { Point }
+   local at = corner
+   local spots: { Point } = {}
+   if at == nil or not walls.laid() then
+      return spots
+   end
+   local function offer(x: number, z: number)
+      local point = { x = x, z = z }
+      if walls.tower_ground(point) then
+         spots[#spots + 1] = point
+      end
+   end
+   for _, gate in walls.gates do
+      -- A gate on the arm along x has the town on its z side.
+      local on_x = math.abs(gate.x - at.x) >= math.abs(gate.z - at.z)
+      local ix, iz = if on_x then 0 else -sx, if on_x then -sz else 0
+      local ax, az = if on_x then 1 else 0, if on_x then 0 else 1
+      for _, side in { 1, -1 } do
+         offer(
+            gate.x + ix * TOWER_DEPTH + ax * side * TOWER_ALONG,
+            gate.z + iz * TOWER_DEPTH + az * side * TOWER_ALONG
+         )
+      end
+   end
+   for step = 0, TOWER_ARM_MOST - 1 do
+      local along = TOWER_ARM_FIRST + step * TOWER_ARM_STEP
+      for _, arm in { { x = at.x - sx * along, z = at.z }, { x = at.x, z = at.z - sz * along } } do
+         if planned_near(arm, TOWER_ON_FRONT) then
+            offer(
+               if arm.z == at.z then arm.x else at.x - sx * TOWER_DEPTH,
+               if arm.z == at.z then at.z - sz * TOWER_DEPTH else arm.z
+            )
+         end
+      end
+   end
+   return spots
 end
 
 -- Sends own soldiers and free hands standing in a hole inside the wall;
@@ -552,7 +751,7 @@ local function fitted(line: Line): { Line }
    -- The whole line asked once more, each part on its own: a cell refused
    -- now is left out.
    local lines: { Line } = {}
-   local current: Line = { x = {}, z = {}, definition = line.definition }
+   local current: Line = { x = {}, z = {}, definition = line.definition, front = line.front }
    local parts: { { { number } } } = { {} }
    for _, cell in out do
       if cell[3] == 0 then
@@ -584,13 +783,13 @@ local function fitted(line: Line): { Line }
             if #current.x > 0 then
                lines[#lines + 1] = current
             end
-            current = { x = {}, z = {}, definition = line.definition }
+            current = { x = {}, z = {}, definition = line.definition, front = line.front }
          end
       end
       if #current.x > 0 then
          lines[#lines + 1] = current
       end
-      current = { x = {}, z = {}, definition = line.definition }
+      current = { x = {}, z = {}, definition = line.definition, front = line.front }
    end
    return lines
 end
@@ -725,11 +924,15 @@ local function plan_choke(length: number)
          continue
       end
       local line = arm_line(cells, 1, budget, definition_name)
+      line.front = "choke"
       table.insert(queue, 1, line)
-      table.insert(
-         wishes,
-         { x = math.floor(at.x) + 0.5, z = math.floor(at.z) + 0.5, asked = 0, done = false }
-      )
+      table.insert(wishes, {
+         x = math.floor(at.x) + 0.5,
+         z = math.floor(at.z) + 0.5,
+         asked = 0,
+         done = false,
+         front = "choke",
+      })
       choke_only = corner == nil
       c3.report("wall-choke", {
          id = chokes:id(index),
@@ -815,6 +1018,7 @@ local function plan_front(out: number, length: number, definition: string?)
             continue
          end
          local line, to = arm_line(list, from, LINE_MOST, definition)
+         line.front = if out == 0 then "front" else "stone"
          enqueue(line)
          index[arm] = to + 1
       end
@@ -828,9 +1032,49 @@ local function plan_front(out: number, length: number, definition: string?)
       local list = cells[arm]
       if #list > GATE_ALONG + 2 then
          local cell = list[GATE_ALONG]
-         wishes[#wishes + 1] = { x = cell[1] + 0.5, z = cell[2] + 0.5, asked = 0, done = false }
+         wishes[#wishes + 1] =
+            { x = cell[1] + 0.5, z = cell[2] + 0.5, asked = 0, done = false, front = "front" }
       end
    end
+end
+
+-- After peace, while the town is short of peasants, mending waits and the
+-- front keeps a small crew: each hand is a gatherer it is still training
+-- for.
+local function short(): boolean
+   return world.seconds >= peace_end() and lines.short()
+end
+
+-- The fewest and the most hands the wall takes, and the seconds one hand
+-- takes for a piece.
+local function least_hands(): number
+   local least = if stoned then STONE_HANDS else HANDS
+   return if short() then math.min(least, SHORT_HANDS) else least
+end
+
+local function most_hands(): number
+   local share = if short() then SHORT_SHARE else CREW_SHARE
+   return math.max(least_hands(), math.floor(#world.peasants * share))
+end
+
+local function piece_seconds(): number
+   local fact = world.fact_of(definition_name)
+   return (fact and fact.build_seconds or 0) + STEP_SECONDS
+end
+
+-- The pieces still to build: the cells not yet ordered and the sites.
+local function work_left(): number
+   local left = 0
+   for _, line in queue do
+      left += #line.x
+   end
+   local count = c3.own.count(definition_name :: string)
+   return left + math.max(0, count.all - count.completed)
+end
+
+local function wanted_hands(): number
+   local needed = math.ceil(work_left() * piece_seconds() / FINISH_SECONDS)
+   return math.clamp(needed, least_hands(), most_hands())
 end
 
 -- The crew: the wall's own builders, topped up from the free hands nearest
@@ -840,27 +1084,18 @@ local function crew(
    most_new: number,
    mending: boolean
 ): ({ number }, { [number]: boolean })
-   local wanted = if stoned then STONE_HANDS else HANDS
    local ids: { number } = {}
    local fresh: { [number]: boolean } = {}
    crew_worked = true
    for _, peasant in units.of(TASK, world.peasants) do
       ids[#ids + 1] = peasant.id
    end
-   if #ids >= wanted then
+   if mending and short() then
       return ids, fresh
    end
-   -- After peace, while the town is short of peasants, mending waits and
-   -- the front keeps a small crew: each hand is a gatherer it is still
-   -- training for.
-   if world.seconds >= peace_end() and lines.short() then
-      if mending then
-         return ids, fresh
-      end
-      wanted = math.min(wanted, SHORT_HANDS)
-      if #ids >= wanted then
-         return ids, fresh
-      end
+   local wanted = wanted_hands()
+   if #ids >= wanted then
+      return ids, fresh
    end
    local free = workers.available()
    table.sort(free, function(a: Entity, b: Entity): boolean
@@ -871,7 +1106,7 @@ local function crew(
       if #ids >= wanted or added >= most_new then
          break
       end
-      if units.claim(TASK, "economy", hand.id) then
+      if hand.can_receive_orders ~= false and units.claim(TASK, "economy", hand.id) then
          added += 1
          ids[#ids + 1] = hand.id
          fresh[hand.id] = true
@@ -885,6 +1120,33 @@ end
 -- walks the front's length between its lines.
 local BUILDERS_A_LINE = 2
 local turn = 0
+
+-- A step between cells as the line it runs along, either way.
+local function course(dx: number, dz: number): string
+   if dx < 0 or dx == 0 and dz < 0 then
+      dx, dz = -dx, -dz
+   end
+   return string.format("%d:%d", dx, dz)
+end
+
+local function shape(line: Line)
+   local count = #line.x
+   for at = 1, count do
+      local cell: string | false = course(1, 0)
+      if count > 1 and at == 1 then
+         cell = course(line.x[2] - line.x[1], line.z[2] - line.z[1])
+      elseif at > 1 then
+         local dx, dz = line.x[at] - line.x[at - 1], line.z[at] - line.z[at - 1]
+         cell = course(dx, dz)
+         if
+            at < count and (line.x[at + 1] - line.x[at] ~= dx or line.z[at + 1] - line.z[at] ~= dz)
+         then
+            cell = false
+         end
+      end
+      shapes[key(line.x[at], line.z[at])] = cell
+   end
+end
 
 local function lay(line: Line, why: string): boolean
    local definition = line.definition or definition_name
@@ -921,11 +1183,119 @@ local function lay(line: Line, why: string): boolean
    walls.cells += #line.x
    ordered_at = world.seconds
    laid[#laid + 1] = { line = line, at = world.seconds }
+   shape(line)
    c3.report(
       "wall",
       { cells = #line.x, builders = #chosen, crew = #ids, x = line.x[1], z = line.z[1], why = why }
    )
    return true
+end
+
+local function gate_up(front: string): boolean
+   for _, wish in wishes do
+      if wish.done and wish.front == front then
+         return true
+      end
+   end
+   return false
+end
+
+-- A front's last line, while no gate of the front stands, gives its cell
+-- farthest from the front's wished gates to a line of its own laid last.
+local function hold_closing(index: number)
+   local line = queue[index]
+   local front = line.front :: string
+   local best, far = nil, -1
+   for at = 1, #line.x do
+      local cell = { x = line.x[at] + 0.5, z = line.z[at] + 0.5 }
+      local least = math.huge
+      for _, wish in wishes do
+         if wish.front == front then
+            least = math.min(least, world.distance(wish, cell))
+         end
+      end
+      -- An end of the line only when no cell inside it is clear; of equals
+      -- the later, so the line's longer part goes first.
+      local inner = at > 1 and at < #line.x
+      local score = if least < CLOSING_CLEAR then -1 elseif inner then least + 1e6 else least
+      if score >= far then
+         best, far = at, score
+      end
+   end
+   if best == nil or far < 0 then
+      line.closing = true
+      return
+   end
+   local parts: { Line } = {}
+   local before: Line = { x = {}, z = {}, definition = line.definition, front = front }
+   local after: Line = { x = {}, z = {}, definition = line.definition, front = front }
+   for at = 1, #line.x do
+      local part = if at < best then before elseif at > best then after else nil
+      if part then
+         part.x[#part.x + 1], part.z[#part.z + 1] = line.x[at], line.z[at]
+      end
+   end
+   for _, part in { before, after } do
+      if #part.x > 0 then
+         parts[#parts + 1] = part
+      end
+   end
+   table.remove(queue, index)
+   for offset, part in parts do
+      table.insert(queue, index + offset - 1, part)
+   end
+   queue[#queue + 1] = {
+      x = { line.x[best] },
+      z = { line.z[best] },
+      definition = line.definition,
+      front = front,
+      closing = true,
+   }
+end
+
+-- Whether a cell waits to close its front: mending a breach beside it lays
+-- no gateless front shut.
+local function closing_cell(x: number, z: number): boolean
+   for _, line in queue do
+      if line.closing then
+         for at = 1, #line.x do
+            if line.x[at] == x and line.z[at] == z then
+               return true
+            end
+         end
+      end
+   end
+   return false
+end
+
+-- The queued line to lay next: none while only closing cells wait for
+-- their fronts' gates.
+local function next_line(): number?
+   local index = 1
+   while index <= #queue do
+      local line = queue[index]
+      local front = line.front
+      if front == nil or gate_up(front) then
+         return index
+      end
+      if line.closing then
+         index += 1
+         continue
+      end
+      local last = true
+      for other = index + 1, #queue do
+         if queue[other].front == front then
+            last = false
+            break
+         end
+      end
+      if not last then
+         return index
+      end
+      -- Split, the line's place holds its open parts, or nothing.
+      hold_closing(index)
+   end
+   return nil
 end
 
 local function off_centre(from: Point, toward: Point): Point
@@ -1025,6 +1395,9 @@ local function check(): string
    end
    local spot = key(math.floor(at.x / 4), math.floor(at.z / 4))
    local tries = patches[spot] or 0
+   if tries >= PATCHES_A_SPOT and world.seconds - patched_at[spot] >= PATCH_AGAIN then
+      tries = 0
+   end
    if tries >= PATCHES_A_SPOT then
       return "a hole that holds"
    end
@@ -1037,13 +1410,16 @@ local function check(): string
    if since < CLEAR_SECONDS then
       return "clearing a hole"
    end
-   patches[spot] = tries + 1
+   patches[spot], patched_at[spot] = tries + 1, world.seconds
    local land = world.landmass(world.home)
    local front = corner :: Point
    local along_x = math.abs(at.z - front.z) <= math.abs(at.x - front.x)
    -- The way's waypoints are far apart, so its crossing is only near the
    -- hole: the hole is the cells along the arm near it with no piece
    -- standing or begun on or beside the line, or else the crossing itself.
+   -- The public map's coarse cells call a shore water where walls stand and
+   -- the enemy walks, so the server's placement judges water cells; land
+   -- across it is another bank's.
    local covered: { [number]: boolean } = {}
    local rows = c3.own.objects {
       at = vec.xz(at.x, at.z),
@@ -1069,7 +1445,7 @@ local function check(): string
          else { x = front.x, z = along + 0.5 }
       -- Only the arm's own side of the corner.
       local beyond = if along_x then (point.x - front.x) * sx > 1 else (point.z - front.z) * sz > 1
-      if not covered[along] and not beyond and wall_ground(point, land) then
+      if not covered[along] and not beyond and not foreign_ground(point, land) then
          holes[#holes + 1] = along
       end
    end
@@ -1078,6 +1454,14 @@ local function check(): string
          holes[#holes + 1] = origin + step
       end
    end
+   c3.report("wall-hole", {
+      x = math.round(at.x),
+      z = math.round(at.z),
+      along_x = along_x,
+      holes = #holes,
+      from = holes[1],
+      to = holes[#holes],
+   })
    -- Each run of hole cells, a cell wider each side, is a line of its own.
    local laid_any = false
    local index = 1
@@ -1157,6 +1541,36 @@ local function ask_gate(point: Point)
    if #wishes >= GATES_MOST then
       return
    end
+   -- Every piece round a point in a tower's way refuses the gate: the wish
+   -- goes to the nearest laid point of its arm clear of the towers.
+   if tower_in_way(point) then
+      local at = corner :: Point
+      local on_x = math.abs(point.x - at.x) >= math.abs(point.z - at.z)
+      local moved: Point? = nil
+      for step = 1, TRAFFIC_STRETCH do
+         for _, sign in { 1, -1 } do
+            local x = if on_x then point.x + sign * step else point.x
+            local z = if on_x then point.z else point.z + sign * step
+            local candidate = { x = x, z = z }
+            local on_arm = if on_x then (x - at.x) * sx < 0 else (z - at.z) * sz < 0
+            if
+               moved == nil
+               and on_arm
+               and planned_near(candidate, 1)
+               and not tower_in_way(candidate)
+            then
+               moved = candidate
+            end
+         end
+         if moved then
+            break
+         end
+      end
+      if moved == nil then
+         return
+      end
+      point = moved
+   end
    for _, other in wishes do
       if world.distance(other, point) < TRAFFIC_STRETCH then
          return
@@ -1207,6 +1621,61 @@ local function wish_gates()
    end
 end
 
+local function gate_running(host: number): boolean
+   local menu = c3.own.menu(host)
+   if menu == nil then
+      return false
+   end
+   for _, option in menu.research do
+      if option and option.effect == Enums.UpgradeEffectType.BuildGate and option.running then
+         return true
+      end
+   end
+   return false
+end
+
+-- Whether the server takes a gate on a piece: the piece finished and laid
+-- straight, and within the gate's neighbour reach only two more walls,
+-- finished pieces of its kind laid along its line on either side of it. The
+-- menu offers the gate on any piece, and a refused piece is not asked again.
+local function gate_fits(rows: OwnRows, index: number): boolean
+   if rows:progress(index) >= 0 then
+      return false
+   end
+   local name = rows:definition(index)
+   local at = vec.flat(rows:position(index))
+   local x, z = math.floor(at.x), math.floor(at.z)
+   local line = shapes[key(x, z)]
+   if not line then
+      return false
+   end
+   local reach = c3.data.rules.gate_neighbor_radius
+   -- Soldiers sheltering at the wall share the reach with its pieces.
+   local near = c3.own.objects { at = at, radius = reach, nearest = true, limit = 64 }
+   local count = 0
+   for other = 1, near.count do
+      local position = vec.flat(near:position(other))
+      if vec.dist(position, at) >= reach or not walls.piece(world.name(near:definition(other))) then
+         continue
+      end
+      local ox, oz = math.floor(position.x), math.floor(position.z)
+      if
+         near:definition(other) ~= name
+         or near:progress(other) >= 0
+         or shapes[key(ox, oz)] ~= line
+      then
+         return false
+      end
+      if ox ~= x or oz ~= z then
+         if course(ox - x, oz - z) ~= line then
+            return false
+         end
+      end
+      count += 1
+   end
+   return count == 3
+end
+
 -- The gate research on the own straight piece nearest a wished gate; once
 -- the piece is gone, what stands in its place is the gate.
 local function raise_gate(wish: Wish)
@@ -1224,16 +1693,34 @@ local function raise_gate(wish: Wish)
             return
          end
       end
-      if world.seconds - wish.asked >= GATE_WAIT then
-         wish.host = nil
+      local waited_for = world.seconds - wish.asked
+      if waited_for >= GATE_WAIT or waited_for >= GATE_REFUSED and not gate_running(host) then
+         local refused = wish.refused or {}
+         refused[host] = true
+         wish.refused, wish.host = refused, nil
+         c3.report("wall-gate-refused", { host = host, waited = math.round(waited_for) })
       end
       return
    end
-   local rows =
-      c3.own.objects { at = vec.xz(wish.x, wish.z), radius = 15, nearest = true, limit = 32 }
+   -- The wish moves to each piece asked; pieces are looked for round
+   -- where it was first wished, or refusals walk it to the corner.
+   local origin = wish.origin or { x = wish.x, z = wish.z }
+   wish.origin = origin
+   local rows = c3.own.objects {
+      at = vec.xz(origin.x, origin.z),
+      radius = GATE_REACH,
+      nearest = true,
+      limit = 32,
+   }
    for index = 1, rows.count do
       local id = rows:id(index)
-      if world.name(rows:definition(index)) ~= definition_name then
+      local at = rows:position(index)
+      if
+         world.name(rows:definition(index)) ~= definition_name
+         or wish.refused and wish.refused[id]
+         or tower_in_way { x = at.x, z = at.z }
+         or not gate_fits(rows, index)
+      then
          continue
       end
       local menu = c3.own.menu(id)
@@ -1249,8 +1736,8 @@ local function raise_gate(wish: Wish)
             and not option.running
          then
             c3.command.research { host_id = id, research = option.research }
-            local at = rows:position(index)
             wish.host, wish.x, wish.z, wish.asked = id, at.x, at.z, world.seconds
+            wish.waiting = nil
             c3.report("wall-gate", {
                host = id,
                research = option.research,
@@ -1261,6 +1748,12 @@ local function raise_gate(wish: Wish)
             return
          end
       end
+   end
+   -- No piece takes a gate yet: the wish waits, and says so now and then.
+   wish.waiting = wish.waiting or world.seconds
+   if world.seconds - (wish.waiting :: number) >= GATE_WAIT then
+      wish.waiting = world.seconds
+      c3.report("wall-gate-waits", { x = math.round(wish.x), z = math.round(wish.z) })
    end
 end
 
@@ -1373,7 +1866,7 @@ local function mend()
       table.remove(breaches, index)
       local line: Line = { x = {}, z = {} }
       for _, cell in planned do
-         if world.distance(cell, breach) <= 2.5 then
+         if world.distance(cell, breach) <= 2.5 and not closing_cell(cell.x, cell.z) then
             line.x[#line.x + 1], line.z[#line.z + 1] = cell.x, cell.z
          end
       end
@@ -1434,6 +1927,115 @@ local function mend()
    end
 end
 
+-- The front's sites no hand builds: a hand that died or was taken left its
+-- line's sites, and nobody else had them in a queue. The crew's idle hands,
+-- and new ones while it is smaller than the work left needs, take the
+-- nearest of them, as many new hands as the sites need and no more: a hand
+-- claimed with no site kept gathering, and a line queued behind that was
+-- never built. A site with an enemy near waits, as a breach does, and one
+-- ordered too often is left; the crew does not wait for either.
+local idle_hands = 0
+local finished_at = -math.huge
+local site_orders: { [number]: { count: number, progress: number, hand: number } } = {}
+-- The unfinished sites the crew does not wait for.
+local skipped_sites = 0
+local function finish()
+   if world.seconds - finished_at < FINISH_EVERY then
+      return
+   end
+   finished_at = world.seconds
+   local home = world.home
+   local reach = 0
+   for _, cell in planned do
+      reach = math.max(reach, world.distance(home, cell))
+   end
+   local sites = c3.own.objects {
+      definition = c3.data.definitions[definition_name :: string].index,
+      at = vec.xz(home.x, home.z),
+      radius = reach + 2,
+      limit = 1024,
+   }
+   local idle: { Entity } = {}
+   local taken: { [number]: boolean } = {}
+   local alive: { [number]: boolean } = {}
+   for _, peasant in world.peasants do
+      alive[peasant.id] = true
+   end
+   for _, peasant in units.of(TASK, world.peasants) do
+      if peasant.order then
+         taken[peasant.order.target_id] = true
+      elseif peasant.can_receive_orders ~= false then
+         idle[#idle + 1] = peasant
+      end
+   end
+   local open: { { id: number, x: number, z: number, progress: number } } = {}
+   skipped_sites = 0
+   for row = 1, sites.count do
+      local progress = sites:progress(row)
+      local id = sites:id(row)
+      if progress < 0 or progress >= 1 or taken[id] then
+         continue
+      end
+      local at = sites:position(row)
+      local point = { x = at.x, z = at.z }
+      local ordered = site_orders[id]
+      if ordered and progress > ordered.progress then
+         ordered.count, ordered.progress = 0, progress
+      end
+      if ordered and ordered.count >= SITE_ORDERS or hostile_near(point, MEND_CLEAR) > 0 then
+         skipped_sites += 1
+         continue
+      end
+      open[#open + 1] = { id = id, x = at.x, z = at.z, progress = progress }
+   end
+   idle_hands = #idle
+   if #open == 0 then
+      return
+   end
+   local short_of = math.ceil(#open / SITES_A_HAND) - #idle
+   if short_of > 0 then
+      local _, fresh = crew(open[1], short_of, false)
+      for _, peasant in world.peasants do
+         if fresh[peasant.id] then
+            idle[#idle + 1] = peasant
+         end
+      end
+   end
+   crew_worked = true
+   for _, peasant in idle do
+      local id = peasant.id
+      local from: Point = peasant
+      for step = 1, SITES_A_HAND do
+         local best, far = 0, math.huge
+         for at, site in open do
+            local distance = world.distance(from, site)
+            if distance < far then
+               best, far = at, distance
+            end
+         end
+         if best == 0 then
+            break
+         end
+         local site =
+            table.remove(open, best) :: { id: number, x: number, z: number, progress: number }
+         local ordered = site_orders[site.id]
+         if ordered == nil then
+            site_orders[site.id] = { count = 0, progress = site.progress, hand = id }
+         else
+            ordered.count += if alive[ordered.hand] then 1 else 0
+            ordered.hand = id
+         end
+         c3.command.construct {
+            builder_ids = { id },
+            definition = definition_name :: string,
+            existing_id = site.id,
+            queue = if step == 1 then Enums.OrderQueueMode.Replace else Enums.OrderQueueMode.Append,
+         }
+         from = site
+      end
+   end
+end
+
 local function report(now: number)
    if math.floor(now / 60) == math.floor((now - world.turn_seconds) / 60) then
       return
@@ -1471,6 +2073,8 @@ local function report(now: number)
       breached = breached,
       mended = mended,
       crew = #units.of(TASK, world.peasants),
+      wanted = wanted_hands(),
+      idle = idle_hands,
       waiting = waited,
    })
 end
@@ -1489,7 +2093,6 @@ function walls.think()
       if #world.enemy_starts == 0 then
          return
       end
-      started = true
       usage = Usage.WeakWall
       definition_name = find_definition(Usage.WeakWall)
       if not early and opening.name == "millions" then
@@ -1498,6 +2101,15 @@ function walls.think()
             usage, definition_name, stoned = Usage.HardWall, stone, true
          end
       end
+      local initial_length = if early then peace_cells() else LATE_CELLS
+      if definition_name and most_hands() * START_SECONDS < initial_length * piece_seconds() then
+         if waited ~= "the town cannot spare a crew" then
+            waited = "the town cannot spare a crew"
+            c3.report("wall-waits", { hands = most_hands(), peasants = #world.peasants })
+         end
+         return
+      end
+      started = true
       local home = world.home
       local land = world.landmass(home)
       local least = math.huge
@@ -1508,7 +2120,6 @@ function walls.think()
          end
       end
       if definition_name and enemy then
-         local initial_length = if early then peace_cells() else LATE_CELLS
          plan_front(0, initial_length, nil)
          plan_choke(initial_length)
       end
@@ -1532,6 +2143,7 @@ function walls.think()
    crew_worked = false
    settle()
    mend()
+   finish()
    keep_gates()
    local _, breacher = hostile_near(world.home, walls.radius + BREACHER_REACH)
    walls.breacher = if breacher and not walls.inside(breacher)
@@ -1562,9 +2174,10 @@ function walls.think()
       switch.step(crew_kept, crew_worked, not crew_worked, CREW)
       return
    end
-   local line = queue[1]
-   if line and lay(line, "the front") then
-      table.remove(queue, 1)
+   local chosen = next_line()
+   local line = if chosen then queue[chosen] else nil
+   if line and lay(line, if line.closing then "a gate stands" else "the front") then
+      table.remove(queue, chosen :: number)
    end
    switch.step(crew_kept, crew_worked, not crew_worked, CREW)
    if line then
@@ -1572,18 +2185,19 @@ function walls.think()
    end
    -- The front laid out: once its last line had time to stand, the way is
    -- asked for and its holes closed. The crew goes back to the town once
-   -- the way is closed and every piece is finished: a site stops the enemy's
-   -- way but any soldier takes it.
-   if not choke_only and #laid == 0 then
+   -- every piece is finished and it had nothing to lay for a while, the way
+   -- closed or not: a site stops the enemy's way but any soldier takes it,
+   -- and a crew kept for a hole no patch holds stood idle all game. While
+   -- closing cells wait for a gate the front is open and the crew has
+   -- nothing to lay.
+   local gateless = #queue > 0
+   if gateless then
+      waited = "the closing cell waits for a gate"
+   elseif not choke_only and #laid == 0 then
       waited = check()
    end
    local count = c3.own.count(definition_name :: string)
-   if
-      (walls.closed or choke_only)
-      and now >= ends
-      and count.completed >= count.all
-      and not crew_kept.on
-   then
+   if now >= ends and count.completed + skipped_sites >= count.all and not crew_kept.on then
       units.release_all(TASK)
    end
 end

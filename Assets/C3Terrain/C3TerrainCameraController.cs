@@ -150,6 +150,11 @@ namespace C3Terrain
         // screen edge would otherwise end the follow by accident.
         public bool EdgeScrollingPaused { get; set; }
 
+        // While a client script holds the camera: it keeps the pose set from
+        // outside, unclamped and uneased, reads no input, and the game's own
+        // jumps (a group's key pressed twice, the minimap) leave it.
+        public bool Scripted { get; set; }
+
         // Middle drags grab the terrain under the press; without it, the
         // plane at orbitPlaneHeight.
         public C3GroundProjection? Ground { get; set; }
@@ -361,7 +366,7 @@ namespace C3Terrain
             int mapHeight,
             bool smooth = false, float duration = SmoothMoveDuration)
         {
-            if (mapWidth <= 0 || mapHeight <= 0)
+            if (mapWidth <= 0 || mapHeight <= 0 || Scripted)
             {
                 return;
             }
@@ -450,7 +455,7 @@ namespace C3Terrain
                 Snap(transform.position, transform.rotation);
             }
 
-            if (arriving)
+            if (arriving || Scripted)
             {
                 return;
             }
@@ -854,7 +859,7 @@ namespace C3Terrain
                 // A detent at the default heading, felt as the turn passes it.
                 if (Mathf.Abs(before) < 90f && Mathf.Sign(before) != Mathf.Sign(after))
                 {
-                    C3Trackpad.Haptic(C3TrackpadHaptic.Alignment);
+                    process?.Trackpad.Haptic(C3TrackpadHaptic.Alignment);
                 }
             }
 
@@ -867,7 +872,7 @@ namespace C3Terrain
                     TurnTarget(snapPivot, -offset);
                     if (Mathf.Abs(offset) > 0.5f)
                     {
-                        C3Trackpad.Haptic(C3TrackpadHaptic.Alignment);
+                        process?.Trackpad.Haptic(C3TrackpadHaptic.Alignment);
                     }
                 }
             }

@@ -278,6 +278,7 @@ namespace C3Presentation
                 if (play.Mode == C3EditorPlayMode.Edit) ShowEditorReplayFailure(exception);
                 else if (lifetime != null && !lifetime.IsCancellationRequested)
                 {
+                    LeaveScenario();
                     await ReturnToMainMenuAsync(lifetime.Token);
                     mainMenu?.ShowLaunchFailure(exception.Message);
                 }
@@ -446,6 +447,7 @@ namespace C3Presentation
                 Debug.LogException(exception);
                 if (play.IsFailed)
                 {
+                    LeaveScenario();
                     await ReturnToMainMenuAsync(lifetime.Token);
                     mainMenu?.ShowLaunchFailure(exception.Message);
                 }
@@ -577,6 +579,7 @@ namespace C3Presentation
             dialog.Confirmed += () =>
             {
                 dialog.RemoveFromHierarchy();
+                LeaveScenario();
                 leave();
             };
             dialog.Open(over);
@@ -601,7 +604,8 @@ namespace C3Presentation
         private void ShowEditorStatus(C3ClientSession client)
         {
             UnitControlView? hud = MatchHud();
-            string tool = !session.MapEditor.InEdit ? string.Empty
+            string tool = ScenarioReading() is { } scenario ? scenario
+                : !session.MapEditor.InEdit ? string.Empty
                 : client.Editing.PlacingStart is { } side
                     ? session.Text.Key("ui.editor.start_markers", "Start markers") + " · " +
                       session.Text.PlayerName(client.Roster, side, CheatSides(client).FirstOrDefault(each => each.SlotId == side)?.DisplayName ?? string.Empty,

@@ -122,6 +122,8 @@ namespace C3World
             Batched(C3NetworkPacketKind.ReplicaBootstrapReady, ToServer, C3NetworkChannels.Content, Player);
             Batched(C3NetworkPacketKind.StateAck, ToServer, C3NetworkChannels.Commands, Player,
                 C3NetworkDelivery.Unreliable);
+            Batched(C3NetworkPacketKind.ReplicaResync, ToServer, C3NetworkChannels.Commands, Player,
+                admission: C3PacketAdmission.Budgeted);
 
             // The match session.
             OutOfBand(C3NetworkPacketKind.MatchJoinAccepted, ToClient);
@@ -250,9 +252,10 @@ namespace C3World
             byte lane,
             C3PacketSenders senders = C3PacketSenders.None,
             C3NetworkDelivery delivery = C3NetworkDelivery.ReliableOrdered,
-            bool recorded = false) =>
+            bool recorded = false,
+            C3PacketAdmission admission = C3PacketAdmission.Free) =>
             Declare(new C3PacketDescriptor(kind, direction, false, lane, delivery, senders,
-                C3PacketAdmission.Free, recorded));
+                admission, recorded));
 
         private static void OutOfBand(
             C3NetworkPacketKind kind,

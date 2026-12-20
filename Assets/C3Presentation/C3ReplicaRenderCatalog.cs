@@ -338,7 +338,7 @@ namespace C3Presentation
                     continue;
                 }
 
-                records.Add(record);
+                records.Add(record.Started(scenery));
             }
 
             if (records.Count != genesis.Entities.Count)

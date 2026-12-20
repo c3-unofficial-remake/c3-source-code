@@ -55,8 +55,9 @@ namespace C3Presentation
 
         internal static bool Opens(C3Process process)
         {
-            if (Application.isBatchMode) return false;
             C3DevFlags dev = process.Config.Dev;
+            // A recording draws offscreen in batch mode too (C3CommandLineRecording).
+            if (Application.isBatchMode && dev.Record.Length == 0) return false;
             return !(dev.Server || dev.ChildServer || dev.PlayerHost || dev.PlayerPerformanceHost && !dev.InputFlows ||
                 dev.CentralProbe.Length != 0);
         }

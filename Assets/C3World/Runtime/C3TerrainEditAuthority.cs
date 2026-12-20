@@ -89,6 +89,10 @@ namespace C3World
             ulong tick, in C3TerrainPatch region)
         {
             entities.CompleteAllTrackedJobs();
+            // The path batch reads the map's tags in place and no job handle
+            // tracks it: it stops before the first write below.
+            C3NavigationObstacleSystem? obstacles = entities.World.GetExistingSystemManaged<C3NavigationObstacleSystem>();
+            obstacles?.StopPathBatch();
             using EntityQuery terrainQuery = entities.CreateEntityQuery(ComponentType.ReadOnly<C3CombatTerrain>());
             using EntityQuery mapQuery = entities.CreateEntityQuery(ComponentType.ReadOnly<C3NavigationMap>());
             C3CombatTerrain terrain = terrainQuery.GetSingleton<C3CombatTerrain>();
@@ -164,7 +168,7 @@ namespace C3World
             // Every cell retagged, as it was: a water step's undo puts them back (Merge).
             int[] previous = Array.ConvertAll(relocked, index => map.Blob.Value.Tags[index]);
             C3TerrainPatching.ApplyTags(ref map.Blob.Value, patch);
-            entities.World.GetExistingSystemManaged<C3NavigationObstacleSystem>()?.StaticTagsChanged(ref map.Blob.Value, relocked);
+            obstacles?.StaticTagsChanged(ref map.Blob.Value, relocked);
             return (patch, new C3TerrainPatch(tick, region.Vertex, region.Vertices, old, relocked, previous,
                 region.Cell, region.Painted, before, water));
         }

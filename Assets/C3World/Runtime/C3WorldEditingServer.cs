@@ -146,13 +146,13 @@ namespace C3World
             // A continued match's server goes on with the sky its save kept;
             // a new one's starts from the map and the rules.
             C3MatchSky saved = matchSky.TryGetSingleton(out C3MatchSky kept) ? kept : default;
-            // A new match's seed, a map nobody played yet too, comes from the
+            // Without an explicit weather seed, the initial sky uses the
             // match's bot seed, named or drawn, so a console match played
             // again with that seed replays its sky; never
             // zero, a sky that does not vary.
             if (saved.Set != 0 && !Map.Authoring) Map.RestoreSky(saved.Sky);
             else
-                Map.ApplyRules(C3Rules.Live(entities, rules), SkySeed(),
+                Map.ApplyRules(C3Rules.Live(entities, rules), Map.WeatherSeed ?? SkySeed(),
                     session.Bootstrap.Blueprint.Environment.InitialDateTime.TimeOfDay.TotalHours);
             KeepSky();
             // A sky that varies by itself reaches every joiner.

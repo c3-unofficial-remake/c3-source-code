@@ -258,6 +258,10 @@ namespace C3Presentation
         private NativeList<Entity> visibilityChanges;
         private C3CombatDueQueue animationBoundaries;
         private NativeHashMap<Entity, ulong> nextAnimationBoundary;
+        // Roots whose parts take a new animation state, written by one job.
+        private NativeList<PartAnimationWrite> partWrites;
+        private NativeHashMap<Entity, int> partWriteIndex;
+        private bool updating;
         // Moored ferries' ladders by ferry entity id, the ladder parts still
         // lowering or rising.
         private NativeHashMap<ulong, Entity> ladders;
@@ -280,6 +284,21 @@ namespace C3Presentation
         internal bool presentationActive;
         private bool animationRefreshRequired;
         private bool structuralPrepDone;
+        // The client performance log's breakdown of this frame's update.
+        private C3SystemTimings? sections;
+        private long playableTicks, partsTicks;
+        private int boundRoots, updatedRoots;
+
+        private long SectionStart() => sections != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+
+        // Ends a part started at `started`; returns the start of the next.
+        private long Section(string name, long started, int items = 0)
+        {
+            if (sections == null) return 0;
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            sections.AddSection(name, now - started, items);
+            return now;
+        }
 
         private C3ReplicaRenderCatalog Catalog => catalog ??
             throw new InvalidOperationException(
@@ -423,7 +442,8 @@ namespace C3Presentation
 
         public void SetPresentationActive(bool value)
         {
-            if (value && !presentationActive)
+            if (value == presentationActive) return;
+            if (value)
             {
                 animationRefreshRequired = true;
             }
@@ -540,6 +560,8 @@ namespace C3Presentation
             visibilityChanges = new NativeList<Entity>(Allocator.Persistent);
             animationBoundaries = new C3CombatDueQueue(Allocator.Persistent);
             nextAnimationBoundary = new NativeHashMap<Entity, ulong>(1024, Allocator.Persistent);
+            partWrites = new NativeList<PartAnimationWrite>(256, Allocator.Persistent);
+            partWriteIndex = new NativeHashMap<Entity, int>(256, Allocator.Persistent);
             ladders = new NativeHashMap<ulong, Entity>(4, Allocator.Persistent);
             rockFrames = new NativeList<quaternion>(Allocator.Persistent);
             shipBuilds = new EntityQueryBuilder(Allocator.Temp)
@@ -575,6 +597,10 @@ namespace C3Presentation
                 .WithAll<C3EntitiesGraphicsBinding, C3SurfaceResource,
                     C3SurfaceResourceVisualDirty>()
                 .Build(this);
+            // Only chunks where the applier raised a flag since the last
+            // pass: the forest's chunks are not scanned every frame.
+            changedSurfaceResourceVisuals.SetChangedVersionFilter(
+                ComponentType.ReadOnly<C3SurfaceResourceVisualDirty>());
             changedFieldVisuals = new EntityQueryBuilder(Allocator.Temp)
                 .WithAll<C3EntitiesGraphicsBinding, C3FieldGrowth,
                     C3FieldVisualDirty>()
@@ -622,6 +648,8 @@ namespace C3Presentation
             visibilityChanges.Dispose();
             animationBoundaries.Dispose();
             nextAnimationBoundary.Dispose();
+            partWrites.Dispose();
+            partWriteIndex.Dispose();
             ladders.Dispose();
             rockFrames.Dispose();
             foreach (var dummy in shipDummies.Values) C3GeneratedObject.Destroy(dummy.Dummy);
@@ -656,8 +684,11 @@ namespace C3Presentation
                 return;
             }
 
+            sections = C3SystemTimings.Collecting(World);
+            long part = SectionStart();
             if (!orphanedConstructionDecals.IsEmptyIgnoreFilter)
                 renderBinder.ReleaseOrphanedConstructionDecals(orphanedConstructionDecals);
+            part = Section("Prep.OrphanDecals", part);
 
             if (!presentationActive || catalog == null ||
                 client?.Bootstrap is not C3ReplicaBootstrap bootstrap)
@@ -667,18 +698,30 @@ namespace C3Presentation
 
             Catalog.Clock = presented;
             RefreshSurfaceResourceVisuals(renderBinder);
+            part = Section("Prep.SurfaceResources", part);
             RefreshFieldVisuals(renderBinder);
+            part = Section("Prep.Fields", part);
             RefreshOwnerVisuals(renderBinder, bootstrap);
+            part = Section("Prep.Owners", part);
             RefreshSeasonVisuals(renderBinder, bootstrap);
+            part = Section("Prep.Seasons", part);
             RefreshBuildingDeathVisuals(renderBinder, bootstrap);
+            part = Section("Prep.BuildingDeaths", part);
             RetryUnsynchronizedCorpses(renderBinder);
+            part = Section("Prep.Corpses", part);
             RefreshDestroyedStages(renderBinder, bootstrap);
+            part = Section("Prep.DestroyedStages", part);
+            boundRoots = 0;
             BindNewReplicas(
                 bootstrap,
                 C3DynamicTemplateQueue.FrameBudgetMilliseconds);
+            part = Section("Prep.Bind", part, boundRoots);
             Catalog.UpdateRequests();
+            part = Section("Prep.TemplateRequests", part);
             UpdateShipDummies(bootstrap);
+            part = Section("Prep.ShipDummies", part);
             UpdatePortBuoys(bootstrap);
+            Section("Prep.Buoys", part);
         }
 
         protected override void OnUpdate()
@@ -707,12 +750,32 @@ namespace C3Presentation
                 return;
             }
 
+            sections = C3SystemTimings.Collecting(World);
+            long started = SectionStart();
+            long part = started;
             Catalog.Clock = presented;
             RefreshInterfaceOwners();
+            part = Section("Gfx.InterfaceOwners", part);
             UpdateVisualGround(renderBinder);
             JobHandle.ScheduleBatchedJobs();
-            UpdateAnimations();
+            part = SectionStart();
+            updating = true;
+            try
+            {
+                UpdateAnimations();
+            }
+            finally
+            {
+                updating = false;
+            }
+            part = Section("Gfx.Anim", part);
             UpdateOpeningParts();
+            part = Section("Gfx.OpeningParts", part);
+            // Last: nothing after it on the main thread touches the parts.
+            int written = partWrites.Length;
+            ScheduleAnimationParts(true);
+            part = Section("Gfx.ScheduleAnimParts", part, written);
+            Section("Gfx.Update", started);
         }
 
         // A gate's door plays open or close once at four times its actor
@@ -1125,6 +1188,7 @@ namespace C3Presentation
                 int capacity = (int)Math.Clamp(left * 1000d / System.Diagnostics.Stopwatch.Frequency /
                     bindMillisecondsPerReplica, 1d, 4096d);
                 int collected = 0;
+                long resolveStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                 while (next < entities.Length && collected < capacity)
                 {
                     Entity entity = entities[next++];
@@ -1157,7 +1221,10 @@ namespace C3Presentation
                 }
 
                 long bindStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+                sections?.AddSection("Bind.Resolve", bindStartedAt - resolveStartedAt, collected);
+                boundRoots += collected;
                 BindBatches(bootstrap);
+                sections?.AddSection("Bind.Bind", System.Diagnostics.Stopwatch.GetTimestamp() - bindStartedAt);
                 if (collected > 0)
                 {
                     double measured = (System.Diagnostics.Stopwatch.GetTimestamp() - bindStartedAt) * 1000d /
@@ -1223,13 +1290,16 @@ namespace C3Presentation
         private void UpdateVisualGround(C3ReplicaRenderBinder renderBinder)
         {
             using var updateScope = VisualGroundMarker.Auto();
+            long part = SectionStart();
             UpdateLadders();
             RockShips();
+            part = Section("Ground.LaddersShips", part);
             DynamicBuffer<C3PresentationTransformDirtyEntity> roots =
                 EntityManager.GetBuffer<C3PresentationTransformDirtyEntity>(
                     dirtyQueue);
             if (roots.Length > 0)
             {
+                int queued = roots.Length;
                 visibilityChanges.Clear();
                 // A plain job's Run waits for none of the system's jobs: the
                 // temporal sampling's construction and activity jobs may still
@@ -1238,6 +1308,7 @@ namespace C3Presentation
                 EntityManager.CompleteDependencyBeforeRO<C3ConstructionSite>();
                 EntityManager.CompleteDependencyBeforeRO<C3MinePresentationState>();
                 EntityManager.CompleteDependencyBeforeRO<C3UnitActivity>();
+                part = Section("Ground.WaitSampling", part);
                 new CollectVisibilityChangesJob
                 {
                     Entries = roots.AsNativeArray(),
@@ -1249,6 +1320,7 @@ namespace C3Presentation
                 }.Run();
                 roots.Clear();
                 C3PresentationDirtyQueueCommands.ClearQueuedTransforms(World);
+                part = Section("Ground.CollectDirty", part, queued);
                 foreach (Entity root in visibilityChanges)
                 {
                     if (!EntityManager.HasComponent<LocalTransform>(root)) continue;
@@ -1260,6 +1332,7 @@ namespace C3Presentation
                             EntityManager.GetComponentData<C3EntitiesGraphicsBinding>(root));
                     }
                 }
+                part = Section("Ground.Visibility", part, visibilityChanges.Length);
             }
 
             bool groundRamps = !ladders.IsEmpty && !transportRampWalkers.IsEmptyIgnoreFilter;
@@ -1275,6 +1348,7 @@ namespace C3Presentation
                     WaterPatched();
                 }
             }
+            part = Section("Ground.Water", part);
             Dependency = new UpdateRootGroundOffsetJob
             {
                 Destroyed = GetComponentLookup<C3DestroyedRenderState>(true),
@@ -1286,11 +1360,13 @@ namespace C3Presentation
                 Width = Ground.Heightmap.Width,
                 Height = Ground.Heightmap.Height
             }.ScheduleParallel(Dependency);
+            part = Section("Ground.ScheduleOffsets", part);
             if (groundRamps)
             {
                 Dependency.Complete();
                 GroundTransportCorridors();
             }
+            part = Section("Ground.Ramps", part);
             Dependency = new UpdateRenderPartTransformsJob
             {
                 CorpseRotations = GetComponentLookup<C3CorpseRenderRotation>(true),
@@ -1302,6 +1378,7 @@ namespace C3Presentation
                 WheelRolls = GetComponentLookup<C3WheelRoll>(),
                 LocalToWorlds = GetComponentLookup<LocalToWorld>()
             }.ScheduleParallel(Dependency);
+            Section("Ground.ScheduleParts", part);
         }
 
         [BurstCompile]
@@ -1873,6 +1950,7 @@ namespace C3Presentation
             if (client?.Bootstrap != null && replicaClocks.TryGetSingleton(out C3ReplicaClock pendingClock) &&
                 pendingClock.IsSynchronized == 0)
                 return;
+            long part = SectionStart();
             if (animationRefreshRequired)
             {
                 DynamicBuffer<C3PresentationAnimationDirtyEntity> queued =
@@ -1884,6 +1962,7 @@ namespace C3Presentation
                 nextAnimationBoundary.Clear();
                 RefreshAnimationRoots(queued);
                 animationRefreshRequired = false;
+                part = Section("Anim.RefreshAll", part, queued.Length);
             }
 
             DynamicBuffer<C3PresentationAnimationDirtyEntity> roots =
@@ -1907,7 +1986,11 @@ namespace C3Presentation
                 EntityManager.SetComponentEnabled<C3AnimationStateDirty>(dueRoot, true);
                 roots.Add(new C3PresentationAnimationDirtyEntity { Value = dueRoot });
             }
+            part = Section("Anim.DueBoundaries", part);
             int rootCount = roots.Length;
+            playableTicks = partsTicks = 0;
+            updatedRoots = 0;
+            int visited = 0;
             for (int index = 0; index < rootCount; index++)
             {
                 Entity root = roots[index].Value;
@@ -1922,11 +2005,15 @@ namespace C3Presentation
                 }
 
                 AnimationRootsVisited.Value++;
+                visited++;
+                long playable = SectionStart();
                 UpdatePlayableState(root);
+                if (sections != null) playableTicks += System.Diagnostics.Stopwatch.GetTimestamp() - playable;
                 bool updated = UpdateAnimation(root, now, clock, out double nextTick);
                 if (updated)
                 {
                     AnimationRootsUpdated.Value++;
+                    updatedRoots++;
                 }
 
                 if (double.IsFinite(nextTick) && nextTick > clock.PresentedTick)
@@ -1948,6 +2035,14 @@ namespace C3Presentation
 
             // RemoveRange bounds-checks its start index even for an empty range.
             if (rootCount > 0) roots.RemoveRange(0, rootCount);
+            if (sections != null)
+            {
+                long loop = System.Diagnostics.Stopwatch.GetTimestamp() - part;
+                sections.AddSection("Anim.Playable", playableTicks);
+                sections.AddSection("Anim.Parts", partsTicks, updatedRoots);
+                sections.AddSection("Anim.Resolve", loop - playableTicks - partsTicks, visited);
+            }
+            if (!updating) ScheduleAnimationParts(false);
         }
 
         private void RefreshAnimationRoots(
@@ -2330,68 +2425,149 @@ namespace C3Presentation
             return phase * frameCount * intervalSeconds / playbackRate;
         }
 
+        // The parts take the root's state in a job after the roots are
+        // resolved; a root resolved twice in a frame writes its last state.
         private void ApplyAnimationToParts(
             Entity root,
             C3ObjectAnimationRuntime animation,
             C3RenderedAnimationKind rendered)
         {
-            if (!EntityManager.HasBuffer<LinkedEntityGroup>(root))
+            long started = SectionStart();
+            if (EntityManager.HasBuffer<LinkedEntityGroup>(root))
             {
-                return;
-            }
-
-            byte deathWeapon = DeathWeapon(root);
-            DynamicBuffer<LinkedEntityGroup> group = EntityManager.GetBuffer<
-                LinkedEntityGroup>(root, isReadOnly: true);
-            foreach (LinkedEntityGroup member in group)
-            {
-                Entity entity = member.Value;
-                if (!EntityManager.Exists(entity) ||
-                    !EntityManager.HasComponent<C3RenderPart>(entity) ||
-                    !EntityManager.HasComponent<C3RenderPartAnimation>(entity) ||
-                    EntityManager.HasComponent<C3OpeningPart>(entity))
+                var write = new PartAnimationWrite
                 {
-                    continue;
+                    Root = root,
+                    Current = animation.Current,
+                    BlendSource = animation.BlendSource,
+                    Transition = animation.Transition,
+                    RootClips = PartsRootClips(animation),
+                    Rendered = rendered,
+                    BlendSourceKind = (C3RenderedAnimationKind)animation.BlendSourceKind,
+                    DeathWeapon = DeathWeapon(root),
+                    GatheringTool = GatheringToolFor(rendered),
+                    Hidden = !presentationActive ||
+                        EntityManager.HasComponent<C3UnitActivity>(root) &&
+                        EntityManager.GetComponentData<C3UnitActivity>(root).Kind == C3UnitActivityKind.Interior,
+                    DeadBuilding = EntityManager.HasComponent<C3Building>(root) &&
+                        EntityManager.HasComponent<C3LifeState>(root) &&
+                        !EntityManager.GetComponentData<C3LifeState>(root).IsAlive
+                };
+                if (partWriteIndex.TryGetValue(root, out int index)) partWrites[index] = write;
+                else
+                {
+                    partWriteIndex.Add(root, partWrites.Length);
+                    partWrites.Add(write);
                 }
+            }
+            if (sections != null) partsTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        }
 
-                C3RenderPartAnimation clips = EntityManager.GetComponentData<
-                    C3RenderPartAnimation>(entity);
-                if (clips.LoopsIndependently) continue;
-                FixedList128Bytes<int2> rootClips = PartsRootClips(animation);
-                float4 current = PartAnimationState(
-                    animation.Current,
-                    rootClips,
-                    clips,
-                    rendered,
-                    deathWeapon);
-                float4 blendSource = PartAnimationState(
-                    animation.BlendSource,
-                    rootClips,
-                    clips,
-                    (C3RenderedAnimationKind)animation.BlendSourceKind,
-                    deathWeapon);
+        // In a system update the job joins the system's dependency, which
+        // whatever reads the parts next waits for; outside one it completes.
+        private void ScheduleAnimationParts(bool inUpdate)
+        {
+            if (partWrites.Length == 0) return;
+            if (!inUpdate) EntityManager.CompleteAllTrackedJobs();
+            NativeArray<PartAnimationWrite> writes = partWrites.ToArray(Allocator.TempJob);
+            partWrites.Clear();
+            partWriteIndex.Clear();
+            JobHandle written = new WriteAnimationPartsJob
+            {
+                Writes = writes,
+                Groups = GetBufferLookup<LinkedEntityGroup>(true),
+                Parts = GetComponentLookup<C3RenderPart>(true),
+                PartClips = GetComponentLookup<C3RenderPartAnimation>(true),
+                Openings = GetComponentLookup<C3OpeningPart>(true),
+                Tools = GetComponentLookup<C3GatheringToolRenderVariant>(true),
+                States = GetComponentLookup<C3AnimationState>(),
+                BlendSources = GetComponentLookup<C3AnimationBlendSource>(),
+                Transitions = GetComponentLookup<C3AnimationTransition>(),
+                Meshes = GetComponentLookup<MaterialMeshInfo>()
+            }.Schedule(writes.Length, 16, inUpdate ? Dependency : default);
+            written = writes.Dispose(written);
+            if (inUpdate) Dependency = written;
+            else written.Complete();
+        }
 
-                EntityManager.SetComponentData(
-                    entity,
-                    new C3AnimationState { Value = current });
-                EntityManager.SetComponentData(
-                    entity,
-                    new C3AnimationBlendSource { Value = blendSource });
-                EntityManager.SetComponentData(
-                    entity,
-                    new C3AnimationTransition
-                    {
-                        Value = new float4(animation.Transition, 0f, 0f)
-                    });
-                if (EntityManager.HasComponent<C3GatheringToolRenderVariant>(
-                        entity))
+        private struct PartAnimationWrite
+        {
+            public Entity Root;
+            public float4 Current;
+            public float4 BlendSource;
+            public float2 Transition;
+            public FixedList128Bytes<int2> RootClips;
+            public C3RenderedAnimationKind Rendered;
+            public C3RenderedAnimationKind BlendSourceKind;
+            public byte DeathWeapon;
+            // The tool the root's clip shows, and whether its gathering
+            // tool parts are hidden whatever the clip (RenderPartIsVisible).
+            public C3GatheringToolVariant GatheringTool;
+            public bool Hidden;
+            public bool DeadBuilding;
+        }
+
+        // Each root's parts are its own, so roots write in parallel.
+        [BurstCompile]
+        private struct WriteAnimationPartsJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<PartAnimationWrite> Writes;
+            [ReadOnly] public BufferLookup<LinkedEntityGroup> Groups;
+            [ReadOnly] public ComponentLookup<C3RenderPart> Parts;
+            [ReadOnly] public ComponentLookup<C3RenderPartAnimation> PartClips;
+            [ReadOnly] public ComponentLookup<C3OpeningPart> Openings;
+            [ReadOnly] public ComponentLookup<C3GatheringToolRenderVariant> Tools;
+            [NativeDisableParallelForRestriction] public ComponentLookup<C3AnimationState> States;
+            [NativeDisableParallelForRestriction] public ComponentLookup<C3AnimationBlendSource> BlendSources;
+            [NativeDisableParallelForRestriction] public ComponentLookup<C3AnimationTransition> Transitions;
+            [NativeDisableParallelForRestriction] public ComponentLookup<MaterialMeshInfo> Meshes;
+
+            public void Execute(int index)
+            {
+                PartAnimationWrite write = Writes[index];
+                if (!Groups.TryGetBuffer(write.Root, out DynamicBuffer<LinkedEntityGroup> group)) return;
+                for (int member = 0; member < group.Length; member++)
                 {
-                    EntityManager.SetComponentEnabled<MaterialMeshInfo>(
-                        entity,
-                        RenderPartIsVisible(root, entity, rendered));
+                    Entity entity = group[member].Value;
+                    if (!Parts.HasComponent(entity) || !PartClips.TryGetComponent(entity, out C3RenderPartAnimation clips) ||
+                        Openings.HasComponent(entity) || clips.LoopsIndependently || !States.HasComponent(entity))
+                        continue;
+                    States[entity] = new C3AnimationState
+                    {
+                        Value = PartAnimationState(write.Current, write.RootClips, clips, write.Rendered, write.DeathWeapon)
+                    };
+                    BlendSources[entity] = new C3AnimationBlendSource
+                    {
+                        Value = PartAnimationState(write.BlendSource, write.RootClips, clips, write.BlendSourceKind,
+                            write.DeathWeapon)
+                    };
+                    Transitions[entity] = new C3AnimationTransition { Value = new float4(write.Transition, 0f, 0f) };
+                    if (Tools.TryGetComponent(entity, out C3GatheringToolRenderVariant tool) && Meshes.HasComponent(entity))
+                    {
+                        Meshes.SetComponentEnabled(entity, !write.Hidden &&
+                            !(write.DeadBuilding && Parts[entity].IsMain == 0) &&
+                            write.GatheringTool != C3GatheringToolVariant.None && tool.Value == write.GatheringTool);
+                    }
                 }
             }
         }
+
+        // The tool for a clip depends only on the catalog's names: each
+        // kind's is found once per catalog.
+        private C3GatheringToolVariant GatheringToolFor(C3RenderedAnimationKind kind)
+        {
+            if (!ReferenceEquals(gatheringToolsCatalog, catalog))
+            {
+                gatheringTools.Clear();
+                gatheringToolsCatalog = catalog;
+            }
+            if (!gatheringTools.TryGetValue(kind, out C3GatheringToolVariant tool))
+                gatheringTools[kind] = tool = GatheringToolFor(kind, catalog?.AnimationNames ?? default);
+            return tool;
+        }
+
+        private readonly Dictionary<C3RenderedAnimationKind, C3GatheringToolVariant> gatheringTools = new();
+        private C3ReplicaRenderCatalog? gatheringToolsCatalog;
 
         // The root table its parts compare theirs with: none when it is a
         // child's, so a part that shares it still plays its own clip.

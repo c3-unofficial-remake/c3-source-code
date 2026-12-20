@@ -70,6 +70,7 @@ namespace C3World
             launch.ServerOptions.Editor = editor;
             await launchGate.WaitAsync(cancellationToken);
             UnityEngine.Debug.Log($"C3 match: loading kind={launch.GetType().Name} map={C3PerformanceEnvironment.Field(C3MatchPerformance.MapName(launch))} {C3LogClock.Now}");
+            using C3HangWatchdog.Expected loading = C3HangWatchdog.Expect("match loading");
             C3Match? candidate = null;
             try
             {
@@ -409,6 +410,11 @@ namespace C3World
                         }
                     }
 
+                    await presentation.PrepareFirstFramesAsync(() =>
+                    {
+                        server.UpdatePrepared();
+                        client.UpdatePrepared();
+                    }, preparationBudget, cancellationToken);
                     await presentation.WaitForInitialGpuUploadsAsync(
                         preparationBudget,
                         cancellationToken);
@@ -489,8 +495,11 @@ namespace C3World
                     // goes on writing; in rollback journal mode that read
                     // locks out every write until it ends. Its failure is
                     // for its server (ServeWorld).
-                    if (recording.Resumes && launch.StartingWorld is { } copying) await Task.WhenAny(copying);
-                    await recording.PrepareAsync(cancellationToken, launch.ServerOptions.Install);
+                    if (recording.Resumes && launch.StartingWorld is { } copying)
+                        using (C3LoadProfiler.Measure(load, "world/starting world copy"))
+                            await Task.WhenAny(copying);
+                    using (C3LoadProfiler.Measure(load, "world/recording preparation"))
+                        await recording.PrepareAsync(cancellationToken, launch.ServerOptions.Install);
                 }
                 using (C3LoadProfiler.Measure(load, "world/server materialization"))
                 {
@@ -772,6 +781,7 @@ namespace C3World
                         }
                     }
 
+                    await presentation.PrepareFirstFramesAsync(Receive, preparationBudget, cancellationToken);
                     await presentation.WaitForInitialGpuUploadsAsync(
                         preparationBudget,
                         cancellationToken);
@@ -810,8 +820,10 @@ namespace C3World
             MatchId matchId = new(Guid.NewGuid());
             string working = session.Process.UserData.Working;
             C3ReplayPlayback playback = await Task.Run(() => C3ReplayPlayback.Open(launch.Path, working), cancellationToken);
-            return await PrepareFeedAsync(matchId, bootstrap, playback, launch.PresentationBuilder, preparationBudget,
+            ReplayMatch match = await PrepareFeedAsync(matchId, bootstrap, playback, launch.PresentationBuilder, preparationBudget,
                 null, cancellationToken);
+            match.FilePath = launch.Path;
+            return match;
         }
 
         // A feed played into a client of its own, from a file or a live
@@ -886,6 +898,11 @@ namespace C3World
 
                 if (presentation != null)
                 {
+                    await presentation.PrepareFirstFramesAsync(() =>
+                    {
+                        stream?.Update();
+                        client.UpdatePrepared();
+                    }, preparationBudget, cancellationToken);
                     await presentation.WaitForInitialGpuUploadsAsync(preparationBudget, cancellationToken);
                 }
 

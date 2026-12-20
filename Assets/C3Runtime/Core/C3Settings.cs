@@ -268,10 +268,12 @@ namespace C3Runtime
                     return;
                 }
             }
-            if (Application.isBatchMode) return;
+            // A recording draws offscreen in batch mode, with the settings' look.
+            if (Application.isBatchMode && config.Dev.Record.Length == 0) return;
             InitializeAssets();
             ApplyRuntime(Current, applyDisplay: false);
-            if (Application.isEditor) return;
+            // A recording keeps the player's window state as it was.
+            if (Application.isEditor || Application.isBatchMode || config.Dev.Record.Length > 0) return;
             Application.quitting -= SaveWindowState;
             Application.quitting += SaveWindowState;
         }
@@ -657,7 +659,8 @@ namespace C3Runtime
                 values.ResolutionHeight != previous.ResolutionHeight ||
                 values.WindowWidth != previous.WindowWidth ||
                 values.WindowHeight != previous.WindowHeight;
-            C3SettingsValues persisted = values;
+            C3SettingsValues persisted = WithoutRuns(values);
+            savedDuringRun |= runs.Count > 0;
             if (!displayPreferencesChanged && !Application.isEditor &&
                 HasDisplayCommandLine(config.CommandLine))
             {
@@ -715,7 +718,20 @@ namespace C3Runtime
         {
             string? json = LoadSerialized();
             if (json == null) return Configured(WithNickname(Defaults));
-            C3SettingsValues values = Configured(WithNickname(Decode(json, Defaults, Enhancements)));
+            C3SettingsValues values = WithNickname(Decode(json, Defaults, Enhancements));
+            // A settings file may name a preset, which no saved settings hold.
+            if (storage is C3FileSettingsStorage file && file.Original() is { } original)
+            {
+                try
+                {
+                    values = WithFile(values, original);
+                }
+                catch (ArgumentException exception)
+                {
+                    Debug.LogError("C3 settings: " + exception.Message);
+                }
+            }
+            values = Configured(values);
             C3FullscreenType[] types = C3SettingsValues.FullscreenTypes(platform);
             if (!types.Contains(values.FullscreenType)) values.FullscreenType = types[0];
             if (!C3GraphicsBackends.Supported(platform).Contains(values.GraphicsBackend))
@@ -740,25 +756,223 @@ namespace C3Runtime
                 // rejected configuration and quits with its exit code.
                 return values;
             }
-            foreach ((string name, string text) in configured)
+            if (Apply(ref values, configured) is { } failure)
+                Debug.LogError($"C3 config: the setting '{failure.Name}' = '{failure.Text}' is not used: {failure.Why}.");
+            return values;
+        }
+
+        private static readonly System.Reflection.BindingFlags SettingFields =
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase;
+
+        // Settings by name over values, as -c3-settings and a scenario name
+        // them: a field in any case, or GraphicsPreset, which applies first
+        // so the fields named beside it keep their values whatever the
+        // order. The first that does not fit is left out and answered.
+        internal static (string Name, string Text, string Why)? Apply(ref C3SettingsValues values,
+            IEnumerable<KeyValuePair<string, string>> chosen)
+        {
+            (string Name, string Text, string Why)? failure = null;
+            var ordered = chosen.OrderBy(pair => IsPreset(pair.Key) ? 0 : 1).ToList();
+            foreach ((string name, string text) in ordered)
+                if (Set(ref values, name, text) is { } why) failure ??= (name, text, why);
+            return failure;
+        }
+
+        private static bool IsPreset(string name) =>
+            string.Equals(name, nameof(C3SettingsValues.GraphicsPreset), StringComparison.OrdinalIgnoreCase);
+
+        // One setting by name from its text; null once set, else why not.
+        internal static string? Set(ref C3SettingsValues values, string name, string text)
+        {
+            try
             {
-                System.Reflection.FieldInfo? field = typeof(C3SettingsValues).GetField(name);
+                if (IsPreset(name))
+                {
+                    var preset = (C3GraphicsPreset)Enum.Parse(typeof(C3GraphicsPreset), text, ignoreCase: true);
+                    if (preset == C3GraphicsPreset.Custom) throw new FormatException("a preset is low, medium or high");
+                    values.ApplyGraphicsPreset(preset);
+                    return null;
+                }
+                System.Reflection.FieldInfo field = typeof(C3SettingsValues).GetField(name, SettingFields) ??
+                    throw new FormatException("there is no such setting");
                 object boxed = values;
-                try
-                {
-                    if (field == null) throw new FormatException("there is no such setting");
-                    field.SetValue(boxed, field.FieldType.IsEnum ? Enum.Parse(field.FieldType, text, ignoreCase: true)
-                        : Convert.ChangeType(text, field.FieldType, System.Globalization.CultureInfo.InvariantCulture));
-                    if (!((C3SettingsValues)boxed).IsValid) throw new FormatException("the value is out of range");
-                    values = (C3SettingsValues)boxed;
-                }
-                catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidCastException or OverflowException)
-                {
-                    Debug.LogError($"C3 config: the setting '{name}' = '{text}' is not used: {exception.Message}.");
-                }
+                field.SetValue(boxed, field.FieldType.IsEnum ? Enum.Parse(field.FieldType, text, ignoreCase: true)
+                    : Convert.ChangeType(text, field.FieldType, System.Globalization.CultureInfo.InvariantCulture));
+                if (!((C3SettingsValues)boxed).IsValid) throw new FormatException("the value is out of range");
+                values = (C3SettingsValues)boxed;
+                return null;
+            }
+            catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidCastException or OverflowException)
+            {
+                return exception.Message;
+            }
+        }
+
+        // A settings file's own choices over values: its preset first, then
+        // the fields it names. Throws when it is no settings JSON.
+        private C3SettingsValues WithFile(C3SettingsValues values, string json)
+        {
+            Newtonsoft.Json.Linq.JObject named;
+            try
+            {
+                named = Newtonsoft.Json.Linq.JObject.Parse(json);
+            }
+            catch (Newtonsoft.Json.JsonReaderException exception)
+            {
+                throw new ArgumentException($"the settings file is not JSON: {exception.Message}", exception);
+            }
+            var chosen = new List<KeyValuePair<string, string>>();
+            // Lists and tables decode with the file as a whole.
+            foreach (Newtonsoft.Json.Linq.JProperty property in named.Properties())
+                if (property.Value is Newtonsoft.Json.Linq.JValue scalar && scalar.Value != null)
+                    chosen.Add(new(property.Name, Convert.ToString(scalar.Value, System.Globalization.CultureInfo.InvariantCulture)!));
+            if (Apply(ref values, chosen) is { } failure)
+                throw new ArgumentException($"the settings file's '{failure.Name}' = '{failure.Text}' does not fit: {failure.Why}");
+            return values;
+        }
+
+        // The settings scenarios set for their runs, with the fields each
+        // set: a save keeps the player's own values there.
+        private readonly List<(HashSet<string> Fields, C3SettingsValues Values)> runs = new();
+        private bool savedDuringRun;
+
+        // A scenario's settings over the current ones, for its run alone:
+        // the command line's (-c3-settings) and a settings file's own stay
+        // over them, and no save keeps them. Throws naming one that does not
+        // fit. Disposing gives the settings before back.
+        internal IDisposable OverrideForRun(IEnumerable<KeyValuePair<string, string>> chosen)
+        {
+            var run = RunValues(Current, chosen);
+            C3SettingsValues values = run.Values;
+            runs.Add(run);
+            IDisposable scope = OverrideInMemory(values, notifyChanges: true);
+            return new RunScope(() =>
+            {
+                runs.Remove(run);
+                scope.Dispose();
+                // A save during the run is the player's now: the settings
+                // come back from it rather than from before the run.
+                if (runs.Count > 0 || !savedDuringRun) return;
+                savedDuringRun = false;
+                current = null;
+                Changed?.Invoke();
+            });
+        }
+
+        // The chosen settings over before, under the command line's and a
+        // settings file's own, and the fields they changed.
+        private (HashSet<string> Fields, C3SettingsValues Values) RunValues(C3SettingsValues before,
+            IEnumerable<KeyValuePair<string, string>> chosen)
+        {
+            C3SettingsValues values = before;
+            if (Apply(ref values, chosen) is { } failure)
+                throw new ArgumentException($"the setting '{failure.Name}' = '{failure.Text}' does not fit: {failure.Why}");
+            if (storage is C3FileSettingsStorage file && file.Original() is { } json) values = WithFile(values, json);
+            values = Configured(values);
+            var fields = new HashSet<string>(StringComparer.Ordinal);
+            object was = before, now = values;
+            foreach (System.Reflection.FieldInfo field in typeof(C3SettingsValues).GetFields(SettingFields))
+                if (!Equals(field.GetValue(was), field.GetValue(now))) fields.Add(field.Name);
+            return (fields, values);
+        }
+
+        // A run's settings that change as it goes (OverrideForRun's, which a
+        // scenario sets one by one) and a layer over them (a recorder's
+        // shot): one scope over the settings before it, changed in place, so
+        // each change tells the listeners once and never shows the settings
+        // before the run meanwhile. Disposing gives those back.
+        internal RunLayer OpenRunLayer() => new(this);
+
+        internal sealed class RunLayer : IDisposable
+        {
+            private readonly C3Settings settings;
+            private readonly C3SettingsValues? previous;
+            private readonly C3SettingsValues before;
+            private (HashSet<string> Fields, C3SettingsValues Values)? run;
+            private bool disposed;
+
+            internal RunLayer(C3Settings settings)
+            {
+                this.settings = settings;
+                previous = settings.current;
+                before = settings.Current;
             }
 
-            return values;
+            // The chosen settings for the run, and over may change the values
+            // shown on top of them. Throws naming one that does not fit, the
+            // settings as they were.
+            public void Set(IEnumerable<KeyValuePair<string, string>> chosen, Func<C3SettingsValues, C3SettingsValues>? over)
+            {
+                if (disposed) throw new ObjectDisposedException(nameof(RunLayer));
+                var next = settings.RunValues(before, chosen);
+                C3SettingsValues shown = over?.Invoke(next.Values) ?? next.Values;
+                if (!shown.IsValid) throw new ArgumentException("the settings shown over the run's contain an invalid value");
+                if (run is { } was) settings.runs.Remove(was);
+                run = next;
+                settings.runs.Add(next);
+                settings.current = shown;
+                settings.Changed?.Invoke();
+            }
+
+            public void Dispose()
+            {
+                if (disposed) return;
+                disposed = true;
+                if (run is { } was) settings.runs.Remove(was);
+                settings.current = previous;
+                settings.Changed?.Invoke();
+                // A save during the run is the player's now: the settings
+                // come back from it rather than from before the run.
+                if (settings.runs.Count > 0 || !settings.savedDuringRun) return;
+                settings.savedDuringRun = false;
+                settings.current = null;
+                settings.Changed?.Invoke();
+            }
+        }
+
+        private sealed class RunScope : IDisposable
+        {
+            private Action? release;
+            public RunScope(Action release) => this.release = release;
+
+            public void Dispose()
+            {
+                Action? releasing = release;
+                release = null;
+                releasing?.Invoke();
+            }
+        }
+
+        // What a save keeps: the player's saved value in every field a
+        // scenario's run set and the player left as the run had it.
+        private C3SettingsValues WithoutRuns(C3SettingsValues values)
+        {
+            if (runs.Count == 0) return values;
+            object kept = values, saved = Load();
+            foreach ((HashSet<string> fields, C3SettingsValues run) in runs)
+            {
+                object running = run;
+                foreach (string name in fields)
+                {
+                    System.Reflection.FieldInfo field = typeof(C3SettingsValues).GetField(name)!;
+                    if (Equals(field.GetValue(kept), field.GetValue(running))) field.SetValue(kept, field.GetValue(saved));
+                }
+            }
+            return (C3SettingsValues)kept;
+        }
+
+        // The settings now that differ from the defaults, by field, as
+        // -c3-settings names them.
+        internal Dictionary<string, string> Differences()
+        {
+            var differing = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            var now = Newtonsoft.Json.Linq.JObject.Parse(JsonUtility.ToJson(Current));
+            var then = Newtonsoft.Json.Linq.JObject.Parse(JsonUtility.ToJson(Defaults));
+            foreach (Newtonsoft.Json.Linq.JProperty property in now.Properties())
+                if (!Newtonsoft.Json.Linq.JToken.DeepEquals(property.Value, then[property.Name]))
+                    differing[property.Name] = property.Value.Type == Newtonsoft.Json.Linq.JTokenType.String
+                        ? (string)property.Value! : property.Value.ToString(Newtonsoft.Json.Formatting.None);
+            return new Dictionary<string, string>(differing);
         }
 
         [Serializable]

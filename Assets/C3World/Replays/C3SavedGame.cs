@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -281,8 +282,9 @@ namespace C3World
             {
                 // Joiners number the match as the save does.
                 copy.WriteSids(archive.Sids);
-                foreach (string name in archive.Names)
-                    if (name.StartsWith(C3MatchWorldCodec.Prefix, StringComparison.Ordinal)) copy.Append(name, archive.Read(name));
+                foreach ((string name, byte[] bytes) in archive.ReadEach(
+                             archive.Names.Where(name => name.StartsWith(C3MatchWorldCodec.Prefix, StringComparison.Ordinal))))
+                    copy.Append(name, bytes);
                 if (archive.Contains(C3MatchContainer.MinimapEntry))
                     C3MatchContainer.AppendImage(copy.Database, "minimap", 0, archive.Read(C3MatchContainer.MinimapEntry));
             });

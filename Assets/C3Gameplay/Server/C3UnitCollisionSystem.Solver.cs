@@ -317,6 +317,8 @@ namespace C3Gameplay
             public ContactGeometry ContactShapes;
             public C3DiplomacySnapshot Diplomacy;
             public NativeList<C3UnitContact>.ParallelWriter Contacts;
+            // MembersPerQuery for the units and as many for the walls, per thread.
+            [NativeDisableParallelForRestriction] public NativeArray<C3UnitCollisionGrid.Member> Scratch;
             [Unity.Collections.LowLevel.Unsafe.NativeSetThreadIndex] private int threadIndex;
 
             private static bool Nearer(float2 position, Entity entity, float2 than, Entity thanEntity, float2 point) =>
@@ -336,7 +338,7 @@ namespace C3Gameplay
                      Nearer(math.distancesq(otherPosition, end), other, math.distancesq(position, destination), entity));
             }
 
-            private void ScanWalls(in FixedList4096Bytes<C3UnitCollisionGrid.Member> neighbours,
+            private void ScanWalls(in C3UnitCollisionGrid.Members neighbours,
                 LocalTransform pose, C3UnitCollisionBody body, WorldEntityId id, bool moving,
                 ref CollisionCorrection result, ref FixedList512Bytes<SelectedContact> selected,
                 ref CollisionCounts counts, ref bool overlap)
@@ -344,8 +346,9 @@ namespace C3Gameplay
                 float radius = math.max(body.Radius, body.BroadphaseRadius);
                 float closestAhead = float.MaxValue;
                 float2 facing = C3UnitCollisionResolution.Facing(pose);
-                foreach (var member in neighbours)
+                for (int index = 0; index < neighbours.Length; index++)
                 {
+                    var member = neighbours[index];
                     counts.Visits++;
                     if (!Snapshot.TryWallBody(member.Entity, out var wall)) continue;
                     float2 center = Snapshot.WallCenters[member.Entity];
@@ -379,7 +382,7 @@ namespace C3Gameplay
                 }
             }
 
-            private float FirstWallContact(in FixedList4096Bytes<C3UnitCollisionGrid.Member> walls,
+            private float FirstWallContact(in C3UnitCollisionGrid.Members walls,
                 float2 start, float2 step, float radius, out float2 normal)
             {
                 normal = default;
@@ -387,8 +390,9 @@ namespace C3Gameplay
                 float2 destination = start + step;
                 step = destination - start;
                 float lengthSquared = math.lengthsq(step);
-                foreach (var member in walls)
+                for (int index = 0; index < walls.Length; index++)
                 {
+                    var member = walls[index];
                     if (!Snapshot.TryWallBody(member.Entity, out var wall)) continue;
                     float2 center = Snapshot.WallCenters[member.Entity];
                     float2 offset = start - center;
@@ -413,7 +417,7 @@ namespace C3Gameplay
                 return fraction;
             }
 
-            private float2 ClampWallPush(in FixedList4096Bytes<C3UnitCollisionGrid.Member> walls,
+            private float2 ClampWallPush(in C3UnitCollisionGrid.Members walls,
                 float2 start, float2 step, float radius, C3NavigationTraversalProfile traversal)
             {
                 float fraction = FirstWallContact(in walls, start, step, radius, out float2 normal);
@@ -438,7 +442,7 @@ namespace C3Gameplay
             // across the physical separation loop.
             [MethodImpl(MethodImplOptions.NoInlining)]
             private void SelectContact(Entity entity, uint owner, float radius, float2 position, float2 facing,
-                in FixedList4096Bytes<C3UnitCollisionGrid.Member> neighbours)
+                in C3UnitCollisionGrid.Members neighbours)
             {
                 if (!CombatRuntimes.TryGetComponent(entity, out C3CombatRuntime runtime) ||
                     runtime.Phase == C3CombatPhase.Retreating)
@@ -502,7 +506,9 @@ namespace C3Gameplay
                 float2 facing = C3UnitCollisionResolution.Facing(original);
                 if (profile) UnitProfile.Scan.Begin();
                 if (profile) UnitProfile.Grid.Begin();
-                var neighbours = Snapshot.Grid.NeighbourMembers(original.Position.xz, scanRadius, id.Value, Snapshot.Tick, out int period);
+                int scratch = threadIndex * 2 * C3UnitCollisionGrid.MembersPerQuery;
+                var neighbours = Snapshot.Grid.NeighbourMembers(original.Position.xz, scanRadius, id.Value, Snapshot.Tick,
+                    out int period, Scratch.GetSubArray(scratch, C3UnitCollisionGrid.MembersPerQuery));
                 if (profile) UnitProfile.Grid.End();
                 var previous = Scans[slot];
                 ulong started = previous.Owner == entity && previous.LastTick + 1 == Snapshot.Tick &&
@@ -531,19 +537,22 @@ namespace C3Gameplay
                     destination = path[path.Length - 1].Position;
                 }
                 FixedList512Bytes<SelectedContact> selected = default;
-                FixedList4096Bytes<C3UnitCollisionGrid.Member> walls = default;
+                var walls = new C3UnitCollisionGrid.Members(Scratch.GetSubArray(scratch + C3UnitCollisionGrid.MembersPerQuery,
+                    C3UnitCollisionGrid.MembersPerQuery));
                 var counts = Counts[threadIndex];
                 if (Snapshot.HasWalls && body.CanMove &&
                     Traversals[entity].Kind == C3NavigationTraversalKind.Land)
                 {
                     float wallReach = math.max(radius, body.Radius + body.MaximumSeparationStep);
                     walls = Snapshot.Walls.NeighbourMembers(original.Position.xz, wallReach, id.Value, Snapshot.Tick,
-                        out int wallPeriod);
+                        out int wallPeriod, Scratch.GetSubArray(scratch + C3UnitCollisionGrid.MembersPerQuery,
+                            C3UnitCollisionGrid.MembersPerQuery));
                     ScanWalls(in walls, original, body, id, moving, ref result, ref selected, ref counts, ref overlap);
                     period = math.max(period, wallPeriod);
                 }
-                foreach (C3UnitCollisionGrid.Member member in neighbours)
+                for (int visit = 0; visit < neighbours.Length; visit++)
                 {
+                    C3UnitCollisionGrid.Member member = neighbours[visit];
                     Entity other = member.Entity;
                     if (other == entity) continue;
                     UnitProxy otherProxy = Proxies[member.StateIndex];

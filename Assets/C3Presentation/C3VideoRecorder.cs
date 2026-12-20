@@ -39,6 +39,7 @@ namespace C3Presentation
         private readonly string ffmpegPath;
         private readonly string encoder;
         private readonly string inputOptions;
+        private readonly string? videoPath;
         private readonly StringBuilder errors = new();
         private C3ChildProcess? ffmpeg;
         private C3VideoFrameFeed? feed;
@@ -50,8 +51,10 @@ namespace C3Presentation
         // path: the video, .mp4 (AAC sound) or .mkv (the sound as recorded).
         // ffmpeg: the program (C3VideoEncoders.Ffmpeg); encoder: its video
         // output options, and inputOptions those before the input.
+        // videoPath: where the encoder writes the picture alone, such as a
+        // segment muxer's pattern, which only FinishAsync's caller joins.
         public C3VideoRecorder(string path, int width, int height, int fps, string ffmpeg, string encoder,
-            string inputOptions = "")
+            string inputOptions = "", string? videoPath = null)
         {
             this.path = path;
             this.width = width;
@@ -60,12 +63,19 @@ namespace C3Presentation
             ffmpegPath = ffmpeg;
             this.encoder = encoder;
             this.inputOptions = inputOptions;
+            this.videoPath = videoPath;
         }
 
         public int Frames => feed?.Submitted ?? 0;
         public double Seconds => Frames / (double)fps;
-        private string VideoPath => path + ".video.mkv";
-        private string AudioPath => path + ".wav";
+        // The picture alone in the video's own container: Matroska keeps
+        // time in milliseconds, which jitters an MP4's frames copied from it.
+        public string VideoPath => videoPath ?? path + (IsMp4 ? ".video.mp4" : ".video.mkv");
+        private bool IsMp4 => path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase);
+        public string AudioPath => path + ".wav";
+        public int SampleRate { get; private set; }
+        // Where the recording's time went (C3VideoFrameFeed.Timings), once it finished.
+        public string? Timings { get; private set; }
 
         public void Start()
         {
@@ -76,8 +86,9 @@ namespace C3Presentation
             feed = new C3VideoFrameFeed(ffmpeg.Input!.BaseStream, width, height);
             feed.Start();
             channels = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2;
+            SampleRate = AudioSettings.outputSampleRate;
             audio = new BinaryWriter(File.Create(AudioPath));
-            WriteWaveHeader(audio, channels, AudioSettings.outputSampleRate);
+            WriteWaveHeader(audio, SampleRate, channels);
             Time.captureFramerate = fps;
             C3AudioCapture.Start();
         }
@@ -110,13 +121,34 @@ namespace C3Presentation
         // Ends the recording and joins its sound; returns the video's path.
         public async Task<string> StopAsync()
         {
+            await FinishAsync();
+            string sound = IsMp4 ? "-c:a aac -b:a 320k -movflags +faststart" : "-c:a copy";
+            // Only MP4 takes the codec tag players look for; Matroska refuses one.
+            string tag = IsMp4
+                ? $"-tag:v {(encoder.Contains("hevc") || encoder.Contains("265") ? "hvc1" : "avc1")} "
+                : string.Empty;
+            // Its sound is encoded anew: a while for a long video, never forever.
+            await RunAsync(ffmpegPath, $"-i \"{VideoPath}\" -ignore_length 1 -i \"{AudioPath}\" -map 0:v -map 1:a -c:v copy " +
+                $"{tag}{sound} \"{path}\"", "add the sound", path, MuxExitMilliseconds + (int)Math.Min(int.MaxValue / 2, Seconds * 250));
+            File.Delete(VideoPath);
+            File.Delete(AudioPath);
+            finished = true;
+            return path;
+        }
+
+        // Ends the recording and leaves the picture (VideoPath) and the sound
+        // (AudioPath) apart, the sound exactly as long as the frames; Dispose
+        // deletes both unless StopAsync joined them.
+        public async Task FinishAsync()
+        {
             if (feed == null || audio == null || ffmpeg == null) throw new InvalidOperationException("The recording has not started.");
             Release();
             try
             {
                 await feed.FinishAsync();
                 // Once a recording: where its time went (C3VideoFrameFeed.Timings).
-                Debug.Log("C3 video timings: " + feed.Timings());
+                Timings = feed.Timings();
+                Debug.Log("C3 video timings: " + Timings);
             }
             catch (InvalidOperationException exception)
             {
@@ -128,19 +160,29 @@ namespace C3Presentation
             }
             ffmpeg.Input!.Close();
             if (await Exit(ffmpeg, EncodeExitMilliseconds) != 0) throw new InvalidOperationException("ffmpeg failed to encode the video: " + errors);
-            string sound = path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ? "-c:a aac -b:a 320k -movflags +faststart" : "-c:a copy";
-            StringBuilder muxErrors = new();
-            using (C3ChildProcess mux = Ffmpeg(ffmpegPath, $"-i \"{VideoPath}\" -ignore_length 1 -i \"{AudioPath}\" -map 0:v -map 1:a -c:v copy " +
-                       $"-tag:v {(encoder.Contains("hevc") || encoder.Contains("265") ? "hvc1" : "avc1")} {sound} -shortest \"{path}\"", muxErrors, input: false))
+        }
+
+        // Runs ffmpeg to its end; a failed run leaves no output.
+        internal static async Task RunAsync(string program, string arguments, string what, string output,
+            int milliseconds = int.MaxValue)
+        {
+            StringBuilder said = new();
+            using C3ChildProcess process = Ffmpeg(program, arguments, said, input: false);
+            int code;
+            try
             {
-                // Its sound is encoded anew: a while for a long video, never forever.
-                if (await Exit(mux, MuxExitMilliseconds + (int)Math.Min(int.MaxValue / 2, Seconds * 250)) != 0)
-                    throw new InvalidOperationException("ffmpeg failed to add the sound: " + muxErrors);
+                code = await Exit(process, milliseconds);
             }
-            File.Delete(VideoPath);
-            File.Delete(AudioPath);
-            finished = true;
-            return path;
+            catch
+            {
+                File.Delete(output);
+                throw;
+            }
+            if (code == 0) return;
+            File.Delete(output);
+            string text;
+            lock (said) text = said.ToString();
+            throw new InvalidOperationException($"ffmpeg failed to {what}: {text}");
         }
 
         public void Dispose()
@@ -187,19 +229,35 @@ namespace C3Presentation
             if (audio == null) return;
             C3AudioCapture.Stop();
             Time.captureFramerate = 0;
-            long bytes = samples * 4;
-            audio.Seek(4, SeekOrigin.Begin);
-            audio.Write((uint)Math.Min(uint.MaxValue, 36 + bytes));
-            audio.Seek(40, SeekOrigin.Begin);
-            audio.Write((uint)Math.Min(uint.MaxValue, bytes));
-            audio.Close();
+            // Sound comes in mixer blocks, not one exact share a picture:
+            // the last block may fall short of the last picture or run past
+            // it. Cut or pad to the pictures, so the sound is exactly as long.
+            FinishWave(audio, SampleFrames(Frames, SampleRate, fps) * channels);
             audio = null;
         }
+
+        private const int WaveHeaderBytes = 44;
+
+        // Cuts or pads the sound to this many samples, all channels, and closes it.
+        internal static void FinishWave(BinaryWriter writer, long interleavedSamples)
+        {
+            long bytes = interleavedSamples * sizeof(float);
+            writer.BaseStream.SetLength(WaveHeaderBytes + bytes);
+            writer.Seek(4, SeekOrigin.Begin);
+            writer.Write((uint)Math.Min(uint.MaxValue, 36 + bytes));
+            writer.Seek(40, SeekOrigin.Begin);
+            writer.Write((uint)Math.Min(uint.MaxValue, bytes));
+            writer.Close();
+        }
+
+        // The samples a channel holds over this many pictures.
+        internal static long SampleFrames(int frames, int sampleRate, int fps) =>
+            ((long)frames * sampleRate + fps / 2) / fps;
 
         // 32-bit float PCM; the sizes are written when the recording ends.
         // A sound past 4 GiB keeps the largest size, and ffmpeg reads it to
         // its end (-ignore_length).
-        private static void WriteWaveHeader(BinaryWriter writer, int channels, int sampleRate)
+        internal static void WriteWaveHeader(BinaryWriter writer, int sampleRate, int channels)
         {
             writer.Write(Encoding.ASCII.GetBytes("RIFF"));
             writer.Write(0);

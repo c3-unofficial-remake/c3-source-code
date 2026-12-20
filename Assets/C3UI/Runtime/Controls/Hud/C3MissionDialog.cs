@@ -32,6 +32,7 @@ namespace C3UI.Controls.Hud
             MessageText = message ?? string.Empty;
             AddToClassList("c3-confirm-dialog");
             AddToClassList("c3-mission-dialog");
+            name = "mission-dialog";
             styleSheets.Add(Resources.Load<StyleSheet>("C3Menu")
                 ?? throw new InvalidOperationException("C3Menu.uss is missing."));
             focusable = true;

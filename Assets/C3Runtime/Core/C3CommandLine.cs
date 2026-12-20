@@ -39,6 +39,14 @@ namespace C3Runtime
         // The full path of the executable, the first argument.
         public string Executable { get; }
 
+        // A .luau file first on the command line, as dropping one on the
+        // game gives: the launcher adds its own arguments after the
+        // player's. Null otherwise.
+        public static string? DroppedScript(IReadOnlyList<string> arguments) =>
+            arguments.Count >= 2 && !IsKey(arguments[1]) && arguments[1].EndsWith(".luau", StringComparison.OrdinalIgnoreCase)
+                ? arguments[1]
+                : null;
+
         public static C3CommandLine Parse(IReadOnlyList<string> arguments)
         {
             Dictionary<string, List<string>> values = new(StringComparer.OrdinalIgnoreCase);

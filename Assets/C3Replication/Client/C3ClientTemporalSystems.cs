@@ -50,12 +50,30 @@ namespace C3Replication
 
         public ulong DrainToTick { get; set; }
 
+        // A recorded feed has an exact playhead. While filming, there is no
+        // network jitter to smooth or packet arrival rate to estimate.
+        internal double? RecordedTick { get; set; }
+
+        internal static void FollowRecording(ref C3ReplicaClock clock, double tick, double elapsed)
+        {
+            clock.EstimatedServerTick = tick;
+            clock.ViewTick = math.max(0d, tick - math.max(1, (int)clock.PresentationDelayTicks));
+            clock.ViewElapsedSeconds = elapsed;
+            clock.PlaybackRate = clock.SettledPlaybackRate = 1;
+        }
+
         protected override void OnUpdate()
         {
             RefRW<C3ReplicaClock> clock =
                 SystemAPI.GetSingletonRW<C3ReplicaClock>();
             if (clock.ValueRO.IsSynchronized == 0)
             {
+                return;
+            }
+
+            if (RecordedTick is double recorded)
+            {
+                FollowRecording(ref clock.ValueRW, recorded, SystemAPI.Time.ElapsedTime);
                 return;
             }
 

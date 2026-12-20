@@ -319,11 +319,15 @@ namespace C3World
 
         // An unplayable unit takes no orders from its player and no
         // targeting from anyone.
+        // A replica takes its selectability from its spawn alone, so each
+        // client that holds the unit is sent it anew, as a reload would.
         internal void SetPlayable(WorldEntityId[] units, bool playable)
         {
+            var replication = World.GetExistingSystemManaged<C3ServerReplicationSystem>();
             foreach ((_, LivingUnit unit) in Among(units))
             {
                 Entity entity = unit.Entity;
+                if (EntityManager.HasComponent<WorldEntitySelectable>(entity) != playable) replication?.Respawn(entity);
                 if (playable)
                 {
                     if (!EntityManager.HasComponent<WorldEntitySelectable>(entity)) EntityManager.AddComponent<WorldEntitySelectable>(entity);

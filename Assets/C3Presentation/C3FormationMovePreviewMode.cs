@@ -147,32 +147,47 @@ namespace C3Presentation
                 ComponentType.ReadOnly<WorldEntityIdentity>(),
                 ComponentType.ReadOnly<LocalTransform>(),
                 ComponentType.ReadOnly<C3NationUnitIndex>());
+            // Whole columns at once: a selection runs to thousands of units,
+            // and one EntityManager call per unit and component held the click.
             using NativeArray<Entity> selectedEntities = selected.ToEntityArray(
                 Allocator.Temp);
+            using NativeArray<WorldEntityOwner> selectedOwners =
+                selected.ToComponentDataArray<WorldEntityOwner>(Allocator.Temp);
+            using NativeArray<WorldEntityIdentity> selectedIdentities =
+                selected.ToComponentDataArray<WorldEntityIdentity>(Allocator.Temp);
+            using NativeArray<LocalTransform> selectedTransforms =
+                selected.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            using NativeArray<C3NationUnitIndex> selectedDefinitions =
+                selected.ToComponentDataArray<C3NationUnitIndex>(Allocator.Temp);
+            entityManager.CompleteDependencyBeforeRO<C3SquadRuntime>();
+            // EntityManager hands out no lookups; any client system does.
+            ComponentLookup<C3SquadRuntime> squads = client.World.GetExistingSystemManaged<C3ClientReplicationReceiveSystem>()
+                .GetComponentLookup<C3SquadRuntime>(true);
+            C3ControlSet controls = client.ControlledSlots;
             Vector3 selectedCenter = default;
             float2 selectedFacing = default;
             PreviewGroup loose = new();
-            foreach (Entity entity in selectedEntities)
+            for (int index = 0; index < selectedEntities.Length; index++)
             {
-                if (!client.ControlledSlots.Contains(entityManager.GetComponentData<WorldEntityOwner>(entity).SlotId))
+                Entity entity = selectedEntities[index];
+                WorldEntityOwner owner = selectedOwners[index];
+                if (!controls.Contains(owner.SlotId))
                     continue;
 
-                if (!TryRadius(entityManager, catalog, entity, out float radius))
+                if (!TryRadius(catalog, selectedDefinitions[index], out float radius))
                 {
                     Cancel();
                     return false;
                 }
 
-                WorldEntityId entityId = entityManager.GetComponentData<
-                    WorldEntityIdentity>(entity).Id;
-                LocalTransform transform = entityManager.GetComponentData<
-                    LocalTransform>(entity);
+                WorldEntityId entityId = selectedIdentities[index].Id;
+                LocalTransform transform = selectedTransforms[index];
                 entityIds.Add(entityId);
                 dragEntities.Add(entity);
-                dragOwners = dragOwners.With(entityManager.GetComponentData<WorldEntityOwner>(entity).SlotId);
-                ulong squadId = entityManager.HasComponent<C3SquadRuntime>(entity)
-                    ? entityManager.GetComponentData<C3SquadRuntime>(entity).SquadId : 0;
-                bool ship = catalog.Blob.Value.DefinitionAt(entityManager.GetComponentData<C3NationUnitIndex>(entity)
+                dragOwners = dragOwners.With(owner.SlotId);
+                bool inSquad = squads.TryGetComponent(entity, out C3SquadRuntime memberSquad);
+                ulong squadId = inSquad ? memberSquad.SquadId : 0;
+                bool ship = catalog.Blob.Value.DefinitionAt(selectedDefinitions[index]
                     .BlobArrayIndex).Medium == C3ObjectMedium.Water;
                 if (squadId == 0)
                 {
@@ -190,9 +205,7 @@ namespace C3Presentation
                     transform.Position.x,
                     transform.Position.y,
                     transform.Position.z);
-                if (entityManager.HasComponent<C3SquadRuntime>(entity) &&
-                    entityManager.GetComponentData<C3SquadRuntime>(entity) is { SquadId: not 0 } memberSquad &&
-                    facingSquads.Add(memberSquad.SquadId))
+                if (squadId != 0 && facingSquads.Add(squadId))
                     selectedFacing += math.lengthsq(memberSquad.GroupFacing) > 0 ? memberSquad.GroupFacing : memberSquad.Facing;
             }
 
@@ -501,10 +514,13 @@ namespace C3Presentation
         }
 
         private static bool TryRadius(EntityManager entityManager, C3NationUnitCatalogReference catalog,
-            Entity entity, out float radius)
+            Entity entity, out float radius) =>
+            TryRadius(catalog, entityManager.GetComponentData<C3NationUnitIndex>(entity), out radius);
+
+        private static bool TryRadius(C3NationUnitCatalogReference catalog, C3NationUnitIndex definitionIndex,
+            out float radius)
         {
             radius = 0f;
-            C3NationUnitIndex definitionIndex = entityManager.GetComponentData<C3NationUnitIndex>(entity);
             if (!definitionIndex.IsResolved ||
                 definitionIndex.BlobArrayIndex >= catalog.Blob.Value.NationUnits.Length)
                 return false;

@@ -59,6 +59,7 @@ export type C3ScriptProjectileNode = types.C3ScriptProjectileNode
 export type C3ScriptReach = types.C3ScriptReach
 export type C3ScriptResearch = types.C3ScriptResearch
 export type C3ScriptResult = types.C3ScriptResult
+export type C3ScriptRoad = types.C3ScriptRoad
 export type C3ScriptRoomSeat = types.C3ScriptRoomSeat
 export type C3ScriptRoomSetup = types.C3ScriptRoomSetup
 export type C3ScriptSetFilter = types.C3ScriptSetFilter

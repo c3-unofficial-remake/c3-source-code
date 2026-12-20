@@ -24,8 +24,8 @@ namespace C3UI.Screens.Menu
         // matchFile: the match being saved, whose own name is no other file
         // to replace.
         public C3SaveGameDialog(C3Process process, C3UiText text, string defaultName, string matchFile) : this(text, defaultName,
-            name => File.Exists(C3MatchFiles.SavedPath(name, process.UserData.Matches)) && !string.Equals(Path.GetFullPath(C3MatchFiles.SavedPath(name, process.UserData.Matches)),
-                Path.GetFullPath(matchFile), StringComparison.OrdinalIgnoreCase),
+            name => File.Exists(C3MatchFiles.SavedPath(name, process.UserData.Matches)) &&
+                !C3MatchFiles.SamePath(C3MatchFiles.SavedPath(name, process.UserData.Matches), matchFile),
             new C3LoadGameScreen(process, text, process.Install.ResolveGameRoot(), C3LoadGameMode.Save))
         {
         }

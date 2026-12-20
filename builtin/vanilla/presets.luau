@@ -252,11 +252,11 @@ local presets: C3MatchPresetData = {
    population_limits = population,
    -- The original's game-speed modes 0..2 = 7/10/14 where 10 is real time,
    -- slowest first, and a commented-out fourth of 20. The profile's default
-   -- is mode 1.
+   -- is mode 1; ours is deliberately mode 2, the faster game players pick.
    speeds = {
       { id = "normal", label = "@CFG.VALUE.GAMESPEED.0", speed = 0.7 },
-      { id = "fast", label = "@CFG.VALUE.GAMESPEED.1", speed = 1, default = true },
-      { id = "very-fast", label = "@CFG.VALUE.GAMESPEED.2", speed = 1.4 },
+      { id = "fast", label = "@CFG.VALUE.GAMESPEED.1", speed = 1 },
+      { id = "very-fast", label = "@CFG.VALUE.GAMESPEED.2", speed = 1.4, default = true },
       { id = "ultra-fast", label = "@ui.match.speed.ultrafast", speed = 2 },
    },
    -- Filled by gameplay.luau, which knows the objects (CONTENT below).

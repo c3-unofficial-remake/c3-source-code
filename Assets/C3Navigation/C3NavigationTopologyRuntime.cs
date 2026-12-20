@@ -115,8 +115,10 @@ namespace C3Navigation
         private C3NavigationTopologyState state;
         private NativeList<C3NavigationTopologyFootprintMetrics> footprintMetrics;
 
-        internal C3NavigationTopologyRuntime(C3NavigationTopologyBuilder.BuildResult topology, C3NavigationGrid grid)
+        internal unsafe C3NavigationTopologyRuntime(C3NavigationTopologyBuilder.BuildResult topology, C3NavigationGrid grid)
         {
+            pathBatch = default;
+            pathBatchStop = null;
             state = new C3NavigationTopologyState(topology, grid);
             footprintMetrics = new NativeList<C3NavigationTopologyFootprintMetrics>(32, Allocator.Persistent);
             ZoneSize = topology.ZoneSize;
@@ -127,6 +129,28 @@ namespace C3Navigation
         public int ZoneSize { get; private set; }
         public int MaxZoneSize { get; private set; }
         public ulong Revision { get; private set; }
+
+        // The path batch reads this topology, the map's tags and the
+        // obstacle state in place across ticks (C3NavigationPathSystem):
+        // every writer of them stops it first. It lives here, on the map,
+        // because the map can go while systems are being destroyed.
+        private JobHandle pathBatch;
+        private unsafe int* pathBatchStop;
+
+        internal unsafe void TrackPathBatch(JobHandle batch, int* stop)
+        {
+            pathBatch = batch;
+            pathBatchStop = stop;
+        }
+
+        // Waits for the batch's slices to finish the unit each is on; what
+        // is left waits for the next batch.
+        public unsafe void StopPathBatch()
+        {
+            if (pathBatchStop == null) return;
+            System.Threading.Interlocked.Exchange(ref *pathBatchStop, 1);
+            pathBatch.Complete();
+        }
 
         public C3NavigationTopologySnapshot Snapshot => new(
             ZoneSize, MaxZoneSize, state.linkCount, Revision,

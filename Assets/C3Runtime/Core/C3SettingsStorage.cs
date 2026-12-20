@@ -40,5 +40,19 @@ namespace C3Runtime
         }
 
         public void Write(string key, string value) => changes.Write(key, value);
+
+        // The file as it is, whatever was written since; null unreadable.
+        public string? Original()
+        {
+            try
+            {
+                return File.ReadAllText(path);
+            }
+            catch (System.Exception exception) when (exception is IOException or System.UnauthorizedAccessException)
+            {
+                Debug.LogError($"C3 settings: {path} could not be read: {exception.Message}");
+                return null;
+            }
+        }
     }
 }

@@ -21,13 +21,16 @@
                     <c3:C3Button name="settings" caption="Settings" />
                     <c3:C3Button name="addons" caption="@ui.settings.category.addons" />
                 </c3:C3Flex>
-                <ui:VisualElement name="save-hint">
-                    <c3:C3Button name="save-game" caption="Save Game" />
-                </ui:VisualElement>
+                <c3:C3Flex name="saves" gap="Block" align="Center">
+                    <ui:VisualElement name="save-hint">
+                        <c3:C3Button name="save-game" caption="@menu.btn.savegame" />
+                    </ui:VisualElement>
+                    <c3:C3Button name="load-game" caption="@menu.btn.loadgame" />
+                </c3:C3Flex>
                 <c3:C3Flex name="leave" gap="Block" align="Center">
                     <c3:C3Button name="surrender" caption="@menu.btn.surrender" />
                     <c3:C3Button name="statistics" caption="@endgamestatistics.header" />
-                    <c3:C3Button name="exit" caption="Exit to Main Menu" />
+                    <c3:C3Button name="exit" caption="@menu.btn.exittomainmenu" />
                 </c3:C3Flex>
             </c3:C3Flex>
             <ui:Label name="status" class="c3-in-game-menu-status" />

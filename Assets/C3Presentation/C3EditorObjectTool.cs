@@ -543,8 +543,9 @@ namespace C3Presentation
         {
             if (keyboard == null || unitControl.IsKeyboardInputBlocked) return;
             bool control = C3Runtime.C3ControlKey.EditChordHeld(keyboard, hotkeys.MacOS);
+            C3UI.C3KeyboardLayout layout = hotkeys.Layout(keyboard);
             foreach (Key key in new[] { Key.Delete, Key.C, Key.X, Key.V, Key.D })
-                if (keyboard[key].wasPressedThisFrame && (control || key == Key.Delete))
+                if (keyboard[layout.Physical(key)].wasPressedThisFrame && (control || key == Key.Delete))
                 {
                     Edit(key, ground, overWorld);
                     return;
@@ -591,8 +592,9 @@ namespace C3Presentation
             Keyboard? keyboard = Keyboard.current;
             if (!client.Editing.Tools || !client.Editing.Available || keyboard == null || unitControl.IsKeyboardInputBlocked ||
                 !C3Runtime.C3ControlKey.EditChordHeld(keyboard, hotkeys.MacOS)) return;
-            if (keyboard.zKey.wasPressedThisFrame) Send(client.Editing.Undo);
-            else if (keyboard.yKey.wasPressedThisFrame) Send(client.Editing.Redo);
+            C3UI.C3KeyboardLayout layout = hotkeys.Layout(keyboard);
+            if (keyboard[layout.Physical(Key.Z)].wasPressedThisFrame) Send(client.Editing.Undo);
+            else if (keyboard[layout.Physical(Key.Y)].wasPressedThisFrame) Send(client.Editing.Redo);
         }
 
         // Alt+drag leaves the objects and drops copies, as Ctrl+D does.

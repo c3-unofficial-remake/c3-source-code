@@ -22,6 +22,7 @@ namespace C3Presentation
     internal sealed class C3CamerasMode : IDisposable
     {
         private readonly UnitControlView hud;
+        private readonly C3UI.C3HotkeyInput hotkeys;
         private readonly C3PlacedCameras cameras;
         private readonly Action freeCamera;
         private readonly C3CheatsDialog dialog;
@@ -36,9 +37,10 @@ namespace C3Presentation
         private Vector3 heldPoint;
         private bool hidden;
 
-        public C3CamerasMode(UnitControlView hud, C3RecorderDocument document, Action freeCamera)
+        public C3CamerasMode(UnitControlView hud, C3UI.C3HotkeyInput hotkeys, C3RecorderDocument document, Action freeCamera)
         {
             this.hud = hud;
+            this.hotkeys = hotkeys;
             this.freeCamera = freeCamera;
             Document = document;
             cameras = document.Cameras;
@@ -201,8 +203,8 @@ namespace C3Presentation
             }
             if (Camera.main is not { } view) return;
             Fly(view);
-            if (Keyboard.current is { } keyboard && !hud.IsTypingBlocked && keyboard.dKey.wasPressedThisFrame &&
-                C3Runtime.C3ControlKey.EditChordHeld(keyboard, C3Runtime.C3ControlKey.MacOS))
+            if (Keyboard.current is { } keyboard && !hud.IsTypingBlocked && keyboard[hotkeys.Layout(keyboard).Physical(Key.D)].wasPressedThisFrame &&
+                C3Runtime.C3ControlKey.EditChordHeld(keyboard, hotkeys.MacOS))
                 Duplicate();
             Drag(view);
             if (chosen == null) return;
@@ -214,7 +216,9 @@ namespace C3Presentation
         }
 
         // As photo mode flies it: WASD over the ground, Q and E down and up,
-        // the arrows turn it, Shift faster; free of any player's camera.
+        // the arrows turn it, Shift faster; free of any player's camera. The
+        // fly keys are places, not letters: they stay where a US keyboard
+        // has them on any layout.
         private void Fly(Camera view)
         {
             // Photo mode flies the view itself.

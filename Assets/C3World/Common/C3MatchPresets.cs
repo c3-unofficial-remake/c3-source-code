@@ -78,9 +78,15 @@ namespace C3World
     // The speed factor a match starts at (C3MatchSpeeds).
     public sealed class C3SpeedPreset : C3MatchPreset
     {
-        public C3SpeedPreset(string id, string label, float speed) : base(id, label) => Speed = speed;
+        public C3SpeedPreset(string id, string label, float speed, bool isDefault = false) : base(id, label)
+        {
+            Speed = speed;
+            IsDefault = isDefault;
+        }
 
         public float Speed { get; }
+        // The row the presets start a match at when no speed is named.
+        public bool IsDefault { get; }
     }
 
     // The rows of one preset rule or map setting, in the order they are

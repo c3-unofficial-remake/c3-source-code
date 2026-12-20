@@ -149,6 +149,10 @@ namespace C3Presentation
         internal int ShotLightCount => shotLights?.Count ?? 0;
         internal int EffectCount => effects.Count;
 
+        // How much longer smoke lingers and how much larger it draws, as a
+        // script's screen.smoke asks: the shot, its flash and its sound keep their timing.
+        internal (float Lifetime, float Scale) Smoke { get; set; } = (1f, 1f);
+
         public event Action<C3CombatSoundCue>? SoundCued;
         // A presented Shot event: its source entity, the effects it spawned
         // and where they spawned.
@@ -328,6 +332,7 @@ namespace C3Presentation
         public void DestroyPresentation()
         {
             active = false;
+            Smoke = (1f, 1f);
             if (process != null) process.Settings.Changed -= FollowEnhancements;
             shotLights?.Clear();
             shotLights = null;
@@ -467,7 +472,7 @@ namespace C3Presentation
             using (VisualsMarker.Auto()) UpdateVisuals(now, deltaTime);
             using (EventsMarker.Auto())
             {
-                PresentEvents(now);
+                PresentEvents(now, clock.TicksPerSecond);
                 PairImpacts(now);
                 DestroyExpired();
             }
@@ -618,7 +623,7 @@ namespace C3Presentation
             }
         }
 
-        private void PresentEvents(float now)
+        private void PresentEvents(float now, ushort ticksPerSecond)
         {
             impacts.Clear();
             if (!SystemAPI.HasSingleton<C3ClientEventTrackState>())
@@ -628,6 +633,7 @@ namespace C3Presentation
 
             Entity track = SystemAPI.GetSingletonEntity<C3ClientEventTrackState>();
             DynamicBuffer<C3VisualEvent> events = EntityManager.GetBuffer<C3VisualEvent>(track);
+            bool recorded = events.Length != 0 && World.GetExistingSystemManaged<C3ClientReplicaClockSystem>()?.RecordedTick != null;
             for (int index = 0; index < events.Length; index++)
             {
                 C3ReplicatedEvent value = events[index].Value;
@@ -639,7 +645,9 @@ namespace C3Presentation
                 lastEventSequence = value.Sequence;
                 if (value.Kind == C3ReplicatedEventKind.Shot)
                 {
-                    PresentShot(value, now);
+                    // A replay can deliver several ticks in one batch. Light
+                    // and smoke start at the shot, not when the batch arrived.
+                    PresentShot(value, recorded && ticksPerSecond != 0 ? (float)(value.Tick / (double)ticksPerSecond) : now);
                 }
                 else if (value.Kind == C3ReplicatedEventKind.Impact)
                 {
@@ -919,14 +927,16 @@ namespace C3Presentation
             {
                 EffectInstance effect = effects[index];
                 float age = now - effect.StartTime;
-                if (age >= effectCatalog!.Duration(effect.Effect))
+                float duration = effectCatalog!.Duration(effect.Effect);
+                if (effectCatalog.IsSmoke(effect.Effect)) duration *= Smoke.Lifetime;
+                if (age >= duration)
                 {
                     effects[index] = effects[^1];
                     effects.RemoveAt(effects.Count - 1);
                     continue;
                 }
 
-                effectRenderer!.Add(effect.Effect, effect.SourceLocalToWorld, age, effect.Seed);
+                effectRenderer!.Add(effect.Effect, effect.SourceLocalToWorld, age, effect.Seed, Smoke.Lifetime, Smoke.Scale);
             }
 
             effectRenderer!.Render();

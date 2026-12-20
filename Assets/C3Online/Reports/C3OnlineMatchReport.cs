@@ -27,7 +27,7 @@ namespace C3World
             {
                 C3GeneratedWorldSource { Setup: { } setup } => setup.Map,
                 C3MatchWorldSource saved when Array.IndexOf(saved.Setup, "-c3-map") is int index &&
-                    index >= 0 && index + 1 < saved.Setup.Length => C3MapSettings.FromText(saved.Setup[index + 1]),
+                    index >= 0 && index + 1 < saved.Setup.Length => SavedMap(saved.Setup[index + 1]),
                 _ => null
             };
             settings = new C3MatchReportSettings(parameters);
@@ -112,6 +112,15 @@ namespace C3World
                 Result = result,
                 OutMinute = outMinute
             };
+        }
+
+        // A saved setup's map table also holds the room's preview, which is
+        // no map setting.
+        private static MapParameters SavedMap(string text)
+        {
+            Dictionary<string, string> values = C3MatchArgument.Read(text);
+            values.Remove(C3MatchSetup.PreviewKey);
+            return C3MapSettings.FromMap(values);
         }
 
         // A saved match's setup this build cannot read draws nothing it knows of.

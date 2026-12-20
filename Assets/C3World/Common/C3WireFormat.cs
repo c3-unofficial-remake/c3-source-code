@@ -145,6 +145,9 @@ namespace C3World
         StateAck = 81,
         // Every player's enemy mask.
         Diplomacy = 82,
+        // Client to server: entities whose records the client dropped, to
+        // be brought up to date (C3ReplicaResync).
+        ReplicaResync = 83,
 
         // External spectator streaming, isolated spectator chat and live
         // player views, out of band.
@@ -213,7 +216,7 @@ namespace C3World
     {
         // Multiplayer wire protocol version shared by lobby, match and
         // spectator handshakes; bump only on incompatible wire changes.
-        public const int Version = 4;
+        public const int Version = 5;
         public const byte Magic = 0xC3;
         public const int HeaderSize = 2;
         public const int MaximumPacketBytes = C3NetworkLimits.MaximumMessageBytes;

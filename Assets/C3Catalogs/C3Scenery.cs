@@ -93,6 +93,9 @@ namespace C3Gameplay
 
         public ContentKey FieldContent => new("c3.object:env/" + FieldModel);
 
+        // Whether the scenery of this name is the field a mill sows.
+        public bool IsField(string name) => string.Equals(fieldModel, name, StringComparison.Ordinal);
+
         // The deposit an object model stands for, by its name; none for
         // anything else. A deposit's desert look is the same deposit.
         public C3ResourceDepositKind DepositKind(string name) =>

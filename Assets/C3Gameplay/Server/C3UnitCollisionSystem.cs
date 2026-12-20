@@ -48,6 +48,7 @@ namespace C3Gameplay
         private NativeList<Entity> pushedUnits;
         private NativeArray<CollisionCounts> threadCounts;
         private NativeArray<CollisionCorrection> corrections;
+        private NativeArray<C3UnitCollisionGrid.Member> scratch;
         private NativeList<C3UnitContact> contacts;
         private EntityQuery collidable;
         private EntityQuery diplomacyMasks;
@@ -81,6 +82,7 @@ namespace C3Gameplay
             spatialMoves = new NativeList<C3UnitSpatialIndex.C3UnitSpatialEntry>(Allocator.Persistent);
             pushedUnits = new NativeList<Entity>(Allocator.Persistent);
             corrections = new NativeArray<CollisionCorrection>(1, Allocator.Persistent);
+            scratch = new NativeArray<C3UnitCollisionGrid.Member>(1, Allocator.Persistent);
             contacts = new NativeList<C3UnitContact>(Allocator.Persistent);
             diplomacyMasks = GetEntityQuery(ComponentType.ReadOnly<C3DiplomacyMask>());
             threadCounts = new NativeArray<CollisionCounts>(JobsUtility.MaxJobThreadCount, Allocator.Persistent);
@@ -120,6 +122,7 @@ namespace C3Gameplay
             spatialMoves.Dispose();
             pushedUnits.Dispose();
             corrections.Dispose();
+            scratch.Dispose();
             contacts.Dispose();
             threadCounts.Dispose();
         }
@@ -164,6 +167,13 @@ namespace C3Gameplay
                 scans = new NativeArray<ScanHistory>(capacity, Allocator.Persistent);
                 proxies = new NativeArray<UnitProxy>(capacity, Allocator.Persistent);
                 corrections = new NativeArray<CollisionCorrection>(capacity, Allocator.Persistent);
+            }
+            int scratchLength = JobsUtility.ThreadIndexCount * 2 * C3UnitCollisionGrid.MembersPerQuery;
+            if (scratch.Length < scratchLength)
+            {
+                scratch.Dispose();
+                scratch = new NativeArray<C3UnitCollisionGrid.Member>(scratchLength, Allocator.Persistent,
+                    NativeArrayOptions.UninitializedMemory);
             }
             woken.Capacity = math.max(woken.Capacity, count);
             wakeSet.Capacity = math.max(wakeSet.Capacity, count);
@@ -226,7 +236,7 @@ namespace C3Gameplay
                 Entities = sources.AsDeferredJobArray(), Snapshot = snapshot,
                 Proxies = proxies,
                 Dirty = GetComponentLookup<C3UnitCollisionDirty>(true),
-                Corrections = corrections, Scans = scans, Counts = threadCounts,
+                Corrections = corrections, Scans = scans, Counts = threadCounts, Scratch = scratch,
                 Traversals = traversals, Map = map, DynamicTags = tags,
                 Waypoints = GetBufferLookup<C3NavigationWaypoint>(true),
                 Wake = true, WakeSet = wakeSet.AsParallelWriter(), WakeQueue = wakeQueue.AsParallelWriter(),

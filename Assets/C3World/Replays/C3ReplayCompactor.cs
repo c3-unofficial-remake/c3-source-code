@@ -695,20 +695,24 @@ namespace C3World
             }
 
             // Keys from the last that carried a path on, as the client keeps
-            // them: one at a tick already held replaces it, and one without a
+            // them: an older key than the last is dropped, one at a tick
+            // already held replaces it and walks its path, and one without a
             // pose or speeds takes them from the key before. Until a key
             // carries a path, the spawn's does. Of the keys since, those a
             // seek's view no longer reaches go: a walker that never repaths
             // would otherwise keep every key of the match.
             public void AddKey(C3MovementKey key, List<float2> path, ReadOnlySpan<byte> bytes)
             {
+                if (keys.Count != 0 && keys[^1].Key.Tick > key.Tick) return;
+
+                MovementKey? replaced = null;
                 if (keys.Count != 0 && keys[^1].Key.Tick == key.Tick)
                 {
-                    spareKeys.Push(keys[^1]);
+                    replaced = keys[^1];
                     keys.RemoveAt(keys.Count - 1);
                 }
 
-                C3MovementKey before = keys.Count != 0 ? keys[^1].Key : inherited;
+                C3MovementKey before = replaced?.Key ?? (keys.Count != 0 ? keys[^1].Key : inherited);
                 if (!key.Has(C3MovementKeyFlags.Exact)) key.State.Position.y = before.State.Position.y;
                 if (!key.Has(C3MovementKeyFlags.Speeds))
                 {
@@ -716,9 +720,29 @@ namespace C3World
                     key.TurnSpeedRadians = before.TurnSpeedRadians;
                 }
 
+                // A catch-up key brings a path and the tick's own key, in the
+                // same frame, walks it: the kept key carries that path, or a
+                // joiner walks the one before it.
+                C3WireWriter restated = default;
+                if (!key.Has(C3MovementKeyFlags.NewPath) && replaced is { HasPath: true })
+                {
+                    path.Clear();
+                    foreach (float2 point in replaced.Path) path.Add(point);
+                    key.TargetDirection = replaced.Key.TargetDirection;
+                    key.Flags |= C3MovementKeyFlags.NewPath | (replaced.Key.Flags &
+                        (C3MovementKeyFlags.SquadCell | C3MovementKeyFlags.NoTargetDirection));
+                    // The recorder compacts on its own thread, which takes
+                    // no Temp memory.
+                    restated = new C3WireWriter(256, Allocator.Persistent);
+                    key.Marshal(ref restated, replaced.Path);
+                    bytes = restated.AsSpan();
+                }
+
+                if (replaced != null) spareKeys.Push(replaced);
                 bool newPath = key.Has(C3MovementKeyFlags.NewPath);
                 MovementKey kept = spareKeys.Count != 0 ? spareKeys.Pop() : new MovementKey();
                 kept.Fill(key, newPath ? path : null, bytes);
+                restated.Dispose();
                 keys.Add(kept);
                 if (newPath && keys.Count > 1)
                 {

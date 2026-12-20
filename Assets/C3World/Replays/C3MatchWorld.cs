@@ -184,6 +184,8 @@ namespace C3World
         // The generated match's public setup list, empty for a map file; a
         // match continued from the archive records it again.
         internal string[] Setup { get; }
+        // The labels its server wrote for that setup (C3MatchMeta.mapLabels).
+        internal string MapLabels { get; private set; } = string.Empty;
         internal string? ArchivePath { get; private set; }
         // The archive's numbering, which a match on its world keeps: its
         // snapshots and feed are stored in it.
@@ -215,7 +217,7 @@ namespace C3World
             ? this
             : new C3MatchWorldSource(GameRoot, Install, World.WithRules(rules), Setup)
                 { ArchivePath = ArchivePath, SaveTitle = SaveTitle, Sids = Sids, Description = Description, Author = Author,
-                  ReportMatchId = ReportMatchId };
+                  ReportMatchId = ReportMatchId, MapLabels = MapLabels };
 
         internal static async Task<C3MatchWorldSource> OpenAsync(string gameRoot, C3Runtime.C3GameInstallation install,
             C3MatchContainerReader archive)
@@ -234,6 +236,7 @@ namespace C3World
 
             return new C3MatchWorldSource(gameRoot, install, world, archive.Meta.setup)
                 { ArchivePath = archive.Path, Sids = archive.Sids, Description = archive.Meta.description, Author = archive.Meta.author,
+                  MapLabels = archive.Meta.mapLabels,
                   SaveTitle = archive.Meta.Has(C3WorldSnapshot.Section) ? C3SavedGame.NameOf(archive, archive.Path) : null,
                   ReportMatchId = Guid.TryParse(archive.Meta.reportMatchId, out Guid id) && id != Guid.Empty ? id : null };
         }

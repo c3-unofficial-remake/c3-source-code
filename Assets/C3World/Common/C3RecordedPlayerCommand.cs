@@ -2,6 +2,7 @@
 // Copyright (C) C3 contributors
 
 using System;
+using System.Collections.Generic;
 using C3Gameplay;
 
 namespace C3World
@@ -52,11 +53,15 @@ namespace C3World
 
     public readonly struct C3CreateSquadOrder
     {
-        internal C3CreateSquadOrder(WorldEntityId officer, int formation, C3NationUnitId troop)
-        { Officer = officer; FormationDefinitionId = formation; Troop = troop; }
+        internal C3CreateSquadOrder(WorldEntityId officer, int formation, C3NationUnitId troop,
+            IReadOnlyList<WorldEntityId> members)
+        { Officer = officer; FormationDefinitionId = formation; Troop = troop; Members = members; }
         public WorldEntityId Officer { get; }
         public int FormationDefinitionId { get; }
         public C3NationUnitId Troop { get; }
+        // The troops and leaders the client recruited; none when the server
+        // recruited.
+        public IReadOnlyList<WorldEntityId> Members { get; }
     }
 
     // Lossless authority-received intent. These bytes are inspected with the

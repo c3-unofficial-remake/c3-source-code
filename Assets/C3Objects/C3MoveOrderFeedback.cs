@@ -337,9 +337,12 @@ namespace C3Objects
             formationShown = false;
             formationFade = 1f;
         }
+        // A script's screen.part("orders", false): no destination arrows show.
+        public bool MarkersHidden { get; set; }
+
         public void ShowDestination(Vector3 position)
         {
-            if (markerDefinition == null || markerParts == null)
+            if (markerDefinition == null || markerParts == null || MarkersHidden)
             {
                 return;
             }

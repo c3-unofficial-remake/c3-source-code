@@ -61,6 +61,7 @@ namespace C3Replication
         private NativeList<int2> movementEncodings;
         private NativeList<int> changedMovementSlots;
         private NativeList<Entity> retiredMovements;
+        private NativeList<Entity> activeMovements;
         private readonly List<Entity> movementCatchUp = new();
         private EntityQueryMask ordinaryMotion;
         private EntityQuery navigationMaps;
@@ -76,6 +77,7 @@ namespace C3Replication
             movementEncodings = new NativeList<int2>(Allocator.Persistent);
             changedMovementSlots = new NativeList<int>(Allocator.Persistent);
             retiredMovements = new NativeList<Entity>(Allocator.Persistent);
+            activeMovements = new NativeList<Entity>(Allocator.Persistent);
         }
 
         private void DestroyMovementPublication()
@@ -96,6 +98,7 @@ namespace C3Replication
             if (movementEncodings.IsCreated) movementEncodings.Dispose();
             if (changedMovementSlots.IsCreated) changedMovementSlots.Dispose();
             if (retiredMovements.IsCreated) retiredMovements.Dispose();
+            if (activeMovements.IsCreated) activeMovements.Dispose();
             movementCatchUp.Clear();
         }
 
@@ -129,8 +132,7 @@ namespace C3Replication
             // Growing the map by one entry per walker rehashes it each time:
             // quadratic in the walkers a tick adds, seconds for a full world.
             int needed = movementPublications.Length + addedReplicationMembers.Length;
-            if (active.Capacity < active.Count() + addedReplicationMembers.Length)
-                active.Capacity = math.max(active.Count() + addedReplicationMembers.Length, active.Capacity * 2);
+            World.GetExistingSystemManaged<C3UnitSystem>().EnsureMovementActiveCapacity(addedReplicationMembers.Length);
             if (needed > movementPublicationIndex.Capacity)
                 movementPublicationIndex.Capacity = math.max(needed, movementPublicationIndex.Capacity * 2);
             foreach (Entity entity in addedReplicationMembers)
@@ -179,7 +181,8 @@ namespace C3Replication
 
             changedMovementSlots.Clear();
             changedMovementSlots.Capacity = math.max(changedMovementSlots.Capacity, movementPublications.Length);
-            using NativeArray<Entity> activeEntities = active.ToNativeArray(Allocator.TempJob);
+            new CopyActiveMovementsJob { Active = active, Entities = activeMovements }.Run();
+            NativeArray<Entity> activeEntities = activeMovements.AsArray();
             retiredMovements.Clear();
             retiredMovements.Capacity = math.max(retiredMovements.Capacity, activeEntities.Length);
             Dependency = new PublishMovementJob
@@ -227,8 +230,7 @@ namespace C3Replication
             using EntityQuery ships = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<C3Ship>(), ComponentType.ReadOnly<LocalTransform>());
             using NativeArray<Entity> all = ships.ToEntityArray(Allocator.Temp);
             NativeParallelHashSet<Entity> active = World.GetExistingSystemManaged<C3UnitSystem>().MovementActive;
-            int needed = active.Count() + all.Length;
-            if (active.Capacity < needed) active.Capacity = math.max(needed, active.Capacity * 2);
+            World.GetExistingSystemManaged<C3UnitSystem>().EnsureMovementActiveCapacity(all.Length);
             foreach (Entity ship in all)
             {
                 if (!movementPublicationIndex.TryGetValue(ship, out int slot)) continue;
@@ -372,13 +374,15 @@ namespace C3Replication
         }
 
         // The published keys of a connection's interest. While its link is
-        // congested, every one waits for a refresh, and the replica may then lack the path the next key
-        // walks. A key without a path of such a walker waits too, until an
+        // congested, every one waits for a refresh, and the replica may then
+        // lack the path the next key walks, as it does when a key with a path
+        // is held back from a walker the connection holds outside its
+        // interest. A key without a path of such a walker waits too, until an
         // exact key or a new path. A key for an entity the connection does
         // not hold waits as well, but marks nothing: a stale entity is always
         // a held one.
         [BurstCompile]
-        private struct FilterMovementsJob : IJob
+        internal struct FilterMovementsJob : IJob
         {
             [ReadOnly] public NativeArray<C3PublishedMovement> Movements;
             [ReadOnly] public NativeArray<int2> MovementEncodings;
@@ -395,8 +399,16 @@ namespace C3Replication
                 for (int index = 0; index < Movements.Length; index++)
                 {
                     C3PublishedMovement movement = Movements[index];
-                    if ((movement.Interest & View) == 0) continue;
                     bool newPath = movement.Key.Has(C3MovementKeyFlags.NewPath);
+                    if ((movement.Interest & View) == 0)
+                    {
+                        if (newPath && Known.Contains(movement.EntityId))
+                        {
+                            Stale.Add(movement.EntityId);
+                            PathStale.Add(movement.EntityId);
+                        }
+                        continue;
+                    }
                     if (!Congested && (newPath || !PathStale.Contains(movement.EntityId)))
                     {
                         Encodings.Add(MovementEncodings[index]);
@@ -567,11 +579,30 @@ namespace C3Replication
                     cursor >= publication.SentPath.Length - PathWindowMargin;
                 newPath |= pathActive && (offPath || windowEnds);
                 if (offPath && !newPath) cursor = math.clamp(cursor, 0, publication.SentPath.Length);
-                bool resync = !newPath && publication.State.Moving && cursor != publication.State.Cursor;
                 // A sidestep around a unit in the way goes out with the next
                 // key rather than making one: crowds switch them every tick,
                 // and most change nothing a replica draws.
                 bool detour = hasPath && Detours.IsComponentEnabled(entity);
+                float2 detourPosition = detour ? C3MovementQuantization.Snap(Detours[entity].Position) : float2.zero;
+                // A corner cut moves the waypoint the unit walks to and keeps
+                // the path: replicas head for the moved point as a detour,
+                // then on along the sent path, so the key carries no path. A
+                // sidestep meanwhile changes neither: the replica keeps
+                // heading for the cut, and the next key still carries it.
+                bool cutSent = true;
+                if (!newPath && pathActive && !offPath && cursor < publication.SentPath.Length)
+                {
+                    float2 walked = C3MovementQuantization.Snap(path[publication.CursorBase + cursor].Position);
+                    if (math.any(walked != publication.SentPath[cursor]))
+                    {
+                        detour = true;
+                        detourPosition = walked;
+                        cursor++;
+                        cutSent = publication.Key.Has(C3MovementKeyFlags.Detour) &&
+                            math.all(walked == publication.Key.DetourPosition);
+                    }
+                }
+                bool resync = !newPath && publication.State.Moving && (cursor != publication.State.Cursor || !cutSent);
 
                 // The last key walked and authority stood still: the unit is
                 // blocked. Its replica stands where it is until it moves
@@ -607,7 +638,7 @@ namespace C3Replication
                 if (newPath || resync || drifted || speedsChanged || clampChanged || surfaceChanged || settledPoseChanged)
                 {
                     Publish(ref publication, transform, newPath, hasPath, path, goal, pathActive, !stalled, cursor,
-                        detour, squadCell, targetDirection, unclamped, entity, ship,
+                        detour, detourPosition, squadCell, targetDirection, unclamped, entity, ship,
                         turningAtLanding || combatTurn || wasCombatTurn);
                     publication.CombatAimDirection = combatTurn ? combat.AimDirection : float2.zero;
                     publication.Key.MoveSpeed = locomotion.MoveSpeed;
@@ -649,6 +680,7 @@ namespace C3Replication
                 bool walking,
                 int cursor,
                 bool detour,
+                float2 detourPosition,
                 bool squadCell,
                 float2 targetDirection,
                 bool unclamped,
@@ -694,7 +726,7 @@ namespace C3Replication
                 state.Cursor = cursor;
                 state.Detour = detour;
                 state.Moving = pathActive && walking;
-                key.DetourPosition = detour ? C3MovementQuantization.Snap(Detours[entity].Position) : float2.zero;
+                key.DetourPosition = detour ? detourPosition : float2.zero;
 
                 key.Flags |= (state.Moving ? C3MovementKeyFlags.Moving : 0) |
                     (state.Detour ? C3MovementKeyFlags.Detour : 0) |
@@ -709,6 +741,20 @@ namespace C3Replication
                 math.acos(math.clamp(math.dot(
                     C3UnitKinematics.Facing(from, new float2(0f, 1f)),
                     C3UnitKinematics.Facing(to, new float2(0f, 1f))), -1f, 1f));
+        }
+
+        // The set's own copy runs unburst on the main thread.
+        [BurstCompile]
+        private struct CopyActiveMovementsJob : IJob
+        {
+            [ReadOnly] public NativeParallelHashSet<Entity> Active;
+            public NativeList<Entity> Entities;
+
+            public void Execute()
+            {
+                Entities.Clear();
+                foreach (Entity entity in Active) Entities.Add(entity);
+            }
         }
 
         [BurstCompile]

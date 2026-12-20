@@ -21,6 +21,7 @@ local claims = require "@pkg/economy/claims"
 local market = require "@pkg/economy/market"
 local research = require "@pkg/economy/research"
 local walls = require "@pkg/economy/walls"
+local towers = require "@pkg/economy/towers"
 local intel = require "@pkg/war/intel"
 local scars = require "@pkg/war/scars"
 local picture = require "@pkg/war/picture"
@@ -168,6 +169,8 @@ function think(turn: number)
    build.think(another_depot)
    walls.think()
    research.think(false)
+   -- Towers take only what every other goal left this think.
+   towers.think()
    lines.settle()
    workers.think()
    market.think()

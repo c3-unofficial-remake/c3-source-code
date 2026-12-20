@@ -2,6 +2,7 @@
 // Copyright (C) C3 contributors
 
 using System;
+using System.Collections.Generic;
 using C3Gameplay;
 using C3Lua;
 using C3Navigation;
@@ -25,8 +26,70 @@ namespace C3Scripting
         public float Level;
     }
 
+    // A road server.terrain.road paints: the terrain tile it lays, by its
+    // name in the summer palette, which the editor's Paint window lists on
+    // a summer map (a map of another season shows that season's tile in its
+    // place, as the palettes share their numbering), the radius of the
+    // paint brush that lays it in metres, and the points it runs through,
+    // in order.
+    [C3LuaRecord(Read = true)]
+    internal sealed class C3ScriptRoad
+    {
+        public string Tile = string.Empty;
+        public float Radius;
+        public List<float2> Points = new();
+    }
+
     internal sealed partial class C3ServerScripts
     {
+        // Paints a road at once as the editor's paint brush does, dragged
+        // along the line through its points: one undo entry, saved with the
+        // map and sent to every client as the editor's paint is.
+        [C3ScriptFunction("terrain.road")]
+        private void Road(C3ScriptRoad road)
+        {
+            Action<C3TerrainPatch> patched = Patched ?? throw new C3LuaException("server.terrain.road: this match's clients are not in its process.");
+            if (road.Points.Count < 2 || !(road.Radius > 0) || road.Radius > C3TerrainBrush.MaximumRadius)
+                throw new C3LuaException($"server.terrain.road takes two points at least and a radius up to {C3TerrainBrush.MaximumRadius}.");
+            string root = Server.Options.Install?.ResolveGameRoot() ?? throw new C3LuaException("server.terrain.road: this server has no game installation.");
+            int tile = PaintableTile(C3Terrain.C3TerrainMaterialRegistry.Load(
+                C3Assets.C3AssetSet.ForContent(root, C3MatchAddons.Of(Server)), C3Terrain.C3TerrainSeason.Summer), road.Tile);
+            if (tile < 0) throw new C3LuaException($"server.terrain.road: the summer palette has no tile {road.Tile} the editor paints.");
+            var materials = new uint4();
+            materials[tile / 32] = 1u << tile % 32;
+            bool joins = false;
+            foreach (float2 centre in RoadSteps(road.Points, road.Radius))
+            {
+                Server.Editing.Stroke(new C3TerrainBrush(C3TerrainBrushMode.Paint, centre, road.Radius, 1f, 0f, materials,
+                    new float2(float.NegativeInfinity, float.PositiveInfinity), new float2(0f, 90f), joins), patched);
+                joins = true;
+            }
+        }
+
+        // The summer palette's index of the tile the editor's Paint window
+        // lists by that name, the base game's and its addons'; -1 for none.
+        private static int PaintableTile(C3Terrain.C3TerrainMaterialRegistry registry, string name)
+        {
+            int offset = registry.Offset(C3Terrain.C3TerrainSeason.Summer);
+            for (int index = 0; index < registry.MapSize && index < C3TerrainBrush.Materials; index++)
+                if (registry.Palette[offset + index] is { Paintable: true } tile && tile.Name == name) return index;
+            return -1;
+        }
+
+        // Where the brush steps along the line through the points: from the
+        // first, a step at most spacing apart on each leg, to the last.
+        internal static List<float2> RoadSteps(IReadOnlyList<float2> points, float spacing)
+        {
+            var steps = new List<float2>();
+            for (int leg = 1; leg < points.Count; leg++)
+            {
+                int count = Math.Max(1, (int)Math.Ceiling(math.distance(points[leg - 1], points[leg]) / spacing));
+                for (int step = 0; step < count; step++) steps.Add(math.lerp(points[leg - 1], points[leg], step / (float)count));
+            }
+            if (points.Count > 0) steps.Add(points[^1]);
+            return steps;
+        }
+
         // One step of the editor's terrain brush, at once: heights, water
         // and navigation cells change from the next tick on.
         [C3ScriptFunction("terrain.brush")]

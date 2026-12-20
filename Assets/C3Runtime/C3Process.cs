@@ -188,9 +188,12 @@ namespace C3Runtime
             var install = new C3GameInstallation(config, options.Workshop ?? new C3ConfiguredWorkshop(config),
                 options.UnreadableGeneratorFile, options.AddonsDirectory, options.AddonFolders);
             // The player's database, which settings and presets share; none
-            // for a test's own storage, a settings file or a server.
+            // for a test's own storage, a settings file, a server or a
+            // recording, which starts from the game's defaults and saves
+            // nothing.
             C3UserDatabase? database = options.SettingsStorage != null ||
-                !Application.isEditor && commandLine.Has("c3-settings-file") ? null : UserDatabase(config);
+                !Application.isEditor && (commandLine.Has("c3-settings-file") || Records(config))
+                    ? null : UserDatabase(config);
             var profile = new C3Profile(database == null ? new C3MemoryProfileStorage() : new C3SqliteProfileStorage(database));
             C3Settings settings = C3Settings.Create(config, install,
                 options.SettingsStorage ?? (database == null
@@ -263,6 +266,20 @@ namespace C3Runtime
             if (database == null) return new C3MemoryAchievementStorage();
             var stored = new C3SqliteAchievementStorage(database);
             return database.ReadOnly ? C3MemoryAchievementStorage.SeededFrom(stored) : stored;
+        }
+
+        // A recording (-c3-record, from any source): it keeps no user data.
+        // A rejected configuration records nothing: the host reports it.
+        private static bool Records(C3Config config)
+        {
+            try
+            {
+                return config.Dev.Record.Length > 0;
+            }
+            catch (C3CommandLineException)
+            {
+                return false;
+            }
         }
 
         private static bool Serves(C3Config config)

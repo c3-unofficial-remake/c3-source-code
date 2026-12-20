@@ -22,6 +22,9 @@ namespace C3Presentation
         private C3Settings settings = null!;
         private C3Lightning? lightning;
         private bool flashes = true;
+        // No strike before the match shows: its first passes run behind the
+        // loading screen, the camera still where the menu left it.
+        private bool active;
 
         // The scene's flash now (C3Lightning.Flash).
         public float Flash => lightning?.Flash ?? 0f;
@@ -42,9 +45,11 @@ namespace C3Presentation
         // The thunders owed since the last take (C3Lightning.TakeThunder).
         public void TakeThunder(List<C3Lightning.Thunder> into) => lightning?.TakeThunder(into);
 
+        internal void SetPresentationActive(bool value) => active = value;
+
         protected override void OnUpdate()
         {
-            if (lightning == null) return;
+            if (lightning == null || !active) return;
             Camera? camera = Camera.main;
             float2 view = camera != null ? ViewCentre(camera, heightmap) : float2.zero;
             lightning.Update(environment.ShownSky, environment.PresentedSeconds, environment.TicksPerSecond, view,

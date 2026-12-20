@@ -26,6 +26,44 @@ namespace C3UI
         // says otherwise.
         public bool MacOS { get; set; } = C3ControlKey.MacOS;
 
+        // The layout's key labels (C3KeyboardLayout.Read): the keyboard's
+        // unless a test says otherwise.
+        public Func<Key, string?>? KeyLabels { get; set; }
+
+        private C3KeyboardLayout layout = C3KeyboardLayout.Us;
+        private object? layoutSource;
+        private string? layoutName;
+
+        // Without a display (batch mode, a server, no graphics device) the
+        // layout query crashes the native side on Linux, so keys read as on
+        // a US keyboard.
+        private readonly bool layoutLabels = !Application.isBatchMode &&
+            SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+
+        // The keyboard's current layout, read again when the player switches
+        // it: a bound letter follows the switch, as the system's key codes do.
+        public C3KeyboardLayout Layout(Keyboard? keyboard)
+        {
+            if (KeyLabels is { } labels)
+            {
+                if (!ReferenceEquals(layoutSource, labels))
+                {
+                    layout = C3KeyboardLayout.Read(labels);
+                    layoutSource = labels;
+                }
+                return layout;
+            }
+            if (keyboard == null || !layoutLabels) return C3KeyboardLayout.Us;
+            string name = keyboard.keyboardLayout;
+            if (!ReferenceEquals(layoutSource, keyboard) || name != layoutName)
+            {
+                layout = C3KeyboardLayout.Read(key => keyboard[key].displayName);
+                layoutSource = keyboard;
+                layoutName = name;
+            }
+            return layout;
+        }
+
         private static Dictionary<string, C3HotkeyDefinition> BuildIndex(IReadOnlyList<C3HotkeyDefinition> definitions)
         {
             var result = new Dictionary<string, C3HotkeyDefinition>(StringComparer.Ordinal);
@@ -71,11 +109,24 @@ namespace C3UI
 
         public string Hint(string id) => Find(id) is { } definition ? Hint(definition) : string.Empty;
 
+        // The chord the player bound to a hotkey (its primary, else its
+        // alternative), or null for none.
+        public C3HotkeyChord? Chord(string id)
+        {
+            if (Find(id) is not { } definition) return null;
+            LoadBindings();
+            C3HotkeyChord primary = bindings.Get(definition);
+            if (primary.Key != Key.None) return primary;
+            C3HotkeyChord alternative = bindings.Get(definition, true);
+            return alternative.Key != Key.None ? alternative : null;
+        }
+
         internal string Hint(C3HotkeyDefinition definition)
         {
             LoadBindings();
-            string primary = bindings.Get(definition).ToString();
-            string alternative = bindings.Get(definition, true).ToString();
+            C3KeyboardLayout keys = Layout(Keyboard.current);
+            string primary = Text(bindings.Get(definition), keys, "+");
+            string alternative = Text(bindings.Get(definition, true), keys, "+");
             return primary.Length == 0 ? alternative : alternative.Length == 0 ? primary : primary + " / " + alternative;
         }
 
@@ -102,7 +153,7 @@ namespace C3UI
                 {
                     C3HotkeyChord chord = bindings.Get(definition);
                     if (chord.Key == Key.None) chord = bindings.Get(definition, true);
-                    if (chord.Key != Key.None) return Name(chord, Keyboard.current);
+                    if (chord.Key != Key.None) return Name(chord);
                 }
                 unbound = true;
                 return match.Value;
@@ -110,28 +161,20 @@ namespace C3UI
             return unbound ? null : result;
         }
 
-        // A chord's modifiers as the hotkey settings write them, and its key
-        // as the keyboard's layout labels it where that is a character (a
-        // letter on a Cyrillic or AZERTY layout); other keys keep their names.
-        // Without a display (batch mode, a server, no graphics device) the
-        // layout query crashes the native side on Linux, so the plain name
-        // stands.
-        private static bool LayoutLabels => !Application.isBatchMode &&
-            SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+        // A chord as the hotkey settings write it, its key as the current
+        // layout names it (C3KeyboardLayout.Name).
+        public string Name(C3HotkeyChord chord) => Text(chord, Layout(Keyboard.current), " + ");
 
-        public static string Name(C3HotkeyChord chord, Keyboard? keyboard)
+        public static string Text(C3HotkeyChord chord, C3KeyboardLayout layout, string separator)
         {
-            string key = new C3HotkeyChord(chord.Key).ToString();
-            if (LayoutLabels && chord.Key is (>= Key.Backquote and <= Key.Digit0) or (>= Key.OEM1 and <= Key.OEM5) &&
-                keyboard?[chord.Key].displayName is { Length: 1 } label && !char.IsWhiteSpace(label[0]))
-                key = label.ToUpperInvariant();
+            if (chord.Key == Key.None) return string.Empty;
             var parts = new List<string>(5);
             if (chord.Command) parts.Add("Cmd");
             if (chord.Control) parts.Add("Ctrl");
             if (chord.Alt) parts.Add("Alt");
             if (chord.Shift) parts.Add("Shift");
-            parts.Add(key);
-            return string.Join(" + ", parts);
+            parts.Add(layout.Name(chord.Key));
+            return string.Join(separator, parts);
         }
 
         // anyShift: the chord fires with Shift held too, as the original's
@@ -156,7 +199,7 @@ namespace C3UI
             chord.Key != Key.None && chord.Command == C3ControlKey.CommandHeld(keyboard, MacOS) &&
             (chord.Control == keyboard.ctrlKey.isPressed || anyControl && !chord.Control) &&
             chord.Alt == keyboard.altKey.isPressed && (chord.Shift == keyboard.shiftKey.isPressed || anyShift && !chord.Shift) &&
-            keyboard[chord.Key].wasPressedThisFrame;
+            keyboard[Layout(keyboard).Physical(chord.Key)].wasPressedThisFrame;
 
         // The original game menu fires on release; screenshots fire on press.
         public bool Released(string id)
@@ -166,8 +209,8 @@ namespace C3UI
             LoadBindings();
             C3HotkeyChord primary = bindings.Get(definition);
             C3HotkeyChord alternative = bindings.Get(definition, true);
-            if (Pressed(primary, keyboard)) releaseKeys[id] = primary.Key;
-            else if (Pressed(alternative, keyboard)) releaseKeys[id] = alternative.Key;
+            if (Pressed(primary, keyboard)) releaseKeys[id] = Layout(keyboard).Physical(primary.Key);
+            else if (Pressed(alternative, keyboard)) releaseKeys[id] = Layout(keyboard).Physical(alternative.Key);
             if (!releaseKeys.TryGetValue(id, out Key key) || !keyboard[key].wasReleasedThisFrame) return false;
             releaseKeys.Remove(id);
             firedFrame = Time.frameCount;
@@ -203,6 +246,6 @@ namespace C3UI
             chord.Command == C3ControlKey.CommandHeld(keyboard, MacOS) &&
             chord.Control == keyboard.ctrlKey.isPressed &&
             chord.Alt == keyboard.altKey.isPressed && (!chord.Shift || keyboard.shiftKey.isPressed) &&
-            keyboard[chord.Key].isPressed;
+            keyboard[Layout(keyboard).Physical(chord.Key)].isPressed;
     }
 }

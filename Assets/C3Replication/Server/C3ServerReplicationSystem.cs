@@ -61,7 +61,6 @@ namespace C3Replication
         private readonly List<EventBatches> eventBatches = new();
         private NativeList<ChangedRecordFacts> changedFacts;
         private NativeList<ChangedTrack> changedTracks;
-        private NativeList<int> gatheringActivities;
         // Start, length and pass of each changed record variant's encoding
         // in the frames' shared encodings (index * RecordVariants +
         // variant); one from an earlier pass is not made yet.
@@ -289,7 +288,6 @@ namespace C3Replication
             changedEncodings = new NativeList<int3>(Allocator.Persistent);
             changedFacts = new NativeList<ChangedRecordFacts>(Allocator.Persistent);
             changedTracks = new NativeList<ChangedTrack>(Allocator.Persistent);
-            gatheringActivities = new NativeList<int>(Allocator.Persistent);
             sharedEntries = new NativeList<SharedEntry>(Allocator.Persistent);
             sharedEncodings = new NativeList<int2>(Allocator.Persistent);
             missingEncodings = new NativeList<int2>(Allocator.Persistent);
@@ -324,7 +322,6 @@ namespace C3Replication
             changedEncodings.Dispose();
             changedFacts.Dispose();
             changedTracks.Dispose();
-            gatheringActivities.Dispose();
             sharedEntries.Dispose();
             sharedEncodings.Dispose();
             missingEncodings.Dispose();
@@ -1058,17 +1055,30 @@ namespace C3Replication
                     projectileMembers.Add(projectile);
             }
 
-            replicationMembers.Capacity = math.max(replicationMembers.Capacity, count + projectileCount);
-            currentEntities.Capacity = math.max(currentEntities.Capacity, count + projectileCount);
+            // Growing a map to the exact count rehashes it whenever the world
+            // passes its largest size yet: late in a big match, every tick.
+            int members = count + projectileCount;
+            if (replicationMembers.Capacity < members)
+                replicationMembers.Capacity = math.max(members, replicationMembers.Capacity * 2);
+            if (currentEntities.Capacity < members)
+                currentEntities.Capacity = math.max(members, currentEntities.Capacity * 2);
             if (addedReplicationMembers.Length != 0)
             {
                 addedReplicationMembers.AsArray().Sort(new C3EntityComparer());
-                foreach (Entity entity in addedReplicationMembers)
+                using var duplicate = new NativeReference<int>(-1, Allocator.TempJob);
+                new IndexAddedReplicationMembers
                 {
-                    ulong id = EntityManager.GetComponentData<WorldEntityIdentity>(entity).Id.Value;
-                    if (!currentEntities.TryAdd(id, entity))
-                        throw new InvalidOperationException($"World entity ID {id} is duplicated.");
-                    replicationMembers.Add(entity, id);
+                    Added = addedReplicationMembers.AsArray(),
+                    Identities = GetComponentLookup<WorldEntityIdentity>(true),
+                    Entities = currentEntities,
+                    Members = replicationMembers,
+                    Duplicate = duplicate
+                }.Run();
+                if (duplicate.Value >= 0)
+                {
+                    ulong id = EntityManager.GetComponentData<WorldEntityIdentity>(
+                        addedReplicationMembers[duplicate.Value]).Id.Value;
+                    throw new InvalidOperationException($"World entity ID {id} is duplicated.");
                 }
                 new MergeAddedReplicationMembers
                 {
@@ -1082,6 +1092,31 @@ namespace C3Replication
             projectilesSignature = nextProjectilesSignature;
             projectilesCount = projectileCount;
             return addedReplicationMembers.Length != 0 || removedReplicationMembers.Length != 0;
+        }
+
+        [BurstCompile]
+        private struct IndexAddedReplicationMembers : IJob
+        {
+            [ReadOnly] public NativeArray<Entity> Added;
+            [ReadOnly] public ComponentLookup<WorldEntityIdentity> Identities;
+            public NativeParallelHashMap<ulong, Entity> Entities;
+            public NativeParallelHashMap<Entity, ulong> Members;
+            public NativeReference<int> Duplicate;
+
+            public void Execute()
+            {
+                for (int index = 0; index < Added.Length; index++)
+                {
+                    Entity entity = Added[index];
+                    ulong id = Identities[entity].Id.Value;
+                    if (!Entities.TryAdd(id, entity))
+                    {
+                        Duplicate.Value = index;
+                        return;
+                    }
+                    Members.Add(entity, id);
+                }
+            }
         }
 
         [BurstCompile]
@@ -1472,35 +1507,16 @@ namespace C3Replication
                         MineCorridors = GetComponentLookup<C3MineCorridor>(true),
                         MineExits = GetComponentLookup<C3MineExit>(true),
                         MineReservations = GetComponentLookup<C3MineReservation>(true),
+                        Mines = GetComponentLookup<C3MineRuntime>(true),
+                        Cargo = GetComponentLookup<C3SurfaceWorkerCargo>(true),
+                        Leaving = GetComponentLookup<C3TransportLeaving>(true),
+                        EntitiesById = currentEntities,
                         States = GetComponentLookup<C3ReplicatedUnitActivityStep>(),
                         Replication = GetComponentLookup<C3ActivityReplication>(),
                         Tick = tick
                     };
                     if (activityCount >= 128) publishActivities.Schedule(activityCount, 64).Complete();
                     else publishActivities.Run(activityCount);
-                    gatheringActivities.Clear();
-                    new FindGatheringActivitiesJob
-                    {
-                        Published = publishedActivities.AsArray(),
-                        Gathering = gatheringActivities
-                    }.Run();
-                    var activitySteps = GetComponentLookup<C3ReplicatedUnitActivityStep>();
-                    foreach (int index in gatheringActivities)
-                    {
-                        PublishedActivity activity = publishedActivities[index];
-                        C3ReplicatedUnitActivityStep next =
-                            StateEncoder.CreateActivityState(activity.Entity, activity.State.Revision, tick);
-                        if (next.SameState(activity.Previous))
-                        {
-                            activity.Valid = false;
-                        }
-                        else
-                        {
-                            activitySteps[activity.Entity] = next;
-                            activity.State = next;
-                        }
-                        publishedActivities[index] = activity;
-                    }
 
                     new PublishActivityTracksJob
                     {
@@ -2414,19 +2430,6 @@ namespace C3Replication
             changedStateRecords.Add(record);
         }
 
-        [BurstCompile]
-        private struct FindGatheringActivitiesJob : IJob
-        {
-            [ReadOnly] public NativeArray<PublishedActivity> Published;
-            public NativeList<int> Gathering;
-
-            public void Execute()
-            {
-                for (int index = 0; index < Published.Length; index++)
-                    if (Published[index].Valid && Published[index].RequiresGatheringResource) Gathering.Add(index);
-            }
-        }
-
         // The activity tracks of a pass, published as Publish publishes a
         // UnitActivity record, without the record.
         [BurstCompile]
@@ -2561,9 +2564,11 @@ namespace C3Replication
             }
         }
 
-        // Entities the editor moved in place (C3ObjectEditAuthority): no
-        // record moves a standing replica, so each peer that knows one has it
-        // despawned and spawned again, where it now stands, on the next send.
+        // Entities whose spawn changed in place: the editor moved them
+        // (C3ObjectEditAuthority) or a mission changed whether they can be
+        // selected. No record carries either to a standing replica, so each
+        // peer that knows one has it despawned and spawned again, as it now
+        // stands, on the next send.
         private readonly HashSet<Entity> respawns = new();
 
         internal void Respawn(Entity entity)
@@ -2734,6 +2739,12 @@ namespace C3Replication
             };
             if (entities.Length >= 128) read.Schedule(entities.Length, 128).Complete();
             else read.Run(entities.Length);
+
+            int added = 0;
+            foreach (CatchUpState state in states)
+                added += (state.HasCombat ? 1 : 0) + (state.HasActivity ? 1 : 0) +
+                    (state.HasProjectile ? 1 : 0) + (state.HasOwnership ? 1 : 0);
+            peerStateRecords.Capacity = math.max(peerStateRecords.Capacity, peerStateRecords.Count + added);
 
             // Snapshot batches span ticks. Replay current durable tracks before
             // live changes so a transition during bootstrap cannot be lost.
@@ -3250,8 +3261,6 @@ namespace C3Replication
             public ulong EntityId;
             public float3 Position;
             public C3ReplicatedUnitActivityStep State;
-            public C3ReplicatedUnitActivityStep Previous;
-            public bool RequiresGatheringResource;
             public bool Valid;
         }
 
@@ -3280,6 +3289,10 @@ namespace C3Replication
             [ReadOnly] public ComponentLookup<C3MineCorridor> MineCorridors;
             [ReadOnly] public ComponentLookup<C3MineExit> MineExits;
             [ReadOnly] public ComponentLookup<C3MineReservation> MineReservations;
+            [ReadOnly] public ComponentLookup<C3MineRuntime> Mines;
+            [ReadOnly] public ComponentLookup<C3SurfaceWorkerCargo> Cargo;
+            [ReadOnly] public ComponentLookup<C3TransportLeaving> Leaving;
+            [ReadOnly] public NativeParallelHashMap<ulong, Entity> EntitiesById;
             [NativeDisableParallelForRestriction] public ComponentLookup<C3ReplicatedUnitActivityStep> States;
             [NativeDisableParallelForRestriction] public ComponentLookup<C3ActivityReplication> Replication;
             public NativeArray<PublishedActivity> Published;
@@ -3318,17 +3331,20 @@ namespace C3Replication
                     Transports.HasComponent(entity) ? Transports[entity] : default,
                     patrolling, patrolOrigin, patrolDestination);
                 if (Replication.HasComponent(entity)) Replication.SetComponentEnabled(entity, false);
-                // Gathering metadata is resolved on the authority thread before
-                // publication. Ordinary combat and movement tracks finish here.
-                if (!gathering)
+                if (gathering)
                 {
-                    if (next.SameState(previous))
-                    {
-                        Published[index] = default;
-                        return;
-                    }
-                    States[entity] = next;
+                    var facts = new GatheringFacts { Job = this, Worker = entity };
+                    next.IsGathering = (byte)(C3GatheringResource.TryGet(ref facts, Activities[entity].Kind,
+                        out next.GatheringResourceKind) ? 1 : 0);
+                    next.Leaving = (byte)(Leaving.HasComponent(entity) ? 1 : 0);
                 }
+
+                if (next.SameState(previous))
+                {
+                    Published[index] = default;
+                    return;
+                }
+                States[entity] = next;
 
                 Published[index] = new PublishedActivity
                 {
@@ -3336,10 +3352,44 @@ namespace C3Replication
                     EntityId = Identities[entity].Id.Value,
                     Position = Transforms[entity].Position,
                     State = next,
-                    Previous = previous,
-                    RequiresGatheringResource = gathering,
                     Valid = true
                 };
+            }
+
+            private struct GatheringFacts : IC3GatheringFacts
+            {
+                public PublishActivityChangesJob Job;
+                public Entity Worker;
+
+                public bool TryMineExit(out C3MineExit exit) => Job.MineExits.TryGetComponent(Worker, out exit);
+                public bool TryInterior(out C3Interior interior) => Job.Interiors.TryGetComponent(Worker, out interior);
+
+                public bool TryMineCorridor(out C3MineCorridor corridor) =>
+                    Job.MineCorridors.TryGetComponent(Worker, out corridor);
+
+                public bool TryMineReservation(out C3MineReservation reservation) =>
+                    Job.MineReservations.TryGetComponent(Worker, out reservation);
+
+                public bool TryOrder(out C3UnitOrder order)
+                {
+                    order = default;
+                    return Job.Orders.TryGetBuffer(Worker, out DynamicBuffer<C3UnitOrder> orders) &&
+                        C3UnitOrderAccess.TryGet(orders, out order);
+                }
+
+                public bool TryCargo(out C3SurfaceWorkerCargo cargo)
+                {
+                    bool enabled = Job.Cargo.HasComponent(Worker) && Job.Cargo.IsComponentEnabled(Worker);
+                    cargo = enabled ? Job.Cargo[Worker] : default;
+                    return enabled;
+                }
+
+                public bool TryMine(ulong mineId, out C3MineRuntime mine)
+                {
+                    mine = default;
+                    return Job.EntitiesById.TryGetValue(mineId, out Entity entity) &&
+                        Job.Mines.TryGetComponent(entity, out mine);
+                }
             }
         }
 
@@ -3408,16 +3458,21 @@ namespace C3Replication
                 NativeArray<Entity> entities)
             {
                 SnapshotId = snapshotId;
+                // A late joiner's snapshot spans the whole world: sized
+                // once, its lists never regrow through it.
+                Entities = new List<Entity>(entities.Length);
                 foreach (Entity entity in entities)
                 {
                     Entities.Add(entity);
                 }
+                Records = new List<C3ReplicaStateRecord>(entities.Length);
+                RecordIndices = new Dictionary<ulong, int>(entities.Length);
             }
 
             public ulong SnapshotId { get; }
-            public List<Entity> Entities { get; } = new();
-            public List<C3ReplicaStateRecord> Records { get; } = new();
-            public Dictionary<ulong, int> RecordIndices { get; } = new();
+            public List<Entity> Entities { get; }
+            public List<C3ReplicaStateRecord> Records { get; }
+            public Dictionary<ulong, int> RecordIndices { get; }
             public int CatchUpRecordCount { get; set; }
             public bool BeginSent { get; set; }
             // Where each batch's records end, and its encoded bytes.

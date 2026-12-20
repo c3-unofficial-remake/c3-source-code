@@ -43,8 +43,8 @@ namespace C3UI
         /// <summary>Under every layer: the match's cancel chain. True when it takes the press.</summary>
         public Func<bool>? EscapeBase { get; set; }
 
-        /// <summary>Over the HUD's tool windows: the match's armed command or gesture. True when it takes the press.</summary>
-        public Func<bool>? EscapeArmed { get; set; }
+        /// <summary>Over the HUD's shown tool windows, given the topmost: the match's armed command or gesture, then the player's pause. True when it takes the press.</summary>
+        public Func<VisualElement, bool>? EscapeOverTools { get; set; }
 
         /// <summary>The stack of the element's session, if its controls root has one.</summary>
         public static C3Layers? Of(VisualElement element) => C3ControlsRoot.SessionOf(element)?.Ui.Layers;
@@ -267,13 +267,15 @@ namespace C3UI
         {
             // A handler closes its own layer, and may open another.
             Layer[] open = Stack.ToArray();
-            bool armedAsked = false;
+            bool toolsAsked = false;
             for (int index = open.Length - 1; index >= 0; index--)
             {
-                if (open[index].Tool && !armedAsked)
+                // A hidden window keeps its place for reopening but takes no
+                // press: with none shown the match's cancel chain goes first.
+                if (open[index] is { Tool: true, Element: { } tool } && Shown(tool) && !toolsAsked)
                 {
-                    armedAsked = true;
-                    if (EscapeArmed?.Invoke() == true) return true;
+                    toolsAsked = true;
+                    if (EscapeOverTools?.Invoke(tool) == true) return true;
                 }
                 if (Stack.Contains(open[index]) && open[index].Escape()) return true;
             }

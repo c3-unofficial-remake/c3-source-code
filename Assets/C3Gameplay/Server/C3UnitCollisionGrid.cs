@@ -102,9 +102,10 @@ namespace C3Gameplay
 
         internal void EnsureCapacity(int count)
         {
-            Entries.Capacity = math.max(Entries.Capacity, count);
-            cells.Capacity = math.max(cells.Capacity, count);
-            largeCells.Capacity = math.max(largeCells.Capacity, count);
+            // Doubling: an exact fit rehashes the whole map at every spawn.
+            if (Entries.Capacity < count) Entries.Capacity = math.max(count, Entries.Capacity * 2);
+            if (cells.Capacity < count) cells.Capacity = math.max(count, cells.Capacity * 2);
+            if (largeCells.Capacity < count) largeCells.Capacity = math.max(count, largeCells.Capacity * 2);
         }
 
         internal bool HasMoved(Entry next) => !Entries.TryGetValue(next.Member.Entity, out var old) ||
@@ -239,16 +240,40 @@ namespace C3Gameplay
             out int scanPeriod)
         {
             FixedList4096Bytes<Entity> result = default;
-            foreach (Member member in NeighbourMembers(position, radius, id, tick, out scanPeriod))
-                result.Add(member.Entity);
+            using var members = new NativeArray<Member>(MembersPerQuery, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+            var found = NeighbourMembers(position, radius, id, tick, out scanPeriod, members);
+            for (int index = 0; index < found.Length; index++)
+                result.Add(found[index].Entity);
             return result;
         }
 
-        // At most VisitsPerLayer members per layer, which this list holds.
-        internal FixedList4096Bytes<Member> NeighbourMembers(float2 position, float radius, ulong id, ulong tick,
-            out int scanPeriod)
+        // The most members one query gathers: VisitsPerLayer per layer.
+        internal const int MembersPerQuery = VisitsPerLayer * 2;
+
+        // A query's members, in the caller's storage: a list a query fills
+        // without clearing or copying a fixed-size buffer each time.
+        internal struct Members
         {
-            FixedList4096Bytes<Member> result = default;
+            private NativeArray<Member> items;
+            public int Length { get; private set; }
+
+            public Members(NativeArray<Member> storage)
+            {
+                items = storage;
+                Length = 0;
+            }
+
+            public Member this[int index] => items[index];
+
+            public void Add(Member member) => items[Length++] = member;
+        }
+
+        // At most VisitsPerLayer members per layer, written to the start of
+        // storage, which holds MembersPerQuery.
+        internal Members NeighbourMembers(float2 position, float radius, ulong id, ulong tick,
+            out int scanPeriod, NativeArray<Member> storage)
+        {
+            var result = new Members(storage);
             scanPeriod = 1;
             // Rotate the first cell as well as its occupant window. A full cell
             // cannot permanently hide the next cell or a ship's outer footprint.

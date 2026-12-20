@@ -541,9 +541,10 @@ namespace C3Navigation
                 if (world.EntityManager.HasComponent<
                         C3NavigationTopologyRuntime>(entity))
                 {
-                    world.EntityManager.GetComponentData<
-                            C3NavigationTopologyRuntime>(entity)
-                        .Dispose();
+                    C3NavigationTopologyRuntime topology = world.EntityManager
+                        .GetComponentData<C3NavigationTopologyRuntime>(entity);
+                    topology.StopPathBatch();
+                    topology.Dispose();
                 }
 
                 C3NavigationMap navigationMap = world.EntityManager

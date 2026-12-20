@@ -414,6 +414,63 @@ return function(custom: Custom, difficulty: number, tables: Tables)
       local bounds = world.bounds { units = ids, average = true, radius = 0 }
       return if bounds ~= nil then { x = bounds.x, y = bounds.y } else nil
    end
+   -- The moves this tick's actions gave by unit, which the units hold only
+   -- from the next tick.
+   local issued: { [number]: { to: vector, attack: boolean } } = {}
+   -- Remembers a move for the units sent it that take one: a building, or a
+   -- unit on its way into or out of a host, stays where it stands.
+   local function issue(units: { number }, to: vector, attack: boolean)
+      local components = server.components
+      for _, id in ipairs(units) do
+         if
+            components.UnitOrder(id) ~= nil
+            and components.ExitCorridor(id) == nil
+            and components.TransportCorridor(id) == nil
+            and components.Interior(id) == nil
+         then
+            issued[id] = { to = to, attack = attack }
+         end
+      end
+   end
+   -- Where the living units stand once their moves end, on average, and
+   -- whether most of the moving ones attack-move: a turn keeps the move
+   -- under way rather than stopping the units where they are.
+   local function endPoint(ids: { string }): (Point?, boolean)
+      local owners = world.owners { units = ids }
+      local x, y, count, moving, attacking = 0, 0, 0, 0, 0
+      local standing: { string } = {}
+      for i, id in ipairs(ids) do
+         if owners[i] == 0 then
+            continue
+         end
+         local unit = assert(tonumber(id))
+         local move = issued[unit]
+         if move == nil then
+            for _, order in server.components.UnitOrder(unit) or ({} :: { server.UnitOrder }) do
+               if order.kind == server.enums.UnitOrderKind.Move then
+                  local flag: number = server.enums.UnitOrderFlags.AttackMove :: any
+                  move = { to = order.destination, attack = bit32.band(order.flags, flag) ~= 0 }
+               end
+            end
+         end
+         if move == nil then
+            standing[#standing + 1] = id
+            continue
+         end
+         x, y, count, moving = x + move.to.x, y + move.to.z, count + 1, moving + 1
+         if move.attack then
+            attacking += 1
+         end
+      end
+      local at = if #standing > 0 then average(standing) else nil
+      if at ~= nil then
+         x, y, count = x + at.x * #standing, y + at.y * #standing, count + #standing
+      end
+      if count == 0 then
+         return nil, false
+      end
+      return { x = x / count, y = y / count }, attacking * 2 > moving
+   end
    -- The living unit of a hostile slot within the area nearest its centre.
    local function nearestEnemy(slot: number, zone: Area): number?
       local hostile: { any } = {}
@@ -925,14 +982,10 @@ return function(custom: Custom, difficulty: number, tables: Tables)
          end
       elseif kind == A.OrderMoveToZone or kind == A.OrderAttackZone then
          if zone then
+            local attack = kind == A.OrderAttackZone
             eachOwner(units, function(_: number, ids: { number }): Command
-               return {
-                  move = {
-                     unit_ids = ids,
-                     to = center(zone),
-                     attack_move = kind == A.OrderAttackZone,
-                  },
-               }
+               issue(ids, center(zone), attack)
+               return { move = { unit_ids = ids, to = center(zone), attack_move = attack } }
             end)
          end
       elseif kind == A.OrderFindAndAttackEnemyInZone then
@@ -942,6 +995,7 @@ return function(custom: Custom, difficulty: number, tables: Tables)
                if target ~= nil then
                   return { attack = { unit_ids = ids, target_id = target } }
                end
+               issue(ids, center(zone), true)
                return { move = { unit_ids = ids, to = center(zone), attack_move = true } }
             end)
          end
@@ -973,7 +1027,7 @@ return function(custom: Custom, difficulty: number, tables: Tables)
             return { combat = { unit_ids = ids, kind = command :: any } }
          end)
       elseif kind == A.OrderSetDirectionToZone or kind == A.OrderSetDirectionToAngle then
-         local at = average(units)
+         local at, attack = endPoint(units)
          if at == nil then
             return
          end
@@ -988,8 +1042,10 @@ return function(custom: Custom, difficulty: number, tables: Tables)
          else
             return
          end
+         local to = vector.create(at.x, 0, at.y)
          eachOwner(units, function(_: number, ids: { number }): Command
-            return { move = { unit_ids = ids, to = vector.create(at.x, 0, at.y), facing = facing } }
+            issue(ids, to, attack)
+            return { move = { unit_ids = ids, to = to, facing = facing, attack_move = attack } }
          end)
       elseif kind == A.OrderMoveToZoneInstantly then
          local at = average(units)
@@ -1416,6 +1472,7 @@ return function(custom: Custom, difficulty: number, tables: Tables)
    local function tick(time: number, online: boolean)
       now = time
       onlineSession = online
+      table.clear(issued)
       if not state.initialStateExecuted then
          state.initialStateExecuted = true
          run("Initial", "")

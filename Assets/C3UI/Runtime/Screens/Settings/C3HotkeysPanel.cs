@@ -131,12 +131,18 @@ namespace C3UI.Screens.Settings
             apply(draft.Entries());
         }
 
-        private static string Display(C3HotkeyChord chord) => chord.ToString().Replace("+", " + ");
+        private C3HotkeyInput? Hotkeys => C3ControlsRoot.ProcessOf(this)?.Hotkeys;
+
+        private C3KeyboardLayout? listedLayout;
+
+        private string Display(C3HotkeyChord chord) =>
+            C3HotkeyInput.Text(chord, listedLayout ?? C3KeyboardLayout.Us, " + ");
 
         private void Refresh()
         {
             stale = !shown;
             if (stale) return;
+            listedLayout = Hotkeys?.Layout(Keyboard.current);
             C3SelectableList rows = table.Rows;
             rows.Clear();
             // The header names the rejected key and what holds it, as the
@@ -242,6 +248,8 @@ namespace C3UI.Screens.Settings
         private void Capture()
         {
             Keyboard keyboard = Keyboard.current;
+            // A layout switch renames the listed keys.
+            if (shown && keyboard != null && Hotkeys?.Layout(keyboard) is { } layout && layout != listedLayout) Refresh();
             // Each key's own press, as C3HotkeyInput.Pressed: anyKey stays
             // pressed while a modifier is held.
             // Escape is no binding: its C3Layers layer cancels the capture.
@@ -252,12 +260,17 @@ namespace C3UI.Screens.Settings
                 Clear(capturing, captureAlternative);
                 return;
             }
-            Key key = Key.None;
+            // The key binds as the layout names it: a letter as its letter.
+            Key key = Key.None, physical = Key.None;
             foreach (var control in keyboard.allKeys)
                 if (control.wasPressedThisFrame && control.keyCode is not (Key.LeftCtrl or Key.RightCtrl or
                     Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LeftCommand or Key.RightCommand
                     or Key.ContextMenu))
-                { key = control.keyCode; break; }
+                {
+                    physical = control.keyCode;
+                    key = (Hotkeys?.Layout(keyboard) ?? C3KeyboardLayout.Us).Binding(physical);
+                    break;
+                }
             // A held hotkey also takes a modifier pressed and let go alone.
             if (capturing.Hold)
             {
@@ -265,14 +278,14 @@ namespace C3UI.Screens.Settings
                 else if (Lone(keyboard, pressed: true) is Key down) loneModifier = down;
                 else if (loneModifier != Key.None && Lone(keyboard, pressed: false) == loneModifier)
                 {
-                    key = loneModifier;
+                    key = physical = loneModifier;
                     loneModifier = Key.None;
                 }
             }
             if (key == Key.None) return;
             var chord = C3HotkeyChord.IsLone(key) ? new C3HotkeyChord(key) : new C3HotkeyChord(key,
                 keyboard.ctrlKey.isPressed, keyboard.altKey.isPressed, keyboard.shiftKey.isPressed,
-                C3ControlKey.CommandHeld(keyboard, C3ControlsRoot.ProcessOf(this)?.Hotkeys.MacOS ?? C3ControlKey.MacOS));
+                C3ControlKey.CommandHeld(keyboard, Hotkeys?.MacOS ?? C3ControlKey.MacOS));
             if (C3ControlKey.IsSystemChord(chord))
             {
                 Reject(chord, text.Key("ui.hotkeys.reserved.macos", "macOS"),
@@ -293,7 +306,7 @@ namespace C3UI.Screens.Settings
                 return;
             }
             draft.Set(capturing, chord, captureAlternative, Definitions);
-            endKey = key;
+            endKey = physical;
             CancelCapture();
             apply(draft.Entries());
             Focus();

@@ -211,6 +211,37 @@ namespace C3World
         public C3Gameplay.C3OrderQueueMode QueueMode { get; }
     }
 
+    // The members a squad command names: the officer's troops and leaders
+    // the client recruited, or none for the server to recruit.
+    internal static class C3SquadMembersCodec
+    {
+        internal const int MaximumMemberCount = C3MatchRules.MaximumWorldObjects;
+
+        public static void Write(IReadOnlyList<WorldEntityId> ids, ref C3WireWriter writer)
+        {
+            writer.WriteVarUInt32(checked((uint)ids.Count));
+            for (int index = 0; index < ids.Count; index++)
+                writer.WriteVarUInt64(ids[index].Value);
+        }
+
+        public static WorldEntityId[] Read(ref C3WireReader reader)
+        {
+            uint count = reader.ReadVarUInt32();
+            if (count == 0) return Array.Empty<WorldEntityId>();
+            if (count > MaximumMemberCount || count > reader.RemainingBytes)
+                throw new C3WireFormatException("Invalid squad member count.");
+            WorldEntityId[] ids = new WorldEntityId[checked((int)count)];
+            var unique = new HashSet<ulong>(ids.Length);
+            for (int index = 0; index < ids.Length; index++)
+            {
+                ulong value = reader.ReadVarUInt64();
+                if (value == 0 || !unique.Add(value)) throw new C3WireFormatException("Invalid squad member.");
+                ids[index] = new WorldEntityId(value);
+            }
+            return ids;
+        }
+    }
+
     internal static class C3CommandMembers
     {
         public static void Write(WorldEntityId[] ids, ref C3WireWriter writer)

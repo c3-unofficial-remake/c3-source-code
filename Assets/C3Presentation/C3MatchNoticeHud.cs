@@ -337,9 +337,9 @@ namespace C3Presentation
                 string resource = UnitControlTooltips.ResourceLabel(unitControl.Text, kind);
                 string text = Value(1) > 0
                     ? unitControl.Text.Key("ui.ping.resource_upkeep",
-                        "%from%: %resource% %amount%, %gatherers% gathering, upkeep %upkeep%")
-                    : unitControl.Text.Key("ui.ping.resource", "%from%: %resource% %amount%, %gatherers% gathering");
-                return text.Replace("%resource%", resource).Replace("%amount%", ping.Label)
+                        "%from%: %Resource% %amount%, %gatherers% gathering, upkeep %upkeep%")
+                    : unitControl.Text.Key("ui.ping.resource", "%from%: %Resource% %amount%, %gatherers% gathering");
+                return unitControl.Text.WithResource(text, resource).Replace("%amount%", ping.Label)
                     .Replace("%gatherers%", Number(Value(0))).Replace("%upkeep%", Number(Value(1)));
             }
             if (C3PingTopics.TryStat(ping.Item, out string hint))
@@ -416,11 +416,11 @@ namespace C3Presentation
                     client.Bootstrap!.Blueprint.Participants.First(item => item.SlotId == slot).DisplayName,
                     process.Settings.Current);
                 bool sent = notification.Subject == C3NotificationSubject.ResourcesSent;
-                return unitControl.Text.Key(sent ? "ui.transfer.sent_notice" : "ui.transfer.received_notice",
-                        sent ? "You sent %amount% %resource% to %name%." : "%name% sent you %amount% %resource%.")
+                return unitControl.Text.WithResource(unitControl.Text.Key(sent ? "ui.transfer.sent_notice" : "ui.transfer.received_notice",
+                        sent ? "You sent %amount% %Resource% to %name%." : "%name% sent you %amount% %Resource%."),
+                        UnitControlTooltips.ResourceLabel(unitControl.Text, notification.Resource))
                     .Replace("%amount%", notification.Amount.ToString("N0",
                         new System.Globalization.NumberFormatInfo { NumberGroupSeparator = " " }))
-                    .Replace("%resource%", UnitControlTooltips.ResourceLabel(unitControl.Text, notification.Resource))
                     .Replace("%name%", player);
             }
             // A text per resource: the resource's name declines with the

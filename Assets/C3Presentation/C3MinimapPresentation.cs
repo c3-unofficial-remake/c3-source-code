@@ -333,8 +333,9 @@ namespace C3Presentation
             }
             state.PeaceBorders = borderMarkers.AsArray().AsReadOnly();
             markers.Clear();
-            // The editor's starts (C3WorldEditingClient.Starts), as buildings in their side's colour.
-            if (client is { IsEditorMode: true })
+            // The editor's starts (C3WorldEditingClient.Starts), as buildings in
+            // their side's colour, while its tools are out: a running world has none.
+            if (client is { IsEditorMode: true } && client.Editing.Tools)
                 foreach ((PlayerSlotId side, float2 at) in client.Editing.Starts)
                     if (participantColors.TryGetValue(side.Value, out int color))
                         markers.Add(new C3MinimapObject(math.saturate(at / mapSize + .5f), color, true));
@@ -668,7 +669,9 @@ namespace C3Presentation
         {
             if (state == null || client == null) return;
             state.OwnColor = null;
-            state.Palette = C3InterfaceData.Of(process!, client.World.EntityManager).PlayerColors;
+            C3InterfaceData match = C3InterfaceData.Of(process!, client.World.EntityManager);
+            state.Palette = match.PlayerColors;
+            state.PaletteNames = match.PlayerColorNames;
             foreach (WorldParticipant participant in participants)
                 if (participant.SlotId == client.Players.PrimarySlot) state.OwnColor = participant.Color;
             state.SetPlayers(PlayerRows(text!, replayCountries ?? participants, client.Roster, client.Players.Results, shownScores,

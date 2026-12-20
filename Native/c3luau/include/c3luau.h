@@ -168,6 +168,27 @@ C3LUAU_API void* c3luau_newbuffer(lua_State* thread, int size);
 // The bytes of a buffer, valid while it stays on the stack; null for any
 // other type.
 C3LUAU_API void* c3luau_tobuffer(lua_State* thread, int index, int* size);
+// A host object as a script holds it: a userdata of the host's kind and key.
+typedef struct c3luau_object
+{
+    long long key;
+    int kind;
+} c3luau_object;
+
+// Pushes a host object, which c3luau_setmetatable may give methods. Once the
+// collector frees it, or the state closes, it waits in c3luau_collected for
+// the host to release what it named: the collector never calls the host.
+C3LUAU_API void c3luau_pushobject(lua_State* thread, int kind, long long key);
+// The key of the host object of kind at index; 0 for any other value.
+C3LUAU_API long long c3luau_toobject(lua_State* thread, int index, int kind);
+// Moves at most capacity collected host objects into objects, oldest first,
+// and returns how many it moved.
+C3LUAU_API int c3luau_collected(lua_State* state, c3luau_object* objects, int capacity);
+// Runs the collector as far as allocating kilobytes would: what a host
+// object holds outside the state, which the collector cannot see, paces it.
+// The collector may free host objects, which only queue for
+// c3luau_collected; it runs no script code.
+C3LUAU_API void c3luau_step(lua_State* thread, int kilobytes);
 C3LUAU_API void c3luau_pushvector(lua_State* thread, float x, float y, float z);
 // Writes a vector's three components to xyz and returns 1; 0 for any other
 // type.

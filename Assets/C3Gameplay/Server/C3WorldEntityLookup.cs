@@ -62,8 +62,9 @@ namespace C3Gameplay
                 }
                 members.Remove(entity);
             }
-            members.Capacity = math.max(members.Capacity, count);
-            nativeEntitiesById.Capacity = math.max(nativeEntitiesById.Capacity, count);
+            // Doubling: an exact fit rehashes the whole map at every spawn.
+            if (members.Capacity < count) members.Capacity = math.max(count, members.Capacity * 2);
+            if (nativeEntitiesById.Capacity < count) nativeEntitiesById.Capacity = math.max(count, nativeEntitiesById.Capacity * 2);
             added.Clear();
             added.Capacity = math.max(added.Capacity, count);
             new FindAddedEntities

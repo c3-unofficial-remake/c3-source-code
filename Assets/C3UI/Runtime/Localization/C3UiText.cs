@@ -200,10 +200,12 @@ namespace C3UI.Localization
         public static string TranslateOf(VisualElement element, string source) => TranslateOf(Of(element), source);
 
         // A player colour's name for its flag's tooltip; empty where content names none.
-        public static string PlayerColorOf(C3UiText? text, C3Process process, int index)
+        public static string PlayerColorOf(C3UiText? text, C3Process process, int index) =>
+            PlayerColorOf(text, (text?.Interface ?? process.Interface).PlayerColorNames, index);
+
+        public static string PlayerColorOf(C3UiText? text, IReadOnlyList<string> names, int index)
         {
-            string[] names = (text?.Interface ?? process.Interface).PlayerColorNames;
-            string key = index >= 0 && index < names.Length ? names[index] : string.Empty;
+            string key = index >= 0 && index < names.Count ? names[index] : string.Empty;
             return key.Length == 0 ? string.Empty : KeyOf(text, key, key);
         }
 
@@ -349,8 +351,13 @@ namespace C3UI.Localization
         // bot's; fallback, the world participant's name, for a bot of a map
         // that names its players. The generator's participants are record
         // keys ("player0"), never shown.
+        // The names a scenario gives sides, shown in place of their players'
+        // and of the sides' own (C3ScenarioPlayer); empty while none plays.
+        public Dictionary<PlayerSlotId, string> SideNames { get; } = new();
+
         public string PlayerName(C3RosterView roster, PlayerSlotId slot, string fallback, C3SettingsValues settings)
         {
+            if (SideNames.TryGetValue(slot, out string named)) return named;
             StreamerNames.HoldForBots(roster.Countries.Select(country => country.NameKey));
             string? names = null;
             foreach (C3RosterPlayer controller in roster.ControllersOf(slot))
@@ -543,6 +550,12 @@ namespace C3UI.Localization
 
         // The culture of the text on screen, for collation.
         public CultureInfo Culture => CultureOf(Texts, locale);
+
+        // A resource's name in a text: %resource% lowercased in the text's
+        // culture, for a name inside a sentence, and %Resource% as written,
+        // for a name that leads or a language that capitalises nouns.
+        public string WithResource(string text, string name) =>
+            text.Replace("%Resource%", name).Replace("%resource%", name.ToLower(Culture));
 
         // The bindings texts name as %key:<hotkey id>% (C3HotkeyInput.WithKeys).
         public C3HotkeyInput Hotkeys => process.Hotkeys;

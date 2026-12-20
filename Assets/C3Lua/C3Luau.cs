@@ -23,6 +23,14 @@ namespace C3Lua
         void Faulted(Exception error);
     }
 
+    // A host object the collector freed (c3luau_object).
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct HostObject
+    {
+        public long Key;
+        public int Kind;
+    }
+
     internal static class C3Luau
     {
         private const string Library = "c3luau";
@@ -104,6 +112,11 @@ namespace C3Lua
         [DllImport(Library, EntryPoint = "c3luau_tobuffer")] public static extern IntPtr ToBuffer(IntPtr stack, int index, out int size);
         [DllImport(Library, EntryPoint = "c3luau_pushvector")] private static extern void PushVector(IntPtr stack, float x, float y, float z);
         [DllImport(Library, EntryPoint = "c3luau_tovector")] private static extern unsafe int ToVector(IntPtr stack, int index, float* xyz);
+        [DllImport(Library, EntryPoint = "c3luau_pushobject")] public static extern void PushObject(IntPtr stack, int kind, long key);
+        // 0 for a value that is no host object of kind.
+        [DllImport(Library, EntryPoint = "c3luau_toobject")] public static extern long ToObject(IntPtr stack, int index, int kind);
+        [DllImport(Library, EntryPoint = "c3luau_step")] public static extern void Step(IntPtr stack, int kilobytes);
+        [DllImport(Library, EntryPoint = "c3luau_collected")] private static extern unsafe int Collected(IntPtr stack, HostObject* objects, int capacity);
 
         // Field and global names are Key(name).
         [DllImport(Library, EntryPoint = "c3luau_getfield")] public static extern void GetField(IntPtr stack, int index, IntPtr name);
@@ -264,6 +277,13 @@ namespace C3Lua
         {
             IntPtr target = NewBuffer(stack, bytes.Length);
             bytes.CopyTo(new Span<byte>((void*)target, bytes.Length));
+        }
+
+        // Moves the host objects the collector freed into objects, oldest
+        // first, and returns how many it moved.
+        public static unsafe int Collected(IntPtr stack, HostObject[] objects)
+        {
+            fixed (HostObject* into = objects) return Collected(stack, into, objects.Length);
         }
 
         // A point on the ground, x and z, as a vector with y 0.

@@ -31,6 +31,9 @@ namespace C3Audio
         private readonly List<C3Lightning.Thunder> owed = new();
         private readonly List<(Task<float[]> Samples, float Gain)> pending = new();
         private float2 rain;
+        // Silent until the match shows: its first passes run behind the
+        // loading screen.
+        private bool active;
 
         internal void Configure(C3Settings playerSettings, C3PrecipitationSystem rainSystem, C3LightningSystem strikes)
         {
@@ -68,9 +71,11 @@ namespace C3Audio
             return presence * new float2(LightLevel * math.cos(heavy * math.PI * 0.5f), HeavyLevel * math.sin(heavy * math.PI * 0.5f));
         }
 
+        internal void SetPresentationActive(bool value) => active = value;
+
         protected override void OnUpdate()
         {
-            if (lightRain == null || heavyRain == null || thunder == null) return;
+            if (lightRain == null || heavyRain == null || thunder == null || !active) return;
             float bus = C3AudioBusLevels.Gain(settings, C3AudioBus.Ambient);
             float2 target = RainMix(precipitation.RainStrength, precipitation.RainShare, precipitation.ViewDistance);
             rain = math.lerp(rain, target, 1f - math.exp(-UnityEngine.Time.unscaledDeltaTime * RainFollow));

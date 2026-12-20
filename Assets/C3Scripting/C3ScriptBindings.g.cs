@@ -14,6 +14,98 @@ namespace C3Scripting
         // Binds its functions (C3ScriptFunction, C3ScriptMethod) and enums into its host.
         internal void Bind(C3ScriptHost.Binder binder)
         {
+            binder.Function("client.time.now", stack =>
+            {
+                var answer = Now();
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.time.frame", stack =>
+            {
+                return host!.Await(stack, token => NextFrame(token), (into, answer) => C3ScriptGlue.Push(into, answer), "client.time.frame");
+            });
+            binder.Function("client.camera.get", stack =>
+            {
+                var answer = GetCamera();
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.camera.set", stack =>
+            {
+                SetCamera(C3Scripting.C3ScriptRecords.ReadC3ScriptCameraPose(stack, 1));
+                return 0;
+            });
+            binder.Function("client.camera.take", stack =>
+            {
+                TakeCamera();
+                return 0;
+            });
+            binder.Function("client.camera.release", stack =>
+            {
+                ReleaseCamera();
+                return 0;
+            });
+            binder.Function("client.camera.reset", stack =>
+            {
+                ResetCamera();
+                return 0;
+            });
+            binder.Function("client.camera.screen", stack =>
+            {
+                var answer = ScreenOf(C3ScriptArgument.Point(stack, 1, "client.camera.screen"), (System.Double?)C3ScriptArgument.Nullable(stack, 2, "client.camera.screen"));
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.screen.fade", stack =>
+            {
+                Fade((System.Double)C3ScriptArgument.Number(stack, 1, "client.screen.fade"), C3ScriptArgument.Text(stack, 2, "client.screen.fade"));
+                return 0;
+            });
+            binder.Function("client.screen.interface", stack =>
+            {
+                ShowInterface(C3ScriptArgument.Flag(stack, 1, "client.screen.interface"));
+                return 0;
+            });
+            binder.Function("client.screen.part", stack =>
+            {
+                ShowPart(C3ScriptArgument.Text(stack, 1, "client.screen.part") ?? string.Empty, C3ScriptArgument.Flag(stack, 2, "client.screen.part"));
+                return 0;
+            });
+            binder.Function("client.screen.markers", stack =>
+            {
+                ShowMarkers(C3ScriptArgument.Flag(stack, 1, "client.screen.markers"));
+                return 0;
+            });
+            binder.Function("client.screen.fog", stack =>
+            {
+                ShowFog(C3ScriptArgument.Flag(stack, 1, "client.screen.fog"));
+                return 0;
+            });
+            binder.Function("client.screen.smoke", stack =>
+            {
+                Smoke((System.Double)C3ScriptArgument.Number(stack, 1, "client.screen.smoke"), (System.Double)C3ScriptArgument.Number(stack, 2, "client.screen.smoke"));
+                return 0;
+            });
+            binder.Function("client.screen.caption", stack =>
+            {
+                Caption(C3ScriptArgument.Text(stack, 1, "client.screen.caption"));
+                return 0;
+            });
+            binder.Function("client.screen.cursor", stack =>
+            {
+                ShowCursorPart(C3ScriptArgument.Flag(stack, 1, "client.screen.cursor"));
+                return 0;
+            });
+            binder.Function("client.input.pointer", stack =>
+            {
+                Pointer(C3ScriptArgument.Point(stack, 1, "client.input.pointer"), C3ScriptArgument.Flag(stack, 2, "client.input.pointer"), C3ScriptArgument.Flag(stack, 3, "client.input.pointer"));
+                return 0;
+            });
+            binder.Function("client.input.wheel", stack =>
+            {
+                Wheel((System.Double)C3ScriptArgument.Number(stack, 1, "client.input.wheel"));
+                return 0;
+            });
             binder.Function("client.economy.market", stack =>
             {
                 var answer = Market();
@@ -56,6 +148,11 @@ namespace C3Scripting
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
+            binder.Function("client.editing.simulate", stack =>
+            {
+                Simulate(C3ScriptArgument.Flag(stack, 1, "client.editing.simulate"));
+                return 0;
+            });
             binder.Function("client.editing.place", stack =>
             {
                 var answer = Place(C3ScriptArgument.Text(stack, 1, "client.editing.place") ?? string.Empty, C3ScriptArgument.Point(stack, 2, "client.editing.place"), (System.Single?)C3ScriptArgument.Nullable(stack, 3, "client.editing.place"));
@@ -70,31 +167,31 @@ namespace C3Scripting
             });
             binder.Function("client.entities.count", stack =>
             {
-                var answer = CountPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (C3ScriptArgument.NullableHandle(stack, 2, "client.entities.count") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
+                var answer = CountPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (host!.NullableHandle(stack, 2, C3ScriptHandle.Kind, "client.entities.count") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("client.entities.ids", stack =>
             {
-                var answer = PlanIds(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (C3ScriptArgument.NullableHandle(stack, 2, "client.entities.ids") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
+                var answer = PlanIds(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (host!.NullableHandle(stack, 2, C3ScriptHandle.Kind, "client.entities.ids") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("client.entities.nearest", stack =>
             {
-                var answer = NearestPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Point(stack, 2, "client.entities.nearest"), (C3ScriptArgument.NullableHandle(stack, 3, "client.entities.nearest") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
+                var answer = NearestPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Point(stack, 2, "client.entities.nearest"), (host!.NullableHandle(stack, 3, C3ScriptHandle.Kind, "client.entities.nearest") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("client.entities.groups", stack =>
             {
-                var answer = PlanGroups(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Flag(stack, 2, "client.entities.groups"), (C3ScriptArgument.NullableHandle(stack, 3, "client.entities.groups") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
+                var answer = PlanGroups(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Flag(stack, 2, "client.entities.groups"), (host!.NullableHandle(stack, 3, C3ScriptHandle.Kind, "client.entities.groups") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("client.entities.set", stack =>
             {
-                var answer = PlanSet(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (C3ScriptArgument.NullableHandle(stack, 2, "client.entities.set") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
+                var answer = PlanSet(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (host!.NullableHandle(stack, 2, C3ScriptHandle.Kind, "client.entities.set") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
                 host!.PushObject(stack, answer);
                 return 1;
             });
@@ -122,6 +219,12 @@ namespace C3Scripting
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
+            binder.Function("client.hud.notices", stack =>
+            {
+                var answer = HudNotices();
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
             binder.Function("client.hud.stats", stack =>
             {
                 var answer = Stats();
@@ -143,6 +246,11 @@ namespace C3Scripting
             binder.Function("client.input.hold", stack =>
             {
                 Hold(C3ScriptArgument.Text(stack, 1, "client.input.hold") ?? string.Empty);
+                return 0;
+            });
+            binder.Function("client.input.lift", stack =>
+            {
+                Lift(C3ScriptArgument.Text(stack, 1, "client.input.lift") ?? string.Empty);
                 return 0;
             });
             binder.Function("client.input.release", stack =>
@@ -197,6 +305,25 @@ namespace C3Scripting
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
+            binder.Function("client.photo.open", stack =>
+            {
+                OpenPhoto();
+                return 0;
+            });
+            binder.Function("client.photo.close", stack =>
+            {
+                ClosePhoto();
+                return 0;
+            });
+            binder.Function("client.photo.shoot", stack =>
+            {
+                return host!.Await(stack, token => Shoot(token), (into, answer) => C3ScriptGlue.Push(into, answer), "client.photo.shoot");
+            });
+            binder.Function("client.screen.image", stack =>
+            {
+                ShowImage(C3ScriptArgument.Text(stack, 1, "client.screen.image"));
+                return 0;
+            });
             binder.Function("client.match.players", stack =>
             {
                 var answer = Players();
@@ -215,9 +342,138 @@ namespace C3Scripting
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
+            binder.Function("client.replay.state", stack =>
+            {
+                var answer = ReplayState();
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.replay.seek", stack =>
+            {
+                return host!.Await(stack, token => Seek((System.Double)C3ScriptArgument.Number(stack, 1, "client.replay.seek"), token), "client.replay.seek");
+            });
+            binder.Function("client.replay.speed", stack =>
+            {
+                Speed((System.Double)C3ScriptArgument.Number(stack, 1, "client.replay.speed"));
+                return 0;
+            });
+            binder.Function("client.replay.pause", stack =>
+            {
+                Pause(C3ScriptArgument.Flag(stack, 1, "client.replay.pause"));
+                return 0;
+            });
+            binder.Function("client.replay.watch", stack =>
+            {
+                Watch((System.Int32)C3ScriptArgument.Number(stack, 1, "client.replay.watch"));
+                return 0;
+            });
+            binder.Function("client.replay.fog", stack =>
+            {
+                Fog(C3ScriptArgument.Flag(stack, 1, "client.replay.fog"));
+                return 0;
+            });
+            binder.Function("client.replay.sky", stack =>
+            {
+                Sky(C3Scripting.C3ScriptRecords.ReadC3ScriptSky(stack, 1));
+                return 0;
+            });
             binder.Function("client.terrain.placement", stack =>
             {
                 var answer = Placement(C3ScriptArgument.Text(stack, 1, "client.terrain.placement") ?? string.Empty, C3ScriptArgument.Point(stack, 2, "client.terrain.placement"));
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.shown", stack =>
+            {
+                var answer = UiShown(C3ScriptArgument.Text(stack, 1, "client.ui.shown") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.enabled", stack =>
+            {
+                var answer = UiEnabled(C3ScriptArgument.Text(stack, 1, "client.ui.enabled") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.text", stack =>
+            {
+                var answer = UiText(C3ScriptArgument.Text(stack, 1, "client.ui.text") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.data", stack =>
+            {
+                var answer = UiData(C3ScriptArgument.Text(stack, 1, "client.ui.data") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.where", stack =>
+            {
+                var answer = UiWhere(C3ScriptArgument.Text(stack, 1, "client.ui.where") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.state", stack =>
+            {
+                var answer = UiState(C3ScriptArgument.Text(stack, 1, "client.ui.state") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.controls", stack =>
+            {
+                var answer = UiControls(C3ScriptArgument.Text(stack, 1, "client.ui.controls"), C3ScriptArgument.Text(stack, 2, "client.ui.controls"));
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.press", stack =>
+            {
+                var answer = UiPress(C3ScriptArgument.Text(stack, 1, "client.ui.press") ?? string.Empty, C3Scripting.C3ScriptRecords.ReadC3ScriptPress(stack, 2));
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.select", stack =>
+            {
+                var answer = UiSelect(C3ScriptArgument.Text(stack, 1, "client.ui.select") ?? string.Empty, C3ScriptArgument.Text(stack, 2, "client.ui.select") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.fill", stack =>
+            {
+                var answer = UiFill(C3ScriptArgument.Text(stack, 1, "client.ui.fill") ?? string.Empty, C3ScriptArgument.Text(stack, 2, "client.ui.fill") ?? string.Empty);
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.check", stack =>
+            {
+                var answer = UiCheck(C3ScriptArgument.Text(stack, 1, "client.ui.check") ?? string.Empty, C3ScriptArgument.Flag(stack, 2, "client.ui.check"));
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.slide", stack =>
+            {
+                var answer = UiSlide(C3ScriptArgument.Text(stack, 1, "client.ui.slide") ?? string.Empty, (System.Single)C3ScriptArgument.Number(stack, 2, "client.ui.slide"));
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.scroll", stack =>
+            {
+                var answer = UiScroll(C3ScriptArgument.Text(stack, 1, "client.ui.scroll") ?? string.Empty, (System.Single?)C3ScriptArgument.Nullable(stack, 2, "client.ui.scroll"));
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.escape", stack =>
+            {
+                var answer = UiEscapePress();
+                C3ScriptGlue.Push(stack, answer);
+                return 1;
+            });
+            binder.Function("client.ui.open", stack =>
+            {
+                return host!.Await(stack, token => UiOpen(C3ScriptArgument.Text(stack, 1, "client.ui.open") ?? string.Empty, token), (into, answer) => C3ScriptGlue.Push(into, answer), "client.ui.open");
+            });
+            binder.Function("client.ui.find", stack =>
+            {
+                var answer = UiFind(C3ScriptArgument.Text(stack, 1, "client.ui.find") ?? string.Empty, C3ScriptArgument.Text(stack, 2, "client.ui.find"));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
@@ -259,12 +515,12 @@ namespace C3Scripting
             });
             binder.Function("client.selection.set", stack =>
             {
-                Select(new C3ScriptHandle(C3ScriptArgument.Handle(stack, 1, "client.selection.set")));
+                Select(new C3ScriptHandle(host!.Handle(stack, 1, C3ScriptHandle.Kind, "client.selection.set")));
                 return 0;
             });
             binder.Function("client.landings", stack =>
             {
-                var answer = Landings(new C3ScriptHandle(C3ScriptArgument.Handle(stack, 1, "client.landings")), C3ScriptArgument.Point(stack, 2, "client.landings"));
+                var answer = Landings(new C3ScriptHandle(host!.Handle(stack, 1, C3ScriptHandle.Kind, "client.landings")), C3ScriptArgument.Point(stack, 2, "client.landings"));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
@@ -281,12 +537,12 @@ namespace C3Scripting
             });
             binder.Function("client.camera.frame", stack =>
             {
-                Frame(new C3ScriptHandle(C3ScriptArgument.Handle(stack, 1, "client.camera.frame")));
+                Frame(new C3ScriptHandle(host!.Handle(stack, 1, C3ScriptHandle.Kind, "client.camera.frame")));
                 return 0;
             });
             binder.Function("client.submit", stack =>
             {
-                var answer = Submit(C3Lua.C3LuaRecords.ReadCommand(stack, 1), (C3ScriptArgument.NullableHandle(stack, 2, "client.submit") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
+                var answer = Submit(C3Lua.C3LuaRecords.ReadCommand(stack, 1), (host!.NullableHandle(stack, 2, C3ScriptHandle.Kind, "client.submit") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
@@ -593,6 +849,46 @@ namespace C3Scripting
 
 namespace C3Scripting
 {
+    partial class C3ScenarioScripts
+    {
+        // Binds its functions (C3ScriptFunction, C3ScriptMethod) and enums into its host.
+        internal void Bind(C3ScriptHost.Binder binder)
+        {
+            binder.Function("scenario.play", stack =>
+            {
+                return host!.Await(stack, token => Play(C3Scripting.C3ScriptRecords.ReadC3ScriptScenarioMatch(stack, 1), token), (into, answer) => C3ScriptGlue.Push(into, answer), "scenario.play");
+            });
+            binder.Function("scenario.shot", stack =>
+            {
+                return host!.Await(stack, token => Shot(C3Scripting.C3ScriptRecords.ReadC3ScriptShot(stack, 1), token), (into, answer) => C3ScriptGlue.Push(into, answer), "scenario.shot");
+            });
+            binder.Function("scenario.cut", stack =>
+            {
+                return host!.Await(stack, token => Cut(token), "scenario.cut");
+            });
+            binder.Function("scenario.setting", stack =>
+            {
+                Setting(C3ScriptArgument.Text(stack, 1, "scenario.setting") ?? string.Empty, C3ScriptArgument.Text(stack, 2, "scenario.setting") ?? string.Empty);
+                return 0;
+            });
+            binder.Function("scenario.replay", stack =>
+            {
+                return host!.Await(stack, token => Replay(C3ScriptArgument.Text(stack, 1, "scenario.replay"), token), (into, answer) => C3ScriptGlue.Push(into, answer), "scenario.replay");
+            });
+            binder.Function("scenario.menu", stack =>
+            {
+                return host!.Await(stack, token => Menu(C3Scripting.C3ScriptRecords.ReadC3ScriptScenarioMenu(stack, 1), token), (into, answer) => C3ScriptGlue.Push(into, answer), "scenario.menu");
+            });
+            binder.Function("scenario.follow", stack =>
+            {
+                return host!.Await(stack, token => Follow(token), (into, answer) => C3ScriptGlue.Push(into, answer), "scenario.follow");
+            });
+        }
+    }
+}
+
+namespace C3Scripting
+{
     partial class C3ScriptSets
     {
         // Binds its functions (C3ScriptFunction, C3ScriptMethod) and enums into its host.
@@ -600,44 +896,44 @@ namespace C3Scripting
         {
             binder.Method("Set", "filter", stack =>
             {
-                Filter(C3ScriptArgument.Handle(stack, 1, "Set:filter"), C3Scripting.C3ScriptRecords.ReadC3ScriptSetFilter(stack, 2));
+                Filter(host!.Handle(stack, 1, "Set", "Set:filter"), C3Scripting.C3ScriptRecords.ReadC3ScriptSetFilter(stack, 2));
                 return 0;
             });
             binder.Method("Set", "copy", stack =>
             {
-                var answer = Copy(C3ScriptArgument.Handle(stack, 1, "Set:copy"));
+                var answer = Copy(host!.Handle(stack, 1, "Set", "Set:copy"));
                 host!.PushObject(stack, answer);
                 return 1;
             });
             binder.Method("Set", "add", stack =>
             {
-                Add(C3ScriptArgument.Handle(stack, 1, "Set:add"), new C3ScriptHandle(C3ScriptArgument.Handle(stack, 2, "Set:add")));
+                Add(host!.Handle(stack, 1, "Set", "Set:add"), new C3ScriptHandle(host!.Handle(stack, 2, C3ScriptHandle.Kind, "Set:add")));
                 return 0;
             });
             binder.Method("Set", "remove", stack =>
             {
-                Remove(C3ScriptArgument.Handle(stack, 1, "Set:remove"), new C3ScriptHandle(C3ScriptArgument.Handle(stack, 2, "Set:remove")));
+                Remove(host!.Handle(stack, 1, "Set", "Set:remove"), new C3ScriptHandle(host!.Handle(stack, 2, C3ScriptHandle.Kind, "Set:remove")));
                 return 0;
             });
             binder.Method("Set", "intersect", stack =>
             {
-                Intersect(C3ScriptArgument.Handle(stack, 1, "Set:intersect"), new C3ScriptHandle(C3ScriptArgument.Handle(stack, 2, "Set:intersect")));
+                Intersect(host!.Handle(stack, 1, "Set", "Set:intersect"), new C3ScriptHandle(host!.Handle(stack, 2, C3ScriptHandle.Kind, "Set:intersect")));
                 return 0;
             });
             binder.Method("Set", "count", stack =>
             {
-                var answer = Count(C3ScriptArgument.Handle(stack, 1, "Set:count"));
+                var answer = Count(host!.Handle(stack, 1, "Set", "Set:count"));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Method("Set", "free", stack =>
             {
-                Free(C3ScriptArgument.Handle(stack, 1, "Set:free"));
+                Free(host!.Handle(stack, 1, "Set", "Set:free"));
                 return 0;
             });
             binder.Method("Set", "rows", stack =>
             {
-                var answer = Rows(C3ScriptArgument.Handle(stack, 1, "Set:rows"));
+                var answer = Rows(host!.Handle(stack, 1, "Set", "Set:rows"));
                 host!.PushRows(stack, answer, "C3ScriptUnitRows");
                 return 1;
             });
@@ -896,6 +1192,11 @@ namespace C3Scripting
                 AddHealthModifier((System.Int32)C3ScriptArgument.Number(stack, 1, "server.economy.add_health_modifier"), C3ScriptArgument.Text(stack, 2, "server.economy.add_health_modifier") ?? string.Empty, (System.Int32)C3ScriptArgument.Number(stack, 3, "server.economy.add_health_modifier"), (System.Int32)C3ScriptArgument.Number(stack, 4, "server.economy.add_health_modifier"));
                 return 0;
             });
+            binder.Function("server.editing.environment", stack =>
+            {
+                EnvironmentAt((System.Single)C3ScriptArgument.Number(stack, 1, "server.editing.environment"), (System.Single)C3ScriptArgument.Number(stack, 2, "server.editing.environment"), (System.Single)C3ScriptArgument.Number(stack, 3, "server.editing.environment"), (System.Int32)C3ScriptArgument.Number(stack, 4, "server.editing.environment"), (System.Int32)C3ScriptArgument.Number(stack, 5, "server.editing.environment"));
+                return 0;
+            });
             binder.Function("server.editing.place", stack =>
             {
                 var answer = Place(C3Scripting.C3ScriptRecords.ReadC3ScriptPlacement(stack, 1));
@@ -942,31 +1243,31 @@ namespace C3Scripting
             });
             binder.Function("server.entities.count", stack =>
             {
-                var answer = CountPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (C3ScriptArgument.NullableHandle(stack, 2, "server.entities.count") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
+                var answer = CountPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (host!.NullableHandle(stack, 2, C3ScriptHandle.Kind, "server.entities.count") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("server.entities.ids", stack =>
             {
-                var answer = PlanIds(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (C3ScriptArgument.NullableHandle(stack, 2, "server.entities.ids") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
+                var answer = PlanIds(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (host!.NullableHandle(stack, 2, C3ScriptHandle.Kind, "server.entities.ids") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("server.entities.nearest", stack =>
             {
-                var answer = NearestPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Point(stack, 2, "server.entities.nearest"), (C3ScriptArgument.NullableHandle(stack, 3, "server.entities.nearest") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
+                var answer = NearestPlan(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Point(stack, 2, "server.entities.nearest"), (host!.NullableHandle(stack, 3, C3ScriptHandle.Kind, "server.entities.nearest") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("server.entities.groups", stack =>
             {
-                var answer = PlanGroups(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Flag(stack, 2, "server.entities.groups"), (C3ScriptArgument.NullableHandle(stack, 3, "server.entities.groups") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
+                var answer = PlanGroups(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), C3ScriptArgument.Flag(stack, 2, "server.entities.groups"), (host!.NullableHandle(stack, 3, C3ScriptHandle.Kind, "server.entities.groups") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
             binder.Function("server.entities.set", stack =>
             {
-                var answer = PlanSet(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (C3ScriptArgument.NullableHandle(stack, 2, "server.entities.set") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
+                var answer = PlanSet(C3Scripting.C3ScriptRecords.ReadC3ScriptEntityPlan(stack, 1), (host!.NullableHandle(stack, 2, C3ScriptHandle.Kind, "server.entities.set") is { } handle2 ? new C3ScriptHandle(handle2) : (C3ScriptHandle?)null));
                 host!.PushObject(stack, answer);
                 return 1;
             });
@@ -1006,6 +1307,11 @@ namespace C3Scripting
                 var answer = Status((System.Double)C3ScriptArgument.Number(stack, 1, "server.squads.status"));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
+            });
+            binder.Function("server.terrain.road", stack =>
+            {
+                Road(C3Scripting.C3ScriptRecords.ReadC3ScriptRoad(stack, 1));
+                return 0;
             });
             binder.Function("server.terrain.brush", stack =>
             {
@@ -1121,7 +1427,7 @@ namespace C3Scripting
             });
             binder.Function("server.submit", stack =>
             {
-                var answer = Submit((System.Int32)C3ScriptArgument.Number(stack, 1, "server.submit"), C3Lua.C3LuaRecords.ReadCommand(stack, 2), (C3ScriptArgument.NullableHandle(stack, 3, "server.submit") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
+                var answer = Submit((System.Int32)C3ScriptArgument.Number(stack, 1, "server.submit"), C3Lua.C3LuaRecords.ReadCommand(stack, 2), (host!.NullableHandle(stack, 3, C3ScriptHandle.Kind, "server.submit") is { } handle3 ? new C3ScriptHandle(handle3) : (C3ScriptHandle?)null));
                 C3ScriptGlue.Push(stack, answer);
                 return 1;
             });
@@ -1726,6 +2032,8 @@ namespace C3Scripting
                 case C3Scripting.C3MissionZoneData record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptBotSeat record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptBrush record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptCamera record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptCameraPose record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptCaptureRules record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptCell record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptClip record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
@@ -1740,6 +2048,7 @@ namespace C3Scripting
                 case C3Scripting.C3ScriptFormation record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptFormationSlot record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptHudFormation record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptHudNotice record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptHudStat record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptHudStatus record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptLanding record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
@@ -1754,16 +2063,24 @@ namespace C3Scripting
                 case C3Scripting.C3ScriptProjectileNode record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptReach record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptRejection record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptReplay record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptResearch record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptResult record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptRoad record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptRoomSeat record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptRoomSetup record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptScenarioCountry record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptScenarioMatch record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptScenarioMenu record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptSetFilter record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptShot record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptSky record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptSlot record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptSpawn record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptSquadStatus record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptStatistics record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptStock record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
+                case C3Scripting.C3ScriptUiControl record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptUnit record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptUnitStatistics record: C3Scripting.C3ScriptRecords.Push(stack, record); return;
                 case C3Scripting.C3ScriptWeapon record: C3Scripting.C3ScriptRecords.Push(stack, record); return;

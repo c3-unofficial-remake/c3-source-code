@@ -42,6 +42,8 @@ namespace C3Presentation
             if (CheatsBar != null)
             {
                 if (!session.MapEditor.IsOpen) CloseCheats();
+                // The editor's bar stays, hidden or shown by the same key.
+                else CheatsBar.style.display = CheatsBar.resolvedStyle.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None;
                 return;
             }
             if (controls == null || view == null || session.Flow.Transitioning || SettingsOpen || result != null ||
@@ -72,6 +74,16 @@ namespace C3Presentation
             CheatsBar.Photo.Checked = photoMode != null;
             CheatsBar.PhotoRequested += TogglePhotoMode;
             CheatsBar.LoadRequested += OpenEditorLoad;
+            CheatsBar.ScenarioList = ScenarioList;
+            WireScenarioMenu(CheatsBar);
+            // The script plays on the world as it is: nothing to save first.
+            CheatsBar.ScenarioRequested += path => PlayScenarioFromEditor(path);
+            CheatsBar.ScenariosRequested += paths => PlayScenariosFromEditor(paths);
+            CheatsBar.ScenarioFolderRequested += () =>
+            {
+                System.IO.Directory.CreateDirectory(process.UserData.Scripts);
+                C3FileBrowser.Open(process.UserData.Scripts);
+            };
             CheatsBar.AutosaveExists = () => System.IO.File.Exists(C3MapFiles.AutosavePath(process.UserData.Maps));
             CheatsBar.OpenAutosaveRequested += () =>
             {
@@ -555,7 +567,7 @@ namespace C3Presentation
             if (lifetime == null || spectatorControls is not { Replay: { IsLiveSpectator: false } replay } controls ||
                 MatchHud() is not { } hud) return;
             ClosePhotoMode();
-            recorder = new C3RecorderMode(hud, replay, controls, process.Graphics, process.ScreenFrame,
+            recorder = new C3RecorderMode(hud, replay, controls, process.Graphics, process.ScreenFrame, process.UiScale,
                 process.UserData.Videos, lifetime.Token, (path, width, height, fps) => (VideoSinks ?? VideoSink)(path, width, height, fps),
                 () => VideoSinks != null ? Task.CompletedTask : FindEncoderAsync());
             recorder.Closed += CloseRecorder;
@@ -611,7 +623,7 @@ namespace C3Presentation
                 ? session.MapEditor.Recorder
                 : spectatorControls is { Replay: not null } controls ? controls.RecorderDocument : null;
             if (authoring == null || MatchHud() is not { } hud) return;
-            cameras = new C3CamerasMode(hud, authoring, () => spectatorControls?.FreeCamera());
+            cameras = new C3CamerasMode(hud, process.Hotkeys, authoring, () => spectatorControls?.FreeCamera());
             cameras.Closed += CloseCameras;
         }
 

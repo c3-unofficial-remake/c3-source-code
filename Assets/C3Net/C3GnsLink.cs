@@ -22,6 +22,7 @@ namespace C3Net
         public const int MaximumMessageBytes = C3NetworkLimits.MaximumMessageBytes;
         private const int EventCapacity = 32;
         private const int RecvBufferBytes = 16 * 1024 * 1024;
+        private const int RecvBufferMessages = 64 * 1024;
         // Public STUN servers for ICE; the stun setting overrides them.
         private const string DefaultStunServers = "stun.cloudflare.com:3478,stun.l.google.com:19302";
 
@@ -413,6 +414,11 @@ namespace C3Net
                 // default 1 MiB is a fraction of a second on a lossy relay,
                 // and past it every later packet is dropped.
                 C3GnsNative.SetConfig(C3GnsNative.ConfigRecvBufferSize, RecvBufferBytes);
+                // Past the default thousand messages every later one is
+                // dropped, an unreliable one for good: a joiner that loads
+                // for a second gets a tick's datagram window and more, so the
+                // byte limit above bounds the queue instead.
+                C3GnsNative.SetConfig(C3GnsNative.ConfigRecvBufferMessages, RecvBufferMessages);
                 // Always: the library keeps global values from one start to the next.
                 conditions.Apply();
             }

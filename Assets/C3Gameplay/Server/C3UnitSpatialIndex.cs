@@ -275,9 +275,10 @@ namespace C3Gameplay
                 }.Run();
             }
 
-            members.Capacity = math.max(members.Capacity, count);
-            entitiesById.Capacity = math.max(entitiesById.Capacity, count);
-            Grid.entries.Capacity = math.max(Grid.entries.Capacity, count);
+            // Doubling: an exact fit rehashes the whole map at every spawn.
+            if (members.Capacity < count) members.Capacity = math.max(count, members.Capacity * 2);
+            if (entitiesById.Capacity < count) entitiesById.Capacity = math.max(count, entitiesById.Capacity * 2);
+            if (Grid.entries.Capacity < count) Grid.entries.Capacity = math.max(count, Grid.entries.Capacity * 2);
             if (removed.Length != 0 || addedEntries.Length != 0)
             {
                 new ApplySpatialMembership

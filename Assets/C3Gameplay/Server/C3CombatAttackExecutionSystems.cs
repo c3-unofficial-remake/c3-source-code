@@ -440,8 +440,11 @@ namespace C3Gameplay
         // (ClassifyQueuedAnimationJob).
         private NativeList<long> claims;
         private int claimGeneration;
-        private NativeList<int> batchCounts;
-        private NativeList<int> secondBatchCounts;
+        // Collection's jobs still read their counts while the split sizes
+        // its own, so the two never share a list.
+        private NativeList<int> queuedCounts;
+        private NativeList<int> readyCounts;
+        private NativeList<int> continuingCounts;
         private EntityQuery catalogs;
         private EntityQuery outboxes;
         private EntityQuery players;
@@ -460,8 +463,9 @@ namespace C3Gameplay
             releaseReady = new NativeList<byte>(128, Allocator.Persistent);
             queuedClasses = new NativeList<byte>(128, Allocator.Persistent);
             claims = new NativeList<long>(1024, Allocator.Persistent);
-            batchCounts = new NativeList<int>(64, Allocator.Persistent);
-            secondBatchCounts = new NativeList<int>(64, Allocator.Persistent);
+            queuedCounts = new NativeList<int>(64, Allocator.Persistent);
+            readyCounts = new NativeList<int>(64, Allocator.Persistent);
+            continuingCounts = new NativeList<int>(64, Allocator.Persistent);
             playersBySlot = new NativeHashMap<uint, Entity>(8, Allocator.Persistent);
             readyReleases = new NativeList<ReadyRelease>(128, Allocator.Persistent);
             noResearch = new NativeParallelHashMap<ulong, C3DefinitionResearch>(0, Allocator.Persistent);
@@ -483,8 +487,9 @@ namespace C3Gameplay
             releaseReady.Dispose();
             queuedClasses.Dispose();
             claims.Dispose();
-            batchCounts.Dispose();
-            secondBatchCounts.Dispose();
+            queuedCounts.Dispose();
+            readyCounts.Dispose();
+            continuingCounts.Dispose();
             playersBySlot.Dispose();
             readyReleases.Dispose();
             noResearch.Dispose();
@@ -556,7 +561,7 @@ namespace C3Gameplay
             active.Clear();
             active.Capacity = math.max(active.Capacity, work.Length);
             queuedClasses.ResizeUninitialized(work.Length);
-            batchCounts.ResizeUninitialized(batches);
+            queuedCounts.ResizeUninitialized(batches);
             using (var highest = new NativeReference<int>(Allocator.TempJob))
             {
                 new HighestEntityIndexJob { Work = work, Highest = highest }.Run();
@@ -586,14 +591,14 @@ namespace C3Gameplay
                 Claims = claims.AsArray(),
                 Generation = claimGeneration,
                 Queued = GetComponentLookup<C3CombatReleaseQueued>(),
-                Counts = batchCounts.AsArray()
+                Counts = queuedCounts.AsArray()
             };
-            var offsets = new OffsetQueuedAnimationJob { Counts = batchCounts.AsArray(), Active = active };
+            var offsets = new OffsetQueuedAnimationJob { Counts = queuedCounts.AsArray(), Active = active };
             var write = new WriteQueuedAnimationJob
             {
                 Work = work,
                 Classes = queuedClasses.AsArray(),
-                Offsets = batchCounts.AsArray()
+                Offsets = queuedCounts.AsArray()
             };
             if (serial)
             {
@@ -622,27 +627,27 @@ namespace C3Gameplay
             continuing.Clear();
             ready.Capacity = math.max(ready.Capacity, batches * CollectBatch);
             continuing.Capacity = math.max(continuing.Capacity, batches * CollectBatch);
-            batchCounts.ResizeUninitialized(batches);
-            secondBatchCounts.ResizeUninitialized(batches);
+            readyCounts.ResizeUninitialized(batches);
+            continuingCounts.ResizeUninitialized(batches);
             var count = new CountAnimationResultsJob
             {
                 IsReady = isReady,
                 Queued = GetComponentLookup<C3CombatReleaseQueued>(),
-                ReadyCounts = batchCounts.AsArray(),
-                ContinuingCounts = secondBatchCounts.AsArray()
+                ReadyCounts = readyCounts.AsArray(),
+                ContinuingCounts = continuingCounts.AsArray()
             };
             var offsets = new OffsetAnimationResultsJob
             {
-                ReadyCounts = batchCounts.AsArray(),
-                ContinuingCounts = secondBatchCounts.AsArray(),
+                ReadyCounts = readyCounts.AsArray(),
+                ContinuingCounts = continuingCounts.AsArray(),
                 Ready = ready,
                 Continuing = continuing
             };
             var write = new WriteAnimationResultsJob
             {
                 IsReady = isReady,
-                ReadyOffsets = batchCounts.AsArray(),
-                ContinuingOffsets = secondBatchCounts.AsArray()
+                ReadyOffsets = readyCounts.AsArray(),
+                ContinuingOffsets = continuingCounts.AsArray()
             };
             if (serial)
             {

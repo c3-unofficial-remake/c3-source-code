@@ -71,6 +71,16 @@ namespace C3UI
         // Every controls root on a panel, in attach order; dialogs look across them for their window (C3Layers).
         internal List<C3ControlsRoot> Roots { get; } = new();
 
+        // Every panel the session's interface draws on, the one drawn over
+        // the others first: what a script's interface calls look across (C3UiQuery).
+        public IEnumerable<VisualElement> Panels => Roots
+            .Where(root => root.panel != null)
+            .Select(root => root.panel)
+            .Distinct()
+            .OrderByDescending(panel => (panel as IRuntimePanel)?.panelSettings is { } settings ? settings.sortingOrder : float.MinValue)
+            .Select(panel => panel.visualTree)
+            .ToArray();
+
         private readonly Dictionary<VisualElement, bool> modals = new();
         internal IEnumerable<VisualElement> OpenModals => modals.Keys;
         internal void ShowModal(VisualElement element, bool allowsGameMenu = false) => modals[element] = allowsGameMenu;

@@ -340,6 +340,7 @@ namespace C3Objects
             lastInspectionMode = Process.Settings.Effective.InspectionMode;
             lastHotkeys = hotkeys;
             bool hudRefresh = UnityEngine.Time.time >= nextHudRefresh;
+            UpdateGameTime();
             bool townCentreCountsChanged = UpdateHudStatus() && appliedState != null &&
                 appliedState.Commands.Any(command => command.Id == "select:idlepeasants");
             UpdateReload();
@@ -414,8 +415,9 @@ namespace C3Objects
             bool constructionChanged = constructionStatus != lastConstructionStatus;
 
             // Units dying or spawning anywhere change the order version alone:
-            // the panel waits for the HUD cadence unless the selection changed.
-            UpdateFormations(selectionChanged);
+            // the panel waits for the HUD cadence unless the selection changed
+            // or a squad prediction (a click that forms or disbands) did.
+            UpdateFormations(selectionChanged || predictionsChanged);
             // A spectator has no units to group.
             UpdateControlGroups(hudRefresh || selectionChanged,
                 shown: !editing && !LocalPlayer.IsSpectator && Process.Settings.Effective.ShowControlGroups);
@@ -449,8 +451,12 @@ namespace C3Objects
             }
 
             // Mixed selections have a roster and combat buttons, not recruitment controls.
-            bool formationRefresh = (selectionChanged || appliedState == null || appliedState.ShowSelectedUnitInfo) &&
-                (selectionChanged || hudRefresh || formationSizeChanged);
+            // A squad click (create or disband) keeps the same troops
+            // selected and changes their squads: the panel recounts on that
+            // frame, not on the HUD cadence or when the server's records land.
+            bool formationRefresh = (selectionChanged || predictionsChanged || appliedState == null ||
+                    appliedState.ShowSelectedUnitInfo) &&
+                (selectionChanged || predictionsChanged || hudRefresh || formationSizeChanged);
             if (formationRefresh)
                 using (FormationMarker.Auto()) RefreshFormationAvailability();
             formationSizeChanged = false;
@@ -480,7 +486,8 @@ namespace C3Objects
             }
 
             IReadOnlyList<string> resources = displayedResources;
-            reuseCensus = !selectionChanged && !stanceChanged && !guardChanged && appliedState != null;
+            reuseCensus = !selectionChanged && !predictionsChanged && !stanceChanged && !guardChanged &&
+                appliedState != null;
             chunkCensus = true;
             UnitControlState state;
             bool homogeneous;
@@ -1562,7 +1569,9 @@ namespace C3Objects
             C3FormationCatalog catalog = C3WorldCatalogAccess.Get(EntityManager).Formations;
             foreach (Entity entity in selected)
             {
-                if (!EntityManager.Exists(entity)) continue;
+                // An officer whose squad is on its way offers nothing more;
+                // another selected officer may.
+                if (!EntityManager.Exists(entity) || Predictions?.IsRecruiting(entity) == true) continue;
                 int definition = EntityManager.GetComponentData<C3NationUnitIndex>(entity).BlobArrayIndex;
                 if (!leaderProfiles.TryGetValue(definition, out formationProfile))
                 {
@@ -1614,34 +1623,56 @@ namespace C3Objects
             if (formationLeader == Entity.Null) return;
             var squad = EntityManager.GetComponentData<C3SquadRuntime>(formationLeader);
             if (squad.SquadId != 0) { formationDrummer = true; return; }
-            var leader = EntityManager.GetComponentData<C3Selectable>(formationLeader);
-            var profile = formationProfile!;
-            float2 center = EntityManager.GetComponentData<LocalTransform>(formationLeader).Position.xz;
-            // The original counts each free troop SID within the officer
-            // search radius, the gameplay data's rule.
+            // The free troops within the officer's search radius, by the rule
+            // the squad command forms by.
             float radius = C3WorldCatalogAccess.Get(EntityManager).Rules.OfficerSearchRadius;
-            formationIndex.CollectRadius(center, radius, formationCandidates);
-            var owner = EntityManager.GetComponentData<WorldEntityOwner>(formationLeader).SlotId;
+            C3SquadRecruitment.Candidate leader = RecruitCandidate(formationLeader);
+            formationIndex.CollectRadius(leader.Position, radius, formationCandidates);
+            recruitCandidates.Clear();
             foreach (Entity entity in formationCandidates)
-            {
-                if (!EntityManager.HasComponent<C3SquadRuntime>(entity) ||
-                    EntityManager.GetComponentData<C3SquadRuntime>(entity).SquadId != 0 ||
-                    EntityManager.GetComponentData<C3Health>(entity).CurrentHitPoints <= 0 ||
-                    EntityManager.GetComponentData<WorldEntityOwner>(entity).SlotId != owner ||
-                    math.distancesq(center, EntityManager.GetComponentData<LocalTransform>(entity).Position.xz) > radius * radius)
-                    continue;
-                var unit = EntityManager.GetComponentData<C3Selectable>(entity);
-                if (!unit.CountryId.Equals(leader.CountryId)) continue;
-                string sid = DefinitionTexts(entity).TypeSid;
-                if (sid == profile.DrummerSid) formationDrummer = true;
-                // Guarding troops are excluded from officer recruitment counts.
-                if (EntityManager.HasComponent<C3ReplicaCombat>(entity) &&
-                    EntityManager.GetComponentData<C3ReplicaCombat>(entity).Guarding) continue;
-                if (!profile.UnitSids.Contains(sid)) continue;
-                formationTroopCounts.TryGetValue(sid, out int count);
-                formationTroopCounts[sid] = count + 1;
-            }
+                if (EntityManager.HasComponent<C3SquadRuntime>(entity) && EntityManager.HasComponent<WorldEntityIdentity>(entity))
+                    recruitCandidates.Add(RecruitCandidate(entity));
+            formationDrummer = C3SquadRecruitment.Count(leader, recruitCandidates, formationProfile!, radius,
+                formationTroopCounts);
         }
+
+        private readonly List<C3SquadRecruitment.Candidate> recruitCandidates = new();
+
+        // The officer the panel offers new squads from, if any.
+        internal Entity FormationLeader => formationLeader;
+
+        // A squad's members as the officer would recruit them now from this
+        // client's replicas: what a click predicts.
+        internal C3SquadCreationResult RecruitFormation(int formationId, C3NationUnitId troop, List<Entity> members)
+        {
+            members.Clear();
+            C3WorldCatalogs catalogs = C3WorldCatalogAccess.Get(EntityManager);
+            if (formationLeader == Entity.Null || !EntityManager.Exists(formationLeader) || formationProfile == null ||
+                !catalogs.Formations.TryGet(formationId, out C3Formation formation))
+                return C3SquadCreationResult.InvalidOfficer;
+            float radius = catalogs.Rules.OfficerSearchRadius;
+            C3SquadRecruitment.Candidate leader = RecruitCandidate(formationLeader);
+            formationIndex.CollectRadius(leader.Position, radius, formationCandidates);
+            recruitCandidates.Clear();
+            foreach (Entity entity in formationCandidates)
+                if (EntityManager.HasComponent<C3SquadRuntime>(entity) && EntityManager.HasComponent<WorldEntityIdentity>(entity))
+                    recruitCandidates.Add(RecruitCandidate(entity));
+            return C3SquadRecruitment.Recruit(leader, recruitCandidates, formationProfile, formation, troop, radius, members);
+        }
+
+        private C3SquadRecruitment.Candidate RecruitCandidate(Entity entity) => new()
+        {
+            Entity = entity,
+            Unit = C3WorldCatalogAccess.IdOf(EntityManager, entity),
+            Owner = EntityManager.GetComponentData<WorldEntityOwner>(entity).SlotId.Value,
+            Position = EntityManager.GetComponentData<LocalTransform>(entity).Position.xz,
+            Id = EntityManager.GetComponentData<WorldEntityIdentity>(entity).Id.Value,
+            Free = EntityManager.GetComponentData<C3SquadRuntime>(entity).SquadId == 0 &&
+                EntityManager.GetComponentData<C3Health>(entity).CurrentHitPoints > 0 &&
+                Predictions?.IsRecruiting(entity) != true,
+            Guarding = EntityManager.HasComponent<C3ReplicaCombat>(entity) &&
+                EntityManager.GetComponentData<C3ReplicaCombat>(entity).Guarding
+        };
 
         // Reads the census taken by BuildState; no second walk of the selection.
         // A ferry lists its passengers by type along the first row, each named
@@ -1960,8 +1991,8 @@ namespace C3Objects
                 available = current.UnitCount;
             C3InterfaceLooks looks = catalogs.Rules.Interface;
             bool cavalry = looks.HorseUsages.Contains(definition.Definition.Usage);
-            bool needsDrummer = profile.HasSeparateLeaders &&
-                catalogs.Formations.TryGet(profile.FormationMasks[0][0], out var firstMask) && firstMask.OfficerCount != 0;
+            bool needsDrummer = catalogs.Formations.TryGet(profile.FormationMasks[0][0], out var firstMask) &&
+                C3SquadRecruitment.NeedsDrummer(profile, firstMask);
             bool hasDrummer = !needsDrummer || formationDrummer;
             formationMaximumDecrease = 0;
             for (int kind = 0; kind < profile.FormationMasks.Count; kind++)
@@ -1996,7 +2027,8 @@ namespace C3Objects
                     formationTroopCounts.TryGetValue(sid, out int count);
                     fitting = -1;
                     for (int k = 0; k < masks.Count; k++)
-                        if (catalogs.Formations.TryGet(masks[k], out var mask) && mask.UnitCount <= count) fitting = k;
+                        if (catalogs.Formations.TryGet(masks[k], out var mask) &&
+                            C3SquadRecruitment.CanForm(profile, mask, count, formationDrummer)) fitting = k;
                     formationMaximumDecrease = math.max(formationMaximumDecrease, fitting);
                     int chosen = fitting < 0 ? -1 : math.max(0, fitting - formationSizeDecrease);
                     int x = Screen.width < 1152 ? 5 - j : 7 + j;

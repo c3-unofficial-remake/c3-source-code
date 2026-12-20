@@ -78,8 +78,6 @@ namespace C3Presentation
         private C3CommandInteraction? leftPressOwner;
         private int formationSelectionVersion = -1;
         private readonly List<WorldEntityId> armedBuilders = new();
-        // The officer of a squad this client asked for, until its squad arrives.
-        private WorldEntityId? formedOfficer;
         private bool attackMoveBrush;
         // A selection change the rally markers have not seen yet: frames
         // without controlled slots skip them.
@@ -290,7 +288,7 @@ namespace C3Presentation
             ShowPingMarkers();
             if (client.Editing.ShowLandmass && client.Editing.Available) (landmass ??= new C3LandmassOverlay()).Draw(client.World);
             else landmass?.Hide();
-            SelectFormedSquad();
+            SettleFormedSquads();
             bool selectionChanged = SelectionChanged();
             rallyStale |= selectionChanged;
             if (selectionChanged) cursorPick.Invalidate();
@@ -1370,6 +1368,9 @@ namespace C3Presentation
             cursors.Dispose();
         }
 
+        // EntityManager hands out no lookups; any client system does.
+        private SystemBase Lookups => client.World.GetExistingSystemManaged<C3ClientReplicationReceiveSystem>();
+
         private bool Controls(Entity entity) => client.World.EntityManager.HasComponent<WorldEntityOwner>(entity) &&
             client.ControlledSlots.Contains(client.World.EntityManager.GetComponentData<WorldEntityOwner>(entity).SlotId);
 
@@ -1724,6 +1725,8 @@ namespace C3Presentation
             else fail("This match runs no client scripts.");
         }
 
+        public void StopScenario() => UnityEngine.Object.FindFirstObjectByType<C3UIHost>()?.StopScenario();
+
         public void OpenCheats()
         {
             C3UIHost? host = UnityEngine.Object.FindFirstObjectByType<C3UIHost>();
@@ -1907,7 +1910,8 @@ namespace C3Presentation
                     if (entityIds.Count > 0)
                     {
                         if (command.Kind == UnitControlCommandKind.FillSquad) client.Commands.FillSquads(entityIds);
-                        else client.Commands.DisbandSquads(entityIds);
+                        else if (client.Commands.DisbandSquads(entityIds) == PlayerCommandSubmissionResult.Queued)
+                            PredictDisband(entities);
                     }
                     return;
                 }
@@ -2008,6 +2012,13 @@ namespace C3Presentation
             Cancel();
             string[] parts = command.Value.Split(':');
             if (!int.TryParse(parts[0], out int definitionId)) return;
+            // A new squad forms from the panel's officer, whoever comes first
+            // in the selection.
+            if (create)
+            {
+                if (parts.Length == 2) CreateSquad(definitionId, parts[1]);
+                return;
+            }
             using NativeArray<Entity> selected = selectedCommandUnits.ToEntityArray(Allocator.Temp);
             using var members = new NativeList<Entity>(Allocator.Temp);
             foreach (Entity entity in selected)
@@ -2015,17 +2026,7 @@ namespace C3Presentation
             if (members.Length == 0) return;
             var manager = client.World.EntityManager;
             var squad = manager.GetComponentData<C3SquadRuntime>(members[0]);
-            if (squad.SquadId == 0)
-            {
-                // The troops are of the officer's country.
-                WorldEntityId leader = manager.GetComponentData<WorldEntityIdentity>(members[0]).Id;
-                if (create && parts.Length == 2 &&
-                    C3ClientGameplayDefinitionLookup.TryGet(client, manager, members[0], out C3NationUnitId officer) &&
-                    client.Commands.CreateSquad(leader, definitionId, new C3NationUnitId(officer.NationSid.ToString(),
-                        parts[1])) == PlayerCommandSubmissionResult.Queued)
-                    formedOfficer = leader;
-            }
-            else
+            if (squad.SquadId != 0)
             {
                 entityIds.Clear();
                 float2 center = default, direction = default;
@@ -2043,21 +2044,133 @@ namespace C3Presentation
             return;
         }
 
-        // The local player's new squad becomes the whole selection once its
-        // officer's replica is in it.
-        private void SelectFormedSquad()
+        // The panel's officer forms the squad its tiles offered, by the rule
+        // the server forms it by. The click selects the troops it predicts at
+        // once, and they count as taken until the server answers.
+        // A click that would form nothing sends nothing, as in the original.
+        private void CreateSquad(int formationId, string troopSid)
         {
-            if (formedOfficer is not { } officer) return;
-            if (client.World.GetExistingSystemManaged<C3ClientReplicationReceiveSystem>()?
-                    .TryGetReplicaEntity(officer.Value, out Entity leader) != true)
-            {
-                formedOfficer = null;
+            EntityManager manager = client.World.EntityManager;
+            if (client.World.GetExistingSystemManaged<C3SelectionUiSystem>() is not { } ui) return;
+            Entity officer = ui.FormationLeader;
+            // The troops are of the officer's country.
+            if (officer == Entity.Null || !manager.Exists(officer) || !Controls(officer) ||
+                !C3ClientGameplayDefinitionLookup.TryGet(client, manager, officer, out C3NationUnitId officerId)) return;
+            var troop = new C3NationUnitId(officerId.NationSid.ToString(), troopSid);
+            if (ui.RecruitFormation(formationId, troop, recruits) != C3SquadCreationResult.Created) return;
+            WorldEntityId leader = manager.GetComponentData<WorldEntityIdentity>(officer).Id;
+            recruitIds.Clear();
+            foreach (Entity member in recruits) recruitIds.Add(manager.GetComponentData<WorldEntityIdentity>(member).Id);
+            // The server forms the squad of exactly these, so what the
+            // prediction shows is what forms.
+            if (client.Commands.CreateSquad(leader, formationId, troop, recruitIds) != PlayerCommandSubmissionResult.Queued)
                 return;
+            using NativeArray<Entity> previous = selectedCommandUnits.ToEntityArray(Allocator.Temp);
+            Entity[] predicted = recruits.ToArray();
+            formingSquads.Add((predicted, previous.ToArray()));
+            client.World.GetExistingSystemManaged<C3CommandPredictionSystem>()?
+                .PredictSquad(client.Commands.LastRequestId, leader, predicted, formationId);
+            if (client.World.GetExistingSystemManaged<C3SelectionSystem>() is { } selection) selection.squadsStale = true;
+            // Exactly the troops sent: a group-priority selection would drop
+            // a guarding drummer the rule takes.
+            Select(predicted);
+        }
+
+        private readonly List<Entity> recruits = new();
+        private readonly List<WorldEntityId> recruitIds = new();
+
+        // Every member of the selected squads is a loose troop at once and
+        // stays selected, as the original adds them to the selection.
+        private void PredictDisband(NativeArray<Entity> selected)
+        {
+            EntityManager manager = client.World.EntityManager;
+            var disbanded = new HashSet<ulong>();
+            // The units the command named, as the disband click sent them.
+            var named = new List<Entity>();
+            foreach (Entity entity in selected)
+                if (Controls(entity) && manager.GetComponentData<C3SquadRuntime>(entity).SquadId is var squad and not 0)
+                {
+                    disbanded.Add(squad);
+                    named.Add(entity);
+                }
+            using EntityQuery squadMembers = manager.CreateEntityQuery(
+                ComponentType.ReadOnly<C3SquadRuntime>(), ComponentType.ReadOnly<WorldEntityOwner>());
+            using NativeArray<Entity> candidates = squadMembers.ToEntityArray(Allocator.Temp);
+            var members = new List<Entity>();
+            foreach (Entity entity in candidates)
+                if (Controls(entity) && disbanded.Contains(manager.GetComponentData<C3SquadRuntime>(entity).SquadId) &&
+                    (!manager.HasComponent<C3LifeState>(entity) || manager.GetComponentData<C3LifeState>(entity).IsAlive))
+                    members.Add(entity);
+            if (members.Count == 0) return;
+            Entity[] loose = members.ToArray();
+            using NativeArray<Entity> previous = selectedCommandUnits.ToEntityArray(Allocator.Temp);
+            formingSquads.Add((loose, previous.ToArray()));
+            client.World.GetExistingSystemManaged<C3CommandPredictionSystem>()?
+                .PredictDisband(client.Commands.LastRequestId, loose, named);
+            if (client.World.GetExistingSystemManaged<C3SelectionSystem>() is { } selection) selection.squadsStale = true;
+            Select(loose);
+        }
+        // Each squad create or disband this client predicted, with the
+        // selection before the click; the prediction system hands back the
+        // same members array.
+        private readonly List<(Entity[] Members, Entity[] Previous)> formingSquads = new();
+
+        private int squadsDropped;
+
+        // A squad command's answer settles it. The selection becomes exactly
+        // the server's result, the squad formed (the original selects only
+        // the squad it formed) or the members a disband set loose; a refusal
+        // or an answer that never came gives back the selection before the
+        // click. Either holds only while the player kept the click's
+        // selection.
+        private void SettleFormedSquads()
+        {
+            if (client.World.GetExistingSystemManaged<C3CommandPredictionSystem>() is not { } predictions) return;
+            predictions.SettleSquads();
+            // The replica started over: no predicted squad is answered any more.
+            if (predictions.SquadsDropped != squadsDropped)
+            {
+                squadsDropped = predictions.SquadsDropped;
+                formingSquads.Clear();
             }
-            if (client.World.EntityManager.GetComponentData<C3SquadRuntime>(leader).SquadId == 0) return;
-            formedOfficer = null;
-            using var squad = new NativeArray<Entity>(new[] { leader }, Allocator.TempJob);
-            client.World.GetExistingSystemManaged<C3SelectionSystem>()?.ApplySelection(squad, append: false);
+            while (predictions.TryTakeSquadOutcome(out C3CommandPredictionSystem.C3SquadOutcome outcome))
+            {
+                int index = formingSquads.FindIndex(squad => squad.Members == outcome.Members);
+                if (index < 0) continue;
+                Entity[] previous = formingSquads[index].Previous;
+                formingSquads.RemoveAt(index);
+                // A later click (a disband of the predicted squad) owns the
+                // troops and the selection now.
+                if (outcome.Superseded || !SelectionIs(outcome.Members)) continue;
+                if (client.World.GetExistingSystemManaged<C3SelectionSystem>() is { } selection)
+                    selection.squadsStale = true;
+                Select(outcome.Result ?? Array.FindAll(previous, entity => client.World.EntityManager.Exists(entity)));
+            }
+        }
+
+        // The selection is still the click's, less any member that died
+        // meanwhile (a dead unit leaves the selection).
+        private bool SelectionIs(Entity[] members)
+        {
+            EntityManager manager = client.World.EntityManager;
+            using NativeArray<Entity> selected = selectedCommandUnits.ToEntityArray(Allocator.Temp);
+            int living = 0;
+            foreach (Entity member in members)
+                if (manager.Exists(member) && (!manager.HasComponent<C3LifeState>(member) ||
+                        manager.GetComponentData<C3LifeState>(member).IsAlive))
+                    living++;
+            if (selected.Length != living) return false;
+            foreach (Entity entity in selected)
+                if (Array.IndexOf(members, entity) < 0) return false;
+            return true;
+        }
+
+        // The predicted members as they are, or whole squads.
+        private void Select(Entity[] entities, bool expand = false)
+        {
+            using var selection = new NativeArray<Entity>(entities, Allocator.TempJob);
+            client.World.GetExistingSystemManaged<C3SelectionSystem>()?.ApplySelection(selection, append: false,
+                prioritizeGroup: expand, filterGuards: false);
         }
 
         // Opens or closes every selected gate.
@@ -2080,9 +2193,17 @@ namespace C3Presentation
             ownSelected.Clear();
             EntityManager entities = client.World.EntityManager;
             using NativeArray<Entity> selected = query.ToEntityArray(Allocator.Temp);
+            // Lookups, not an EntityManager call per unit: a selection runs to
+            // thousands, and every order collects it.
+            entities.CompleteDependencyBeforeRO<WorldEntityOwner>();
+            ComponentLookup<C3Owner> interfaceOwners = Lookups.GetComponentLookup<C3Owner>(true);
+            ComponentLookup<WorldEntityIdentity> identities = Lookups.GetComponentLookup<WorldEntityIdentity>(true);
+            ComponentLookup<WorldEntityOwner> owners = Lookups.GetComponentLookup<WorldEntityOwner>(true);
+            C3ControlSet controls = client.ControlledSlots;
             foreach (Entity entity in selected)
-                if (entities.HasComponent<C3Owner>(entity) &&
-                    entities.HasComponent<WorldEntityIdentity>(entity) && Controls(entity)) ownSelected.Add(entity);
+                if (interfaceOwners.HasComponent(entity) && identities.HasComponent(entity) &&
+                    owners.TryGetComponent(entity, out WorldEntityOwner owner) && controls.Contains(owner.SlotId))
+                    ownSelected.Add(entity);
             return ownSelected;
         }
 
@@ -3207,17 +3328,21 @@ namespace C3Presentation
             }
 
             entityIds.Clear();
-            foreach (Entity entity in CollectOwnSelected(recordedSelection))
+            List<Entity> own = CollectOwnSelected(recordedSelection);
+            entityManager.CompleteDependencyBeforeRO<C3LifeState>();
+            entityManager.CompleteDependencyBeforeRO<WorldEntityIdentity>();
+            ComponentLookup<C3Unit> units = Lookups.GetComponentLookup<C3Unit>(true);
+            ComponentLookup<C3LifeState> lives = Lookups.GetComponentLookup<C3LifeState>(true);
+            ComponentLookup<WorldEntityIdentity> identities = Lookups.GetComponentLookup<WorldEntityIdentity>(true);
+            foreach (Entity entity in own)
             {
-                if (!entityManager.HasComponent<C3Unit>(entity) ||
-                    entityManager.HasComponent<C3LifeState>(entity) &&
-                    !entityManager.GetComponentData<C3LifeState>(entity).IsAlive)
+                if (!units.HasComponent(entity) ||
+                    lives.TryGetComponent(entity, out C3LifeState life) && !life.IsAlive)
                 {
                     continue;
                 }
 
-                entityIds.Add(entityManager.GetComponentData<
-                    WorldEntityIdentity>(entity).Id);
+                entityIds.Add(identities[entity].Id);
             }
 
             if (entityIds.Count == 0)

@@ -9,8 +9,11 @@ namespace C3Runtime
 {
     public sealed class C3UnixSocketLinkTransport : IC3GameLinkTransport
     {
-        // Links come one click at a time.
-        private const int WaitingSenders = 1;
+        // Room for senders that arrive before the listening thread accepts:
+        // a second player's check that one already runs takes a place too,
+        // and macOS refuses a sender past a full queue where Linux makes it
+        // wait.
+        private const int WaitingSenders = 8;
 
         private readonly string path;
         private Socket? listening;

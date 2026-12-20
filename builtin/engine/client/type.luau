@@ -41,6 +41,27 @@ export type LifeKind = { __enum: "LifeKind" }
 
 export type ResourceKind = { __enum: "ResourceKind" }
 
+export type C3ScriptCamera = {
+   x: number,
+   z: number,
+   height: number,
+   heading: number,
+   pitch: number,
+   focal: number,
+   held: boolean,
+   rows: number,
+}
+
+export type C3ScriptCameraPose = {
+   x: number?,
+   z: number?,
+   height: number?,
+   heading: number?,
+   pitch: number?,
+   focal: number?,
+   depth: number?,
+}
+
 export type C3ScriptCell = {
    id: string,
    enabled: boolean,
@@ -102,6 +123,13 @@ export type C3ScriptHudFormation = {
    selected: boolean,
 }
 
+export type C3ScriptHudNotice = {
+   text: string,
+   message: LogMessage,
+   place: boolean,
+   selector: string,
+}
+
 export type C3ScriptHudStat = {
    icon: string,
    text: string,
@@ -146,6 +174,7 @@ export type C3ScriptPlayer = {
 
 export type C3ScriptPress = {
    right: boolean?,
+   middle: boolean?,
    ctrl: boolean?,
    shift: boolean?,
    alt: boolean?,
@@ -156,6 +185,17 @@ export type C3ScriptRejection = {
    request: number,
    reason: string,
    count: number,
+}
+
+export type C3ScriptReplay = {
+   seconds: number,
+   length: number,
+   speed: number,
+   paused: boolean,
+   seeking: boolean,
+   watched: number,
+   fog: boolean,
+   live: boolean,
 }
 
 export type C3ScriptSetFilter = {
@@ -169,6 +209,13 @@ export type C3ScriptSetFilter = {
    ids: { number }?,
 }
 
+export type C3ScriptSky = {
+   hour: number?,
+   clouds: number?,
+   precipitation: number?,
+   wind: vector?,
+}
+
 export type C3ScriptStock = {
    food: number,
    wood: number,
@@ -176,6 +223,25 @@ export type C3ScriptStock = {
    gold: number,
    iron: number,
    coal: number,
+}
+
+export type C3ScriptUiControl = {
+   role: string?,
+   name: string?,
+   id: string?,
+   selector: string?,
+   text: string?,
+   value: string?,
+   checked: boolean?,
+   number: number?,
+   selected: number?,
+   chosen: boolean?,
+   choices: { string }?,
+   shown: boolean,
+   enabled: boolean,
+   reachable: boolean,
+   focused: boolean,
+   open: boolean,
 }
 
 export type C3ScriptUnit = {
@@ -338,22 +404,27 @@ export type C3ScriptUnitRows = {
 }
 
 export type Set = {
-   handle: number,
-   add: (self: Set, other: { handle: number }) -> (),
+   add: (self: Set, other: Set) -> (),
    copy: (self: Set) -> Set,
    count: (self: Set) -> number,
    filter: (self: Set, filter: C3ScriptSetFilter) -> (),
    free: (self: Set) -> (),
-   intersect: (self: Set, other: { handle: number }) -> (),
-   remove: (self: Set, other: { handle: number }) -> (),
+   intersect: (self: Set, other: Set) -> (),
+   remove: (self: Set, other: Set) -> (),
    rows: (self: Set) -> C3ScriptUnitRows,
 }
 
 export type Client = {
    camera: {
       focus: () -> vector,
-      frame: (units: { handle: number }) -> (),
+      frame: (units: Set) -> (),
+      get: () -> C3ScriptCamera,
       move: (point: vector) -> (),
+      release: () -> (),
+      reset: () -> (),
+      screen: (point: vector, height: number?) -> vector?,
+      set: (pose: C3ScriptCameraPose) -> (),
+      take: () -> (),
    },
    capture: ((name: string) -> string?) & ((name: string, at: vector) -> string?),
    components: {
@@ -380,14 +451,15 @@ export type Client = {
    editing: {
       control: (slot: number) -> boolean,
       place: (definition: string, point: vector, facing: number?) -> boolean,
+      simulate: (running: boolean) -> (),
    },
    entities: {
       compile: (shape: C3ScriptEntityShape) -> number,
-      count: (plan: C3ScriptEntityPlan, within: { handle: number }?) -> number,
-      groups: (plan: C3ScriptEntityPlan, ids: boolean, within: { handle: number }?) -> { C3ScriptEntityGroup },
-      ids: (plan: C3ScriptEntityPlan, within: { handle: number }?) -> { number },
-      nearest: (plan: C3ScriptEntityPlan, point: vector, within: { handle: number }?) -> number?,
-      set: (plan: C3ScriptEntityPlan, within: { handle: number }?) -> Set,
+      count: (plan: C3ScriptEntityPlan, within: Set?) -> number,
+      groups: (plan: C3ScriptEntityPlan, ids: boolean, within: Set?) -> { C3ScriptEntityGroup },
+      ids: (plan: C3ScriptEntityPlan, within: Set?) -> { number },
+      nearest: (plan: C3ScriptEntityPlan, point: vector, within: Set?) -> number?,
+      set: (plan: C3ScriptEntityPlan, within: Set?) -> Set,
    },
    enums: {
       CombatPhase: { Idle: CombatPhase, Approaching: CombatPhase, Retreating: CombatPhase, Turning: CombatPhase, WindingUp: CombatPhase, Recovering: CombatPhase },
@@ -415,16 +487,20 @@ export type Client = {
       formations: () -> { C3ScriptHudFormation },
       inside: () -> string,
       minimap: (at: vector) -> (),
+      notices: () -> { C3ScriptHudNotice },
       press: (id: string, press: C3ScriptPress?) -> string?,
       stats: () -> { C3ScriptHudStat },
       status: () -> C3ScriptHudStatus,
    },
    input: {
       hold: (key: string) -> (),
+      lift: (key: string) -> (),
       point: ((at: vector) -> ()) & ((at: vector, button: string) -> ()),
+      pointer: (at: vector, left: boolean, right: boolean) -> (),
       release: () -> (),
+      wheel: (notches: number) -> (),
    },
-   landings: (ferries: { handle: number }, target: vector) -> { C3ScriptLanding }?,
+   landings: (ferries: Set, target: vector) -> { C3ScriptLanding }?,
    match: {
       players: () -> { C3ScriptPlayer },
       request: () -> number,
@@ -436,10 +512,35 @@ export type Client = {
    orders: {
       preview: () -> { vector },
    },
+   photo: {
+      close: () -> (),
+      open: () -> (),
+      shoot: () -> string,
+   },
    rejections: () -> { C3ScriptRejection },
+   replay: {
+      fog: (shown: boolean) -> (),
+      pause: (paused: boolean) -> (),
+      seek: (seconds: number) -> (),
+      sky: (sky: C3ScriptSky?) -> (),
+      speed: (speed: number) -> (),
+      state: () -> C3ScriptReplay,
+      watch: (slot: number) -> (),
+   },
+   screen: {
+      caption: (text: string?) -> (),
+      cursor: (shown: boolean) -> (),
+      fade: (opacity: number, color: string?) -> (),
+      fog: (shown: boolean) -> (),
+      image: (path: string?) -> (),
+      interface: (shown: boolean) -> (),
+      markers: (shown: boolean) -> (),
+      part: (name: string, shown: boolean) -> (),
+      smoke: (lifetime: number, scale: number) -> (),
+   },
    selection: {
       get: () -> Set,
-      set: (units: { handle: number }) -> (),
+      set: (units: Set) -> (),
    },
    sets: {
       query: (filter: C3ScriptSetFilter?) -> Set,
@@ -447,10 +548,32 @@ export type Client = {
    squads: {
       replies: () -> { string },
    },
-   submit: (command: Command, units: { handle: number }?) -> string?,
+   submit: (command: Command, units: Set?) -> string?,
    terrain: {
       placement: (definition: string, point: vector) -> string,
       surface: (at: vector) -> number,
+   },
+   time: {
+      frame: () -> number,
+      now: () -> number,
+   },
+   ui: {
+      check: (selector: string, on: boolean) -> string?,
+      controls: (within: string?, role: string?) -> { C3ScriptUiControl },
+      data: (selector: string) -> string?,
+      enabled: (selector: string) -> boolean,
+      escape: () -> boolean,
+      fill: (selector: string, text: string) -> string?,
+      find: (data: string, within: string?) -> string?,
+      open: (id: string) -> string?,
+      press: (selector: string, press: C3ScriptPress?) -> string?,
+      scroll: (selector: string, fraction: number?) -> string?,
+      select: (selector: string, choice: string) -> string?,
+      shown: (selector: string) -> boolean,
+      slide: (selector: string, value: number) -> string?,
+      state: (selector: string) -> C3ScriptUiControl?,
+      text: (selector: string) -> string?,
+      where: (selector: string) -> vector?,
    },
    unit: (id: number) -> C3ScriptUnit?,
 }

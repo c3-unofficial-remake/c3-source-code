@@ -56,6 +56,45 @@ namespace C3Presentation
             !session.Flow.Transitioning && MatchClient() is { } client && !client.Editing.PlacementDefinition.HasValue &&
             !client.Editing.Tools && MatchHud() is { HasSelectedCommand: true } hud && hud.HandleEscape();
 
+        private bool MatchEscapeOverTools(VisualElement window) =>
+            MatchEscapeArmed() || ResumesOver(window) && MatchEscapeResumesFirst();
+
+        // The cheats' windows and the spectator controls; a replay's Record,
+        // Cameras and Photo windows close without resuming, so closing Record
+        // at its Out mark does not play past it.
+        private bool ResumesOver(VisualElement window) =>
+            window == CheatsBar || window == CheatsPlayers || window is C3CheatsPanel or C3CheatsDialog ||
+            spectatorControls is { } controls && (window == controls.Players || window == controls.Window);
+
+        // In the original Escape unpauses whatever panels are open; only an
+        // order mode, a placement or a query window takes it first. So the
+        // player's own pause ends before a tool window closes, and a pause
+        // the player cannot end leaves Escape to the windows. An armed
+        // palette pick or start is a placement: its window drops it first.
+        private bool MatchEscapeResumesFirst()
+        {
+            // A text field, the chat, photo mode or the Cameras window keeps
+            // the keyboard, as under no window (UnitControlView.HandleEscape).
+            if (session.Flow.Transitioning || gameMenu != null || SettingsOpen || disconnected != null ||
+                session.MapEditor.IsOpen && !session.MapEditor.InPlay || MatchHud()?.IsKeyboardInputBlocked == true) return false;
+            C3ClientSession? client = MatchClient();
+            if (client != null && (client.Editing.PlacementDefinition.HasValue || client.Editing.PlacingStart != null)) return false;
+            bool resumes = session.Match.Current switch
+            {
+                ReplayMatch replay => replay.IsPaused && spectatorControls != null,
+                OfflineMatch offline => offline.PlayerPaused && EscapeResumes(true, client),
+                ServerProcessMatch or RemoteClientMatch => client != null && EscapeEndsPlayersPause(client),
+                _ => false
+            };
+            if (resumes) SetPaused(false);
+            return resumes;
+        }
+
+        // A playing player (or a spectator alone with bots) ends a player's
+        // pause or a drop's; the server turns anyone else down.
+        internal static bool EscapeEndsPlayersPause(C3ClientSession client) =>
+            client.Control.ResumeEndsPause && PausesAsPlayer(client) && EscapeResumes(client.Control.IsPaused, client);
+
         private void ResumeGame()
         {
             if (EscapeResumes(MatchPaused(), MatchClient())) SetPaused(false);
@@ -79,8 +118,8 @@ namespace C3Presentation
         private void HandleInterfaceHotkeys()
         {
             UnitControlView? hud = MatchHud();
-            if (session.Flow.Transitioning || SettingsOpen || saveDialog != null || result != null || disconnected != null ||
-                hud == null) return;
+            if (session.Flow.Transitioning || SettingsOpen || saveDialog != null || MatchLoadOpen || result != null ||
+                disconnected != null || hud == null) return;
             if (process.Hotkeys.Released("interface:gamemenu") && Time.frameCount > menuOpenedFrame)
             {
                 if (gameMenu != null)

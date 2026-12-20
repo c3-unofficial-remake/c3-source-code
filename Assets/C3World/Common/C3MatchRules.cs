@@ -574,6 +574,29 @@ namespace C3World
             return false;
         }
 
+        // The unknown keys read on this thread while a match list counts them,
+        // each with how many rule tables held it: a list of old files logs a
+        // removed rule once, not once per file.
+        [ThreadStatic]
+        [C3Runtime.C3ProcessShared("per thread, and set only while a match list reads its files")]
+        private static Dictionary<string, int>? unknownKeys;
+
+        // Counts the unknown keys read on this thread until the returned
+        // counts are passed to EndCountingUnknownKeys, instead of logging each.
+        internal static Dictionary<string, int>? BeginCountingUnknownKeys()
+        {
+            Dictionary<string, int>? outer = unknownKeys;
+            unknownKeys = new Dictionary<string, int>(StringComparer.Ordinal);
+            return outer;
+        }
+
+        internal static Dictionary<string, int> EndCountingUnknownKeys(Dictionary<string, int>? outer)
+        {
+            Dictionary<string, int> counted = unknownKeys ?? new Dictionary<string, int>();
+            unknownKeys = outer;
+            return counted;
+        }
+
         // A rules table in this build's keys: a former key under the one it
         // reads as or gone, an unknown key gone with a warning.
         private static Dictionary<string, string> Current(IReadOnlyDictionary<string, string> values)
@@ -587,7 +610,8 @@ namespace C3World
                 if (key == null) continue;
                 if (!IsRule(key) && !IsContentKey(key))
                 {
-                    UnityEngine.Debug.LogWarning($"C3 ignores the unknown match rule '{stored}'.");
+                    if (unknownKeys != null) unknownKeys[stored] = unknownKeys.GetValueOrDefault(stored) + 1;
+                    else UnityEngine.Debug.LogWarning($"C3 ignores the unknown match rule '{stored}'.");
                     continue;
                 }
 

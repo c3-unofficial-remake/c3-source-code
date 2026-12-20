@@ -93,6 +93,10 @@ namespace C3Runtime
         [JsonProperty("logUnits"), C3Range(0, 64), Description("Units whose state the player host logs.")]
         public int LogUnits { get; set; }
 
+        [JsonProperty("hangWatchdogSeconds"), C3Range(0, 3600),
+         Description("Seconds the main thread may stand still before the session log names what it was updating; 0 turns the watchdog off.")]
+        public int HangWatchdogSeconds { get; set; } = C3HangWatchdog.DefaultStallSeconds;
+
         [JsonProperty("connectAddress"), Description("Server address a remote player host connects to.")]
         public string ConnectAddress { get; set; } = "127.0.0.1";
 
@@ -145,6 +149,44 @@ namespace C3Runtime
 
         [JsonProperty("flowSeconds"), C3Range(1, 600), Description("Seconds each input flow runs.")]
         public int FlowSeconds { get; set; } = 10;
+
+        [JsonProperty("scenario"), C3CommandLineOnly, Description("A .luau scenario to play once the menu opens; a .luau file given alone on the command line is one too.")]
+        public string Scenario { get; set; } = string.Empty;
+
+        [JsonProperty("record"), Description("Record a video into this folder, of -c3-replay or of the -c3-scenario film, or of each film of a -c3-scenario folder, from the game's default settings (-c3-settings and -c3-settings-file set others), then quit.")]
+        public string Record { get; set; } = string.Empty;
+
+        [JsonProperty("replay"), Description("A replay (.c3match) to watch; with -c3-record, the one recorded.")]
+        public string Replay { get; set; } = string.Empty;
+
+        [JsonProperty("recordSize"), Description("Recording: the video's size, WIDTHxHEIGHT, whatever the window's; a scenario film's manifest names its own.")]
+        public string RecordSize { get; set; } = "1920x1080";
+
+        [JsonProperty("recordFps"), C3Range(1, 240), Description("Recording: video frames a second; game time advances one frame's worth each frame drawn.")]
+        public int RecordFps { get; set; } = 60;
+
+        [JsonProperty("recordFrom"), Description("Recording a replay: game seconds from its start where the video starts.")]
+        public double? RecordFrom { get; set; }
+
+        [JsonProperty("recordTo"), Description("Recording a replay: game seconds from its start where the video ends; unset, at the replay's end.")]
+        public double? RecordTo { get; set; }
+
+        [JsonProperty("recordPlayer"), C3Range(1, 16), Description("Recording a replay: the slot whose recorded view the video shows; unset, the first with a recorded view.")]
+        public int? RecordPlayer { get; set; }
+
+        [JsonProperty("recordSpeed"), Description("Recording a replay: game speed, game seconds a video second.")]
+        public double RecordSpeed { get; set; } = 1;
+
+        [JsonProperty("recordInterface"), Description("Recording a replay: the HUD as its player had it drawn in the video.")]
+        public bool RecordInterface { get; set; } = true;
+
+
+
+        [JsonProperty("recordEncoder"), Description("Recording: ffmpeg output options for the video in place of this machine's GPU encoder, such as -c:v libx264 -crf 16 with a -c3-record-ffmpeg that has it.")]
+        public string RecordEncoder { get; set; } = string.Empty;
+
+        [JsonProperty("recordFfmpeg"), Description("Recording: the ffmpeg to encode with in place of the game's own.")]
+        public string RecordFfmpeg { get; set; } = string.Empty;
 
         [JsonProperty("uncapped"), Description("Input flows run without the default frame cap.")]
         public bool Uncapped { get; set; }
@@ -223,7 +265,6 @@ namespace C3Runtime
 
         [JsonProperty("buildOutput"), Description("Editor builds: output executable path.")]
         public string BuildOutput { get; set; } = string.Empty;
-
 
         [JsonProperty("buildVersion"), Description("Editor builds: the version they carry; empty keeps the project's.")]
         public string BuildVersion { get; set; } = string.Empty;

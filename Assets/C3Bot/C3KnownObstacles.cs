@@ -22,7 +22,7 @@ namespace C3Bot
     {
         public C3PerceptionGrid Grid;
         public BlobAssetReference<C3NavigationMapBlob> Navigation;
-        public C3NavigationDynamicTags Dynamic;
+        [ReadOnly] public C3NavigationDynamicTags Dynamic;
         // The cells to work out again.
         [ReadOnly] public NativeArray<int> Cells;
         public NativeArray<byte> Closed;
@@ -148,7 +148,7 @@ namespace C3Bot
     {
         public C3PerceptionGrid Grid;
         public BlobAssetReference<C3NavigationMapBlob> Navigation;
-        public C3NavigationDynamicTags Dynamic;
+        [ReadOnly] public C3NavigationDynamicTags Dynamic;
         public NativeList<int> Cells;
 
         public void Execute()

@@ -184,6 +184,29 @@ namespace C3Scripting
 
         private C3ServerSession Server => server ?? throw new C3LuaException("The match has not started.");
 
+        // Joins a runtime that serves no match yet (a scenario's before its first).
+        internal void Join(C3ScriptHost runtime, C3ScriptSets runtimeSets)
+        {
+            host = runtime;
+            sets = runtimeSets;
+        }
+
+        // Serves no match until Attach is called again (a scenario between matches).
+        internal void Detach()
+        {
+            foreach (C3BotSlot slot in slots.Values) slot.Dispose();
+            slots.Clear();
+            if (server is { State: not WorldSessionState.Disposed } && server.World.IsCreated)
+            {
+                living.Dispose();
+                clocks.Dispose();
+                maps.Dispose();
+            }
+            byId.Clear();
+            indexed = null;
+            server = null;
+        }
+
         // Runs the match's script (-c3-script): its module returns a function,
         // run with the script's arguments. quit ends the run with its code,
         // asked by server.quit or by a script that fails.
@@ -328,20 +351,14 @@ namespace C3Scripting
         [C3ScriptFunction("unit")]
         private C3ScriptUnit? Unit(double id)
         {
+            Entity entity = Find(id);
+            if (entity == Entity.Null) return null;
             EntityManager entities = Entities;
-            entities.CompleteAllTrackedJobs();
             using EntityQuery catalogs = entities.CreateEntityQuery(ComponentType.ReadOnly<C3NationUnitCatalogReference>());
             ref C3NationUnitCatalogBlob catalog = ref catalogs.GetSingleton<C3NationUnitCatalogReference>().Blob.Value;
-            using NativeArray<Entity> all = living.ToEntityArray(Allocator.Temp);
-            using NativeArray<WorldEntityIdentity> ids = living.ToComponentDataArray<WorldEntityIdentity>(Allocator.Temp);
-            for (int index = 0; index < ids.Length; index++)
-            {
-                if (ids[index].Id.Value != (ulong)id) continue;
-                if (!C3ScriptSets.Row(entities, all[index], ref catalog, out C3ScriptUnitRow row) ||
-                    entities.HasComponent<C3LifeState>(all[index]) && !entities.GetComponentData<C3LifeState>(all[index]).IsAlive) return null;
-                return C3ScriptUnit.Of(entities, all[index], row);
-            }
-            return null;
+            if (!C3ScriptSets.Row(entities, entity, ref catalog, out C3ScriptUnitRow row) ||
+                entities.HasComponent<C3LifeState>(entity) && !entities.GetComponentData<C3LifeState>(entity).IsAlive) return null;
+            return C3ScriptUnit.Of(entities, entity, row);
         }
 
         // A command as slot, admitted as that slot's player's would be, for
@@ -370,23 +387,14 @@ namespace C3Scripting
                 : (rejection ?? C3CommandRejectReason.Ineligible).ToString();
         }
 
-        private ulong[] Members(int set)
+        private ulong[] Members(long set)
         {
             (World world, NativeList<Entity> members) = sets!.Members(set);
             if (world != Server.World) throw new C3LuaException("server.submit takes a set of the server's.");
             return C3ScriptSets.Ids(world.EntityManager, members);
         }
 
-        private Entity Find(double id)
-        {
-            EntityManager entities = Entities;
-            entities.CompleteAllTrackedJobs();
-            using NativeArray<Entity> all = living.ToEntityArray(Allocator.Temp);
-            using NativeArray<WorldEntityIdentity> ids = living.ToComponentDataArray<WorldEntityIdentity>(Allocator.Temp);
-            for (int index = 0; index < ids.Length; index++)
-                if (ids[index].Id.Value == (ulong)id) return all[index];
-            return Entity.Null;
-        }
+        private Entity Find(double id) => Standing(id) is var entity && entity != Entity.Null && living.Matches(entity) ? entity : Entity.Null;
 
         private Entity Living(double id, string call) =>
             Find(id) is var entity && entity != Entity.Null ? entity : throw new C3LuaException($"{call}: no object {id}.");
@@ -443,7 +451,21 @@ namespace C3Scripting
         private void Resume() => Server.Control.SetPaused(false);
 
         [C3ScriptFunction("time.speed")]
-        private void Speed(double speed) => Server.Control.SetSpeed((float)speed);
+        private void Speed(double speed)
+        {
+            if (!C3MatchSpeeds.IsValid((float)speed))
+                throw new C3LuaException($"server.time.speed takes {C3MatchSpeeds.Minimum} to {C3MatchSpeeds.Maximum}, not {speed}.");
+            // A preview past the match's range runs at its edge.
+            Server.Control.SetSpeed(Math.Clamp((float)speed * Preview, C3MatchSpeeds.Minimum, C3MatchSpeeds.Maximum));
+            SpeedSet?.Invoke((float)speed);
+        }
+
+        // The speed a script set, before the preview: what Stop gives back.
+        internal Action<float>? SpeedSet { get; set; }
+
+        // What a scenario's author previews it at: the speeds the script
+        // sets, times this.
+        internal float Preview { get; set; } = 1f;
 
         // Saves the match as it stands into a new match file at path, as
         // Save as copies it: that checkpoint alone. Waits until it is

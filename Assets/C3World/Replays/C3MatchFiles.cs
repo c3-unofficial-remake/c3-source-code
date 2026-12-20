@@ -162,13 +162,15 @@ namespace C3World
         // what crashed processes left in the cache folders. Every other
         // process's working folder that is stale, the spectator recordings
         // no server holds and the editor's map histories no editor holds;
-        // never a match file of the user's.
+        // never a match file of the user's, and a save a crashed Save as
+        // set aside goes back under its name.
         public static Task DeleteLeftoversAsync(C3Runtime.C3UserData userData)
         {
             string root = userData.WorkingRoot;
             string spectatorCache = userData.SpectatorCache;
             string editorReplays = userData.EditorReplays;
             string editorHistory = userData.EditorHistory;
+            string matches = userData.Matches;
             return Task.Run(() =>
             {
                 DateTime now = DateTime.UtcNow;
@@ -177,6 +179,7 @@ namespace C3World
                 // An editor that crashed left its replay.
                 DeleteLeftoverFiles(editorReplays, "editor-*");
                 DeleteHistoryLeftovers(editorHistory);
+                RestoreSetAside(matches, DateTimeOffset.UtcNow);
             });
         }
 
@@ -456,6 +459,24 @@ namespace C3World
             }
         }
 
+        // The temporary recording a match left for a file of its own:
+        // nothing kept it, so it goes, unless a process still has it open,
+        // a copy still reads it or a save holds it, as Started spares one.
+        // Returns whether it went.
+        internal static bool DeleteUnsaved(string path)
+        {
+            string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            List<string> unsaved = Unsaved(directory);
+            if (unsaved.RemoveAll(name => string.Equals(name, Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)) == 0)
+                return false;
+            bool copying;
+            lock (CopyCheckpoints) copying = CopyCheckpoints.TryGetValue(Path.GetFullPath(path), out var ticks) && ticks.Count != 0;
+            if (copying || IsOpen(path) || HeldOpen(path) || HoldsSave(path)) return false;
+            Delete(path);
+            WriteUnsaved(directory, unsaved);
+            return true;
+        }
+
         // An explicit save keeps the match file: it is no longer temporary.
         internal static void Keep(string path)
         {
@@ -659,16 +680,17 @@ namespace C3World
                 cancellationToken.ThrowIfCancellationRequested();
                 checkpoint?.BackedUp();
                 checkpoint?.Dispose();
-                bool hasSnapshot;
+                C3MatchSnapshotRow? kept;
                 C3MatchMeta meta;
                 using (var copied = C3MatchContainerReader.Open(temporary, verify: false))
                 {
                     // A recording still being written lasts to its last record.
                     meta = C3ReplayFeed.ReadMeta(copied, out _);
-                    hasSnapshot = !replayOnly && snapshotTick is { } wanted &&
-                        copied.Snapshots.Any(snapshot => snapshot.Tick == wanted &&
+                    kept = replayOnly || snapshotTick is not { } wanted ? null :
+                        copied.Snapshots.FirstOrDefault(snapshot => snapshot.Tick == wanted &&
                             (snapshot.Kind != C3SnapshotKind.Map || copied.HasWorldSnapshotParts(wanted)));
                 }
+                bool hasSnapshot = kept != null;
                 if (!hasSnapshot && requireSnapshot)
                     throw new InvalidDataException("The server wrote no world snapshot; the previous save is kept.");
                 using (var writer = new C3MatchContainerWriter(temporary))
@@ -730,6 +752,8 @@ namespace C3World
                                 writer.Database.Execute($"DELETE FROM {rows} WHERE tick>@p1", tick);
                         }
                         meta.name = name ?? Path.GetFileNameWithoutExtension(destination);
+                        // Lists as saved when its snapshot was taken.
+                        if (kept != null) meta.savedAt = kept.SavedAt;
                         meta.finished = true;
                         copy.WriteMeta(meta);
                     });
@@ -1068,6 +1092,142 @@ namespace C3World
             Refresh(path);
         }
 
+        // A recording goes on in destination from its file as it stands
+        // (C3SaveKind.SaveAs): the file so far, read as a live copy reads it,
+        // becomes destination, which must not exist yet. Off the main thread.
+        internal static void Branch(string match, string destination)
+        {
+            if (File.Exists(destination)) throw new IOException($"{Path.GetFileName(destination)} already exists.");
+            string temporary = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(destination))!,
+                Guid.NewGuid().ToString("N") + Path.GetExtension(destination) + ".tmp");
+            try
+            {
+                using (var source = new C3MatchDatabase(match, verify: false))
+                    source.Backup(temporary, CancellationToken.None);
+                lock (CopyPublication) File.Move(temporary, destination);
+            }
+            catch
+            {
+                Delete(temporary);
+                throw;
+            }
+            Refresh(destination);
+        }
+
+        // Moves a save that a Save as replaces out of its name until the
+        // match goes on in a new file there (Branch, which never replaces
+        // one); null when there is none. A file a process has open stays.
+        // The staged name ends in AsideSuffix, which no sweep of temporary
+        // copies takes, and says what it replaced and when, so a start after
+        // a crash puts it back (RestoreSetAside). The file moves first, then
+        // its sidecars; a move that fails puts back what moved.
+        internal static string? SetAside(string path)
+        {
+            if (!File.Exists(path)) return null;
+            if (IsOpen(path) || HeldOpen(path)) throw new IOException($"{Path.GetFileName(path)} is in use.");
+            string staged = path + "." + DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) +
+                "-" + Guid.NewGuid().ToString("N")[..8] + AsideSuffix;
+            lock (CopyPublication)
+            {
+                File.Move(path, staged);
+                var moved = new List<string>();
+                try
+                {
+                    foreach (string suffix in SidecarSuffixes)
+                    {
+                        if (!File.Exists(path + suffix)) continue;
+                        File.Move(path + suffix, staged + suffix);
+                        moved.Add(suffix);
+                    }
+                }
+                catch
+                {
+                    foreach (string suffix in moved)
+                    {
+                        try { File.Move(staged + suffix, path + suffix); }
+                        catch (Exception exception) { Debug.LogException(exception); }
+                    }
+                    File.Move(staged, path);
+                    throw;
+                }
+            }
+            Refresh(path);
+            return staged;
+        }
+
+        internal const string AsideSuffix = ".aside";
+
+        // The save set aside goes back under its name, unless a file took
+        // it. True when it went back; false when another file holds the name
+        // (the one a Save as moved the match to) and the set-aside save is
+        // deleted.
+        internal static bool PutBack(string? staged, string path)
+        {
+            if (staged == null) return false;
+            lock (CopyPublication)
+            {
+                if (File.Exists(path))
+                {
+                    Delete(staged);
+                    return false;
+                }
+                File.Move(staged, path);
+                foreach (string suffix in SidecarSuffixes)
+                    if (File.Exists(staged + suffix)) File.Move(staged + suffix, path + suffix);
+            }
+            Refresh(path);
+            return true;
+        }
+
+        // How long a set-aside save may be a Save as's in flight before a
+        // start takes it for one a crash left.
+        internal static readonly TimeSpan AsideAge = TimeSpan.FromMinutes(10);
+
+        // Saves a crashed Save as left set aside in directory: each goes back
+        // under its name unless a file took it, when it is deleted. Never
+        // throws.
+        internal static void RestoreSetAside(string directory, DateTimeOffset now)
+        {
+            try
+            {
+                if (!System.IO.Directory.Exists(directory)) return;
+                foreach (string staged in System.IO.Directory.GetFiles(directory, "*" + AsideSuffix))
+                {
+                    string stem = staged[..^AsideSuffix.Length];
+                    int stamp = stem.LastIndexOf('.');
+                    if (stamp < 0) continue;
+                    string original = stem[..stamp];
+                    string mark = stem[(stamp + 1)..];
+                    int dash = mark.IndexOf('-');
+                    if (dash <= 0 || !long.TryParse(mark[..dash], NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) ||
+                        now - DateTimeOffset.FromUnixTimeSeconds(seconds) < AsideAge) continue;
+                    try { PutBack(staged, original); }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        Debug.LogWarning($"C3 could not restore the set-aside save {staged}: {exception.Message}");
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"C3 could not look for set-aside saves in {directory}: {exception.Message}");
+            }
+        }
+
+        // Whether two paths name one file: as written, or, on a file system
+        // that ignores case, apart from case. A file that does not exist is
+        // only its own path.
+        public static bool SamePath(string left, string right)
+        {
+            string a = Path.GetFullPath(left), b = Path.GetFullPath(right);
+            if (string.Equals(a, b, StringComparison.Ordinal)) return true;
+            if (!string.Equals(a, b, StringComparison.OrdinalIgnoreCase) || !File.Exists(a)) return false;
+            string name = Path.GetFileName(a);
+            string flipped = new(name.Select(letter => char.IsUpper(letter) ? char.ToLowerInvariant(letter) : char.ToUpperInvariant(letter)).ToArray());
+            return !string.Equals(flipped, name, StringComparison.Ordinal) &&
+                File.Exists(Path.Combine(Path.GetDirectoryName(a)!, flipped));
+        }
+
         // A match file was written, closed or deleted: its entry in its
         // folder's list cache, once a list made one. Never throws.
         internal static void Refresh(string path)
@@ -1082,7 +1242,7 @@ namespace C3World
                 cache.Remove(file.Name);
                 if (file.Exists)
                 {
-                    C3MatchListing listing = Read(path, quiet: true, out bool cacheable);
+                    C3MatchListing listing = Read(path, out bool cacheable, out _);
                     if (cacheable) cache.Set(file, listing);
                 }
                 cache.Save();
@@ -1137,22 +1297,44 @@ namespace C3World
             }
 
             C3MatchListCache? cache = cached ? C3MatchListCache.Load(directory) : null;
-            foreach (string path in paths)
+            // A folder of files an older build wrote fails each the same way:
+            // one line per problem and per unknown rule, naming the files.
+            var unreadable = new List<C3MatchListing>();
+            Dictionary<string, int>? outer = C3MatchRules.BeginCountingUnknownKeys();
+            Dictionary<string, int> unknownRules;
+            try
             {
-                var file = new FileInfo(path);
-                if (cache != null && cache.TryGet(file, out C3MatchListing known))
+                foreach (string path in paths)
                 {
-                    known.InProgress = known.Unfinished && HeldOpen(path);
-                    listings.Add(known);
-                    continue;
-                }
+                    var file = new FileInfo(path);
+                    if (cache != null && cache.TryGet(file, out C3MatchListing known))
+                    {
+                        known.InProgress = known.Unfinished && HeldOpen(path);
+                        listings.Add(known);
+                        continue;
+                    }
 
-                C3MatchListing listing = Read(path, quiet, out bool cacheable);
-                listing.InProgress = listing.Unfinished && HeldOpen(path);
-                listings.Add(listing);
-                if (cacheable) cache?.Set(file, listing);
-                else cache?.Remove(file.Name);
+                    C3MatchListing listing = Read(path, out bool cacheable, out bool failed);
+                    listing.InProgress = listing.Unfinished && HeldOpen(path);
+                    listings.Add(listing);
+                    if (failed) unreadable.Add(listing);
+                    if (cacheable) cache?.Set(file, listing);
+                    else cache?.Remove(file.Name);
+                }
             }
+            finally
+            {
+                unknownRules = C3MatchRules.EndCountingUnknownKeys(outer);
+            }
+
+            foreach ((string rule, int count) in unknownRules)
+                Debug.LogWarning($"C3 ignores the unknown match rule '{rule}' in {count} match file{(count == 1 ? "" : "s")} in {directory}.");
+            if (!quiet)
+                foreach (IGrouping<string, C3MatchListing> problem in unreadable.GroupBy(listing => listing.Problem!))
+                    Debug.LogWarning(problem.Count() == 1
+                        ? $"C3 cannot read the match file {problem.First().Path}: {problem.Key}"
+                        : $"C3 cannot read {problem.Count()} match files in {directory}: {problem.Key} " +
+                          $"({string.Join(", ", problem.Select(listing => Path.GetFileName(listing.Path)))})");
 
             if (cache == null) return;
             cache.Keep(paths.Select(Path.GetFileName));
@@ -1161,9 +1343,10 @@ namespace C3World
 
         // A file that cannot be opened now is not cacheable: it may open on
         // the next list without changing.
-        private static C3MatchListing Read(string path, bool quiet, out bool cacheable)
+        private static C3MatchListing Read(string path, out bool cacheable, out bool failed)
         {
             cacheable = true;
+            failed = false;
             try
             {
                 C3MatchMeta meta = C3MatchContainer.ReadMeta(path, out bool unfinished,
@@ -1173,8 +1356,8 @@ namespace C3World
             catch (Exception exception) when (exception is IOException or InvalidDataException or
                 UnauthorizedAccessException)
             {
-                if (!quiet) Debug.LogWarning($"C3 cannot read the match file {path}: {exception.Message}");
                 cacheable = exception is InvalidDataException;
+                failed = true;
                 return new C3MatchListing(path, new C3MatchMeta(), false, exception.Message);
             }
         }

@@ -393,8 +393,8 @@ namespace C3Gameplay
         protected override void OnDestroy()
         {
             entitiesById.Dispose();
-            environmentIndex.Clear();
-            decorIndex.Clear();
+            environmentIndex.Dispose();
+            decorIndex.Dispose();
             placementCandidates.Clear();
             builderPoints.Dispose();
         }
@@ -2096,6 +2096,7 @@ namespace C3Gameplay
                                 GameplayCatalog))
                         {
                             C3OrderCommands.RequestCompleteHead(EntityManager, builder);
+                            DropFinishedQueuedBuilds(builder);
                             MoveOnInBatch(builder, site, siteEntities, builderEntities);
                         }
                         continue;
@@ -2384,6 +2385,29 @@ namespace C3Gameplay
             // reached, allowing an excess wall worker to try the next piece.
             C3OrderCommands.RequestCompleteHead(EntityManager, builder);
             C3UnitActivityCommands.SetKind(EntityManager, builder, C3UnitActivityKind.Idle);
+        }
+
+        // A builder done with its piece of a wall holds a build order for
+        // each piece after it, most of them finished by others by then. They
+        // go with the head in the same tick: dropped one a tick, each would
+        // set a goal for a tick, and the builder would stand walking on the
+        // spot for as many ticks as the wall has finished pieces.
+        private void DropFinishedQueuedBuilds(Entity builder)
+        {
+            DynamicBuffer<C3UnitOrder> orders = EntityManager.GetBuffer<C3UnitOrder>(builder);
+            var slot = EntityManager.GetComponentData<WorldEntityOwner>(builder).SlotId.Value;
+            for (int index = 1; index < orders.Length; index++)
+            {
+                C3UnitOrder order = orders[index];
+                if (order.Kind != C3UnitOrderKind.Build || (order.Flags & C3UnitOrderFlags.Repair) != 0 ||
+                    !sitesById.TryGetValue(order.TargetEntityId, out Entity site) ||
+                    !EntityManager.GetComponentData<C3LifeState>(site).IsAlive ||
+                    EntityManager.GetComponentData<WorldEntityOwner>(site).SlotId.Value != slot ||
+                    EntityManager.GetComponentData<C3ConstructionSite>(site).Status != C3ConstructionStatus.Complete ||
+                    EntityManager.HasComponent<C3MineRuntime>(site))
+                    return;
+                C3OrderCommands.RequestCompleteHead(EntityManager, builder);
+            }
         }
 
         // A builder done with a batch site takes the batch's first unfinished

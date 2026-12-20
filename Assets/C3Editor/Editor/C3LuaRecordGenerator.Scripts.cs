@@ -59,8 +59,8 @@ namespace C3Editor
                     var kind = method.GetCustomAttribute<C3ScriptMethodAttribute>();
                     if (function == null && kind == null) continue;
                     if (global == null) throw new InvalidOperationException($"{owner.Name}.{method.Name}: its class names no global (C3ScriptGlobal).");
-                    if (kind != null && (method.GetParameters().FirstOrDefault()?.ParameterType != typeof(int)))
-                        throw new InvalidOperationException($"{owner.Name}.{method.Name}: a method takes its object's handle (int) first.");
+                    if (kind != null && (method.GetParameters().FirstOrDefault()?.ParameterType != typeof(long)))
+                        throw new InvalidOperationException($"{owner.Name}.{method.Name}: a method takes its object's handle (long) first.");
                     ParameterInfo[] parameters = method.GetParameters();
                     bool waits = Answered(method.ReturnType) != method.ReturnType;
                     int tokens = parameters.Count(parameter => parameter.ParameterType == typeof(CancellationToken));
@@ -166,7 +166,7 @@ namespace C3Editor
             if (type.IsEnum) return type.IsDefined(typeof(FlagsAttribute), false) ? "number" : EnumTable(type);
             if (IsNumber(type)) return "number";
             if (IsPoint(type)) return "vector";
-            if (type == typeof(C3ScriptHandle)) return "{ handle: number }";
+            if (type == typeof(C3ScriptHandle)) return C3ScriptHandle.Kind;
             if (type == typeof(C3ScriptCallback)) return "() -> ()";
             // Plain data the engine hands a script.
             if (type == typeof(object)) return "any";
@@ -255,7 +255,7 @@ namespace C3Editor
                         {
                             if (at == 0 && function.Kind != null)
                             {
-                                arguments.Add($"C3ScriptArgument.Handle(stack, 1, \"{function.Shown}\")");
+                                arguments.Add($"host!.Handle(stack, 1, \"{function.Kind}\", \"{function.Shown}\")");
                                 continue;
                             }
                             // A group's __call reads its arguments after the group.
@@ -357,8 +357,8 @@ namespace C3Editor
             string call = function.Shown;
             if (value == typeof(C3ScriptHandle))
                 return value == type
-                    ? $"new C3ScriptHandle(C3ScriptArgument.Handle(stack, {index}, \"{call}\"))"
-                    : $"(C3ScriptArgument.NullableHandle(stack, {index}, \"{call}\") is {{ }} handle{index} ? new C3ScriptHandle(handle{index}) : (C3ScriptHandle?)null)";
+                    ? $"new C3ScriptHandle(host!.Handle(stack, {index}, C3ScriptHandle.Kind, \"{call}\"))"
+                    : $"(host!.NullableHandle(stack, {index}, C3ScriptHandle.Kind, \"{call}\") is {{ }} handle{index} ? new C3ScriptHandle(handle{index}) : (C3ScriptHandle?)null)";
             if (IsRecord(type))
                 return read.Contains(type)
                     ? $"{RecordsClass(type)}.Read{type.Name}(stack, {index})"
@@ -421,6 +421,7 @@ namespace C3Editor
                 {
                     type = Nullable.GetUnderlyingType(type) ?? Answered(type);
                     if (type == typeof(C3ScriptObject) && kind != null) Kind(kind);
+                    else if (type == typeof(C3ScriptHandle)) Kind(C3ScriptHandle.Kind);
                     else if (type.IsEnum && !type.IsDefined(typeof(FlagsAttribute), false)) reachedEnums.Add(type);
                     else if (ScriptRows(type) is { } row) reachedRows.Add(row);
                     else if (Element(type) is { } element) Reach(element, null);
@@ -503,7 +504,7 @@ namespace C3Editor
                 foreach (string kind in kinds)
                 {
                     exported.Add(kind);
-                    luau.Append($"\nexport type {kind} = {{\n   handle: number,\n");
+                    luau.Append($"\nexport type {kind} = {{\n");
                     foreach (ScriptFunction method in functions.Where(function => function.Kind == kind)
                                  .OrderBy(method => method.Name, StringComparer.Ordinal))
                         luau.Append($"   {LuauKey(method.Name)}: {Signature(method, kind)},\n");

@@ -125,6 +125,17 @@ namespace C3Objects
             FelledStumpVariant(scenery) == 0 ? MeshNameOverride : null;
         public string? VisualMaterialNameOverride(C3Gameplay.C3Scenery scenery) =>
             FelledStumpVariant(scenery) == 0 ? MaterialNameOverride : null;
+
+        // The record as the match starts: a field the map saved in any look
+        // starts sown afresh, unripe and with no crop, as the world holds it
+        // (C3FieldGrowth), so it draws that look and not the saved one.
+        public C3MapObjectRecord Started(C3Gameplay.C3Scenery scenery) =>
+            RaceName == "env" && scenery.IsField(BaseName)
+                ? new C3MapObjectRecord(SerializedIndex, Position, Scale, Orientation, HasSerializedTransform,
+                    CustomName, BaseName, RaceName, PlayerName, IsPlayable, Decal, EulerTransform, MeshNameOverride,
+                    scenery.FieldLook((int)C3Gameplay.C3FieldVisualStage.Sprouting, winter: false), ImportedUid,
+                    CountrySid, GateOpen, ScenarioGroupId, HitPoints, BuildProgress, StandGround, UpgradeLevel)
+                : this;
         // The object's country when it is not its player's: start options
         // give players other countries' members.
         public string? CountrySid { get; }

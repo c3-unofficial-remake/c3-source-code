@@ -50,6 +50,11 @@ namespace C3UI.Controls
                 bool bodyShown = true;
                 for (VisualElement? part = grip; part != null && part != window; part = part.parent)
                     bodyShown &= part.resolvedStyle.display != DisplayStyle.None;
+                // A body shown again reads back at once, but until the next
+                // layout the window keeps its folded height, and an auto
+                // height would be pinned at the minimum: the grip, laid out
+                // only while shown, tells that layout has caught up.
+                if (bodyShown && !(grip.layout.height > 0)) return;
                 // A display set inline reads back at once, the height only
                 // after the next layout: a window just expanded still has its
                 // collapsed height, so the height it asks for is what fits.

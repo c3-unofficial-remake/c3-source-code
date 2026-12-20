@@ -57,10 +57,15 @@ namespace C3Terrain
         private const double ForceClickLifetime = 0.25;
 
         private readonly C3Settings settings;
-        private readonly C3TrackpadShares shares = new(C3TouchpadInput.ReadSystemGestures);
+        private readonly C3TouchpadInput.Library library = new();
+        private readonly C3TrackpadShares shares;
         private double forceClickAt = double.NegativeInfinity;
 
-        private C3Trackpad(C3Settings settings) => this.settings = settings;
+        private C3Trackpad(C3Settings settings)
+        {
+            this.settings = settings;
+            shares = new C3TrackpadShares(() => C3TouchpadInput.ReadSystemGestures(library));
+        }
 
         public bool Running { get; private set; }
 
@@ -133,7 +138,7 @@ namespace C3Terrain
         {
             if (Running)
             {
-                C3TouchpadInput.StopNative();
+                C3TouchpadInput.StopNative(library);
             }
 
             Running = false;
@@ -152,7 +157,7 @@ namespace C3Terrain
         }
 
         // A Force Touch trackpad's tap under the fingers.
-        public static void Haptic(C3TrackpadHaptic pattern) => C3TouchpadInput.Haptic(pattern);
+        public void Haptic(C3TrackpadHaptic pattern) => C3TouchpadInput.Haptic(library, pattern);
 
         internal void ReportForceClick(double at) => forceClickAt = at;
     }
@@ -466,12 +471,20 @@ namespace C3Terrain
             return gestures;
         }
 
-        internal static void Haptic(C3TrackpadHaptic pattern) => Native.Haptic((int)pattern);
+        internal static void Haptic(Library library, C3TrackpadHaptic pattern) => Native.Haptic(library, (int)pattern);
 
         // The macOS library's gestures since the last read; none elsewhere.
-        internal static NativeGestures ReadSystemGestures() => Native.ReadLibrary();
+        internal static NativeGestures ReadSystemGestures(Library library) => Native.ReadLibrary(library);
 
-        internal static void StopNative() => Native.Stop();
+        internal static void StopNative(Library library) => Native.Stop(library);
+
+        // Whether the macOS library's gesture monitor runs, or the library
+        // is missing; its owner is the process's one C3Trackpad.
+        internal sealed class Library
+        {
+            internal bool Started;
+            internal bool Unavailable;
+        }
 
         // Whether a Windows wheel message came from a touchpad. Windows rarely
         // says so: it synthesizes a precision touchpad's wheel messages and
@@ -538,29 +551,26 @@ namespace C3Terrain
         private static class Native
         {
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-            private static bool started;
-            private static bool unavailable;
-
             public const bool OnlyThisWindow = false;
 
             public static C3ContactGesture ReadContacts(C3Trackpad? trackpad) => default;
 
-            public static NativeGestures Read(C3Trackpad? trackpad) => trackpad?.TakeCameraGestures() ?? ReadLibrary();
+            public static NativeGestures Read(C3Trackpad? trackpad) => trackpad?.TakeCameraGestures() ?? default;
 
-            public static NativeGestures ReadLibrary()
+            public static NativeGestures ReadLibrary(Library library)
             {
                 NativeGestures gestures = default;
-                if (unavailable)
+                if (library.Unavailable)
                 {
                     return gestures;
                 }
 
                 try
                 {
-                    if (!started)
+                    if (!library.Started)
                     {
-                        started = C3Platform.GesturesStart();
-                        if (!started)
+                        library.Started = C3Platform.GesturesStart();
+                        if (!library.Started)
                         {
                             return gestures;
                         }
@@ -571,7 +581,7 @@ namespace C3Terrain
                 }
                 catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
                 {
-                    unavailable = true;
+                    library.Unavailable = true;
                     Debug.LogWarning("c3platform is missing; touchpad scrolling is guessed and other trackpad gestures are off: " +
                         exception.Message);
                 }
@@ -579,20 +589,20 @@ namespace C3Terrain
                 return gestures;
             }
 
-            public static void Haptic(int pattern)
+            public static void Haptic(Library library, int pattern)
             {
-                if (started)
+                if (library.Started)
                 {
                     C3Platform.Haptic(pattern);
                 }
             }
 
-            public static void Stop()
+            public static void Stop(Library library)
             {
-                if (started)
+                if (library.Started)
                 {
                     C3Platform.GesturesStop();
-                    started = false;
+                    library.Started = false;
                 }
             }
 
@@ -619,15 +629,15 @@ namespace C3Terrain
 
             public static NativeGestures Read(C3Trackpad? trackpad) => trackpad?.Wheel?.Read() ?? default;
 
-            public static NativeGestures ReadLibrary() => default;
+            public static NativeGestures ReadLibrary(Library library) => default;
 
             public static C3ContactGesture ReadContacts(C3Trackpad? trackpad) => trackpad?.Contacts?.Take() ?? default;
 
-            public static void Haptic(int pattern)
+            public static void Haptic(Library library, int pattern)
             {
             }
 
-            public static void Stop()
+            public static void Stop(Library library)
             {
             }
 #else
@@ -635,15 +645,15 @@ namespace C3Terrain
 
             public static NativeGestures Read(C3Trackpad? trackpad) => default;
 
-            public static NativeGestures ReadLibrary() => default;
+            public static NativeGestures ReadLibrary(Library library) => default;
 
             public static C3ContactGesture ReadContacts(C3Trackpad? trackpad) => default;
 
-            public static void Haptic(int pattern)
+            public static void Haptic(Library library, int pattern)
             {
             }
 
-            public static void Stop()
+            public static void Stop(Library library)
             {
             }
 #endif

@@ -680,13 +680,16 @@ namespace C3UI.Screens.Settings
         private bool MatchSpeedEditable => speedPresets.Count != 0 && matchSpeed is { Editable: true } &&
             ReferenceEquals(speedPresets, matchSpeed.Presets);
 
-        // The id's row, else the settings' default speed's, else the first.
+        // The id's row, else the settings' default speed's, else the
+        // presets' default, else the first.
         private int SpeedIndex(IReadOnlyList<C3SpeedPreset> presets, string? id)
         {
             foreach (string? wanted in new[] { id, process.Settings.Defaults.GameSpeed })
                 if (!string.IsNullOrEmpty(wanted))
                     for (int index = 0; index < presets.Count; index++)
                         if (presets[index].Id == wanted) return index;
+            for (int index = 0; index < presets.Count; index++)
+                if (presets[index].IsDefault) return index;
             return 0;
         }
 

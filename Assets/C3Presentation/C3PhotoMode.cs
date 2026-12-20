@@ -18,8 +18,9 @@ namespace C3Presentation
     // Photo mode: a HUD tool window of the camera's settings.
     // While it is open WASD moves the camera, Q and E lower and raise it,
     // Left and Right turn its heading and Up and Down its pitch, Ctrl+PgUp and Ctrl+PgDn change the focal length and Home resets it, as
-    // the original's keys do, and Enter saves a shot to the screenshots
-    // folder; the game and the chat get none of the keyboard. Closing it
+    // the original's keys do, Enter saves a shot to the screenshots
+    // folder and Ctrl+C copies the camera as a client script's line; the
+    // game and the chat get none of the keyboard. Closing it
     // puts the camera back as it was.
     internal sealed class C3PhotoMode : IDisposable
     {
@@ -117,11 +118,26 @@ namespace C3Presentation
                 if (keyboard.homeKey.wasPressedThisFrame) focal = defaultFocal;
                 SetFocal(focal);
                 if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame) Shoot();
+                if (keyboard.ctrlKey.isPressed && keyboard.cKey.wasPressedThisFrame) GUIUtility.systemCopyBuffer = CameraLine();
             }
             if (Page.Paused.value != paused()) C3UI.Screens.Menu.C3EnvironmentPage.ShowToggle(Page.Paused, paused());
             Page.Paused.SetEnabled(pauseAvailable());
             ShowFrame();
             ShowCamera();
+        }
+
+        // The camera as a client script sets it.
+        internal string CameraLine() => CameraLine(controller);
+
+        // The camera as a scenario sets it: one camera.set line.
+        internal static string CameraLine(C3TerrainCameraController controller)
+        {
+            Transform view = controller.transform;
+            Vector3 angles = view.eulerAngles;
+            return string.Format(CultureInfo.InvariantCulture,
+                "camera.set{{ x = {0:0.##}, z = {1:0.##}, height = {2:0.##}, heading = {3:0.##}, pitch = {4:0.##}, focal = {5:0.##} }}",
+                view.position.x, view.position.z, view.position.y, Mathf.Repeat(angles.y, 360f),
+                angles.x > 180f ? angles.x - 360f : angles.x, controller.ProjectionFocalLength);
         }
 
         private static float Axis(UnityEngine.InputSystem.Controls.KeyControl positive, UnityEngine.InputSystem.Controls.KeyControl negative) =>

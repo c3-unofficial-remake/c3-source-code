@@ -134,7 +134,7 @@ namespace C3UI.Controls.Hud
 
         // palette: the match's own player colours; the menu's when null.
         public void SetPlayers(C3Runtime.C3Process process, IReadOnlyList<C3MinimapPlayer> entries,
-            IReadOnlyList<Color>? palette = null)
+            IReadOnlyList<Color>? palette = null, IReadOnlyList<string>? paletteNames = null)
         {
             ClearPlayers();
             bool extendedKeyColors = GetFirstAncestorOfType<C3ControlsRoot>()?.AssetProvider?.Catalog.HasExtendedKeyColors == true;
@@ -163,24 +163,24 @@ namespace C3UI.Controls.Hud
                     : C3PlayerColors.Of(process, members[0].ColorIndex - 1)));
                 var rows = new VisualElement { pickingMode = PickingMode.Ignore };
                 rows.AddToClassList("c3-minimap-team-rows");
-                foreach (var player in members) AddPlayer(rows, player, process, extendedKeyColors, palette);
+                foreach (var player in members) AddPlayer(rows, player, process, extendedKeyColors, palette, paletteNames);
                 group.Add(rows);
                 players.Add(group);
             }
             foreach (var player in ordered)
-                if (!grouped.Contains(player.Team)) AddPlayer(unteamed, player, process, extendedKeyColors, palette);
+                if (!grouped.Contains(player.Team)) AddPlayer(unteamed, player, process, extendedKeyColors, palette, paletteNames);
             players.Add(unteamed);
             players.EnableInClassList("c3-minimap-players-compact", ordered.Length > 8);
             UpdateHeaderLayout();
         }
 
         private static void AddPlayer(VisualElement parent, C3MinimapPlayer player, C3Runtime.C3Process process, bool extendedKeyColors,
-            IReadOnlyList<Color>? palette) =>
-            parent.Add(PlayerRow(player, process, C3UiText.Of(parent), extendedKeyColors, palette));
+            IReadOnlyList<Color>? palette, IReadOnlyList<string>? paletteNames) =>
+            parent.Add(PlayerRow(player, process, C3UiText.Of(parent), extendedKeyColors, palette, paletteNames));
 
         // A player's line of the score list: colour, name, bot and score.
         public static VisualElement PlayerRow(C3MinimapPlayer player, C3Runtime.C3Process? process = null, C3UiText? text = null,
-            bool extendedKeyColors = false, IReadOnlyList<Color>? palette = null)
+            bool extendedKeyColors = false, IReadOnlyList<Color>? palette = null, IReadOnlyList<string>? paletteNames = null)
         {
             var row = new VisualElement { pickingMode = PickingMode.Ignore };
             row.AddToClassList("c3-minimap-player");
@@ -190,7 +190,9 @@ namespace C3UI.Controls.Hud
             row.EnableInClassList("c3-player-dropped", player.Disconnected && !player.Defeated && player.Bot == null);
             // Solid dark border rather than icons.keycolor.16, which 16-player mods repurpose for player 16 (white).
             var swatch = new VisualElement();
-            if (process != null) swatch.tooltip = C3UiText.PlayerColorOf(text, process, player.ColorIndex - 1);
+            // The match's own names: the menu's may need another load.
+            if (paletteNames != null) swatch.tooltip = C3UiText.PlayerColorOf(text, paletteNames, player.ColorIndex - 1);
+            else if (process != null) swatch.tooltip = C3UiText.PlayerColorOf(text, process, player.ColorIndex - 1);
             swatch.style.backgroundColor = (Color)new Color32(16, 16, 16, 255);
             swatch.AddToClassList("c3-player-swatch");
             swatch.EnableInClassList("c3-player-defeated", player.Defeated);

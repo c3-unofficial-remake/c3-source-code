@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using C3Lua;
 using Unity.Burst;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Jobs;
 
@@ -22,41 +23,84 @@ namespace C3Scripting
     // The entity sets one world's script host holds by handle: a script holds handles and never a member,
     // and every operation over the members runs in Burst. A host level
     // backs them with its own world and its own filters: the server's over
-    // the authoritative world, a client's over its replica.
+    // the authoritative world, a client's over its replica. A handle is a
+    // slot and its generation: a slot is reused, and a handle of a freed
+    // set never reaches the set that took its slot.
     internal sealed class C3EntitySetStore : System.IDisposable
     {
+        // A handle's low bits are its slot, the rest its generation: a
+        // generation that wraps would let a stale handle through.
+        private const int SlotBits = 24;
+        private const long SlotMask = (1L << SlotBits) - 1;
+
         private readonly List<NativeList<Entity>> sets = new() { default };
-        private readonly List<bool> live = new() { false };
+        private readonly List<long> generations = new() { 0 };
         private readonly Stack<int> unused = new();
         private bool disposed;
 
-        public NativeList<Entity> this[int handle] => handle > 0 && handle < sets.Count && live[handle]
-            ? sets[handle]
-            : throw new C3LuaException($"No entity set has the handle {handle}.");
+        // How many sets are live.
+        public int Count { get; private set; }
 
-        public int Make()
+        public NativeList<Entity> this[long handle] => Slot(handle) is var slot and > 0
+            ? sets[slot]
+            : throw new C3LuaException("The entity set was freed.");
+
+        // The bytes a set's members take, its spare capacity too.
+        public long Bytes(long handle) => (long)this[handle].Capacity * UnsafeUtility.SizeOf<Entity>();
+
+        // The bytes every live set takes.
+        public long AllBytes()
         {
-            if (unused.TryPop(out int handle))
-            {
-                live[handle] = true;
-                sets[handle].Clear();
-                return handle;
-            }
-            sets.Add(new NativeList<Entity>(Allocator.Persistent));
-            live.Add(true);
-            return sets.Count - 1;
+            long bytes = 0;
+            foreach (NativeList<Entity> set in sets)
+                if (set.IsCreated) bytes += (long)set.Capacity * UnsafeUtility.SizeOf<Entity>();
+            return bytes;
         }
 
-        public void Free(int handle)
+        // The handle's slot while its set is live, else 0.
+        private int Slot(long handle)
         {
-            if (handle <= 0 || handle >= sets.Count || !live[handle]) return;
-            live[handle] = false;
-            sets[handle].Clear();
-            unused.Push(handle);
+            long slot = handle & SlotMask;
+            return !disposed && slot > 0 && slot < sets.Count && sets[(int)slot].IsCreated && generations[(int)slot] == handle >> SlotBits
+                ? (int)slot
+                : 0;
+        }
+
+        public long Make()
+        {
+            if (!unused.TryPop(out int slot))
+            {
+                if (sets.Count > SlotMask) throw new C3LuaException("Too many entity sets are live.");
+                sets.Add(default);
+                generations.Add(0);
+                slot = sets.Count - 1;
+            }
+            sets[slot] = new NativeList<Entity>(Allocator.Persistent);
+            Count++;
+            return generations[slot] << SlotBits | (long)slot;
+        }
+
+        // Frees a live set and its memory; a handle already freed does nothing.
+        public void Free(long handle)
+        {
+            int slot = Slot(handle);
+            if (slot == 0) return;
+            sets[slot].Dispose();
+            sets[slot] = default;
+            generations[slot]++;
+            unused.Push(slot);
+            Count--;
+        }
+
+        // Gives back the spare capacity of a set far larger than its members.
+        public void Trim(long handle)
+        {
+            NativeList<Entity> set = this[handle];
+            if (set.Capacity > 2 * set.Length + 64) set.SetCapacity(set.Length);
         }
 
         // into takes from's members by operation; a member is never twice in a set.
-        public void Combine(int into, int from, C3SetOperation operation)
+        public void Combine(long into, long from, C3SetOperation operation)
         {
             NativeList<Entity> target = this[into], source = this[from];
             // A set with itself: the job may not read and write one list.
@@ -70,7 +114,7 @@ namespace C3Scripting
         }
 
         // Fills a set with entities, as a query found them.
-        public void Assign(int handle, NativeArray<Entity> entities)
+        public void Assign(long handle, NativeArray<Entity> entities)
         {
             NativeList<Entity> set = this[handle];
             set.Clear();

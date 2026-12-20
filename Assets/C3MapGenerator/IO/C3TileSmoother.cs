@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 
 namespace C3MapGenerator.IO
 {
@@ -48,8 +49,12 @@ namespace C3MapGenerator.IO
 
         internal C3TileSmoother(C3GeneratorLibraryRow library)
         {
-            tileNames = library.TileNames;
-            for (int index = 0; index < tileNames.Length; index++) tileIndices[tileNames[index]] = index;
+            // A map numbers its tiles by the summer palette, which lists the
+            // library's tiles in another order; the library's others follow it.
+            tileNames = (library.PaletteTileNames ?? Array.Empty<string>())
+                .Concat(library.TileNames.Except(library.PaletteTileNames ?? Array.Empty<string>(), StringComparer.Ordinal))
+                .ToArray();
+            for (int index = 0; index < tileNames.Length; index++) tileIndices.TryAdd(tileNames[index], index);
             List<C3SmoothTileGroup[]> parsedItems = new();
             foreach (C3GeneratorSmoothListRow list in library.SmoothLists)
             {

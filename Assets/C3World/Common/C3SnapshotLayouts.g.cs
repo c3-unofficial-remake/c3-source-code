@@ -853,13 +853,16 @@ namespace C3World
                     new("Minimum.x", 4, F32, 1),
                     new("Minimum.y", 8, F32, 1),
                     new("Maximum.x", 12, F32, 1),
-                    new("Maximum.y", 16, F32, 1)
+                    new("Maximum.y", 16, F32, 1),
+                    new("WaypointPolicy", 20, U8, 1, "C3Gameplay.C3NavigationWaypointPolicy"),
+                    new("Solved", 21, U8, 1)
                 }),
                 // C3Navigation.C3NavigationPathRequest
                 ["navigation-path-request"] = new(false, true, new C3SnapshotField[]
                 {
                     new("Destination.x", 0, F32, 1),
-                    new("Destination.y", 4, F32, 1)
+                    new("Destination.y", 4, F32, 1),
+                    new("Sequence", 8, U32, 1)
                 }),
                 // C3Gameplay.C3NavigationRequest
                 ["navigation-request"] = new(true, false, new C3SnapshotField[]

@@ -255,6 +255,47 @@ namespace C3Presentation
             replay.Seek((ulong)Math.Max(0, target));
         }
 
+        // A client script's seek, to a tick: the next Update starts it, as
+        // a click does, since the frame it holds renders the camera at once.
+        internal void QueueSeek(ulong tick) => scriptSeek = tick;
+
+        private ulong? scriptSeek;
+
+        internal bool SeekPending => scriptSeek != null;
+
+        // A client script's choice of eyes: a country's slot, or none for
+        // everyone; false for a slot no playing country holds.
+        internal bool Watch(PlayerSlotId slot)
+        {
+            int index = slots.IndexOf(slot);
+            if (slot.IsValid && index < 0) return false;
+            Watch(slot.IsValid ? index + 1 : 0);
+            return true;
+        }
+
+        // A client script's pause: a held seek resumes or stays paused once drawn.
+        internal void SetPaused(bool paused)
+        {
+            if (replay == null) return;
+            if (heldSince != null) resumeAfterSeek = !paused;
+            else replay.SetPaused(paused);
+        }
+
+        internal bool Paused => heldSince != null ? !resumeAfterSeek : replay?.IsPaused ?? client.Control.IsPaused;
+
+        internal C3ClientSession Client => client;
+
+        public PlayerSlotId Watched => replay?.Watched ?? client.Players.Watched;
+
+        public bool FogHidden => replay?.HidesFog ?? client.Players.FogShown == false;
+
+        // The fog off or on for the watched country, as its key switches it.
+        internal void HideFog(bool hidden)
+        {
+            if (replay != null) replay.HideFog(hidden);
+            else client.Players.ShowFog(hidden ? false : null);
+        }
+
         // The first chosen segment's In and Out while the video recorder is
         // open (C3RecorderMode), where playback stops; null: none.
         internal (ulong From, ulong To)? Bounds { get; set; }
@@ -293,6 +334,12 @@ namespace C3Presentation
 
         public void Update()
         {
+            if (scriptSeek is { } scripted && replay != null && !streamLost)
+            {
+                SeekTo(Math.Min(scripted, replay.EndTick));
+            }
+            scriptSeek = null;
+
             if (ownsRecorder) recorder.Update();
             // The menu's check follows the camera, which /freecamera also switches.
             view.ShowFreeCamera(C3FreeCamera.Enabled(Camera.main));
@@ -548,10 +595,8 @@ namespace C3Presentation
             }
             if (process.Hotkeys.Pressed("interface:fog"))
             {
-                (_, bool hidden) = C3SpectatorViewKeys.ToggleFog(replay?.Watched ?? client.Players.Watched,
-                    replay?.HidesFog ?? client.Players.FogShown == false);
-                if (replay != null) replay.HideFog(hidden);
-                else client.Players.ShowFog(hidden ? false : null);
+                (_, bool hidden) = C3SpectatorViewKeys.ToggleFog(replay?.Watched ?? client.Players.Watched, FogHidden);
+                HideFog(hidden);
                 return;
             }
             if (process.Hotkeys.Pressed("spectator:everyone"))
@@ -716,12 +761,14 @@ namespace C3Presentation
         {
             Camera? camera = Camera.main;
             C3RecordedPlayerView? track = camera != null && !freeCamera ? FollowedTrack() : null;
-            // The viewer moved the camera. A target of another size changes the
-            // field of view (the original's projection derives it from the
-            // target's height), which is no move of theirs.
-            if (track != null && followedView is { } last && ViewOf(camera!) is var now &&
+            // The viewer moved the camera, or a client script holds it. A
+            // target of another size changes the field of view (the original's
+            // projection derives it from the target's height), which is no
+            // move of theirs.
+            if (track != null && (camera!.TryGetComponent(out C3TerrainCameraController held) && held.Scripted ||
+                followedView is { } last && ViewOf(camera) is var now &&
                 ((now.Position - last.Position).sqrMagnitude > 1e-4f || Quaternion.Angle(now.Rotation, last.Rotation) > .01f ||
-                 now.Orthographic != last.Orthographic))
+                 now.Orthographic != last.Orthographic)))
             {
                 track = null;
                 freeCamera = true;

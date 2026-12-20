@@ -35,11 +35,15 @@ namespace C3Scripting
         private static readonly IntPtr K_capture_radius = C3Luau.Key("capture_radius");
         private static readonly IntPtr K_center = C3Luau.Key("center");
         private static readonly IntPtr K_charge = C3Luau.Key("charge");
+        private static readonly IntPtr K_checked = C3Luau.Key("checked");
         private static readonly IntPtr K_children = C3Luau.Key("children");
         private static readonly IntPtr K_children_maximum = C3Luau.Key("children_maximum");
         private static readonly IntPtr K_children_minimum = C3Luau.Key("children_minimum");
+        private static readonly IntPtr K_choices = C3Luau.Key("choices");
+        private static readonly IntPtr K_chosen = C3Luau.Key("chosen");
         private static readonly IntPtr K_clearance = C3Luau.Key("clearance");
         private static readonly IntPtr K_clicks = C3Luau.Key("clicks");
+        private static readonly IntPtr K_clouds = C3Luau.Key("clouds");
         private static readonly IntPtr K_coal = C3Luau.Key("coal");
         private static readonly IntPtr K_code = C3Luau.Key("code");
         private static readonly IntPtr K_color = C3Luau.Key("color");
@@ -53,6 +57,7 @@ namespace C3Scripting
         private static readonly IntPtr K_count = C3Luau.Key("count");
         private static readonly IntPtr K_counter_index = C3Luau.Key("counter_index");
         private static readonly IntPtr K_counters = C3Luau.Key("counters");
+        private static readonly IntPtr K_countries = C3Luau.Key("countries");
         private static readonly IntPtr K_country = C3Luau.Key("country");
         private static readonly IntPtr K_ctrl = C3Luau.Key("ctrl");
         private static readonly IntPtr K_damage = C3Luau.Key("damage");
@@ -60,12 +65,14 @@ namespace C3Scripting
         private static readonly IntPtr K_default_difficulty = C3Luau.Key("default_difficulty");
         private static readonly IntPtr K_default_sell = C3Luau.Key("default_sell");
         private static readonly IntPtr K_definition = C3Luau.Key("definition");
+        private static readonly IntPtr K_depth = C3Luau.Key("depth");
         private static readonly IntPtr K_difficulty = C3Luau.Key("difficulty");
         private static readonly IntPtr K_direction_radians = C3Luau.Key("direction_radians");
         private static readonly IntPtr K_dispersion = C3Luau.Key("dispersion");
         private static readonly IntPtr K_done = C3Luau.Key("done");
         private static readonly IntPtr K_duration_ms = C3Luau.Key("duration_ms");
         private static readonly IntPtr K_effect = C3Luau.Key("effect");
+        private static readonly IntPtr K_effects = C3Luau.Key("effects");
         private static readonly IntPtr K_enabled = C3Luau.Key("enabled");
         private static readonly IntPtr K_entities = C3Luau.Key("entities");
         private static readonly IntPtr K_execute_state = C3Luau.Key("execute_state");
@@ -77,6 +84,9 @@ namespace C3Scripting
         private static readonly IntPtr K_first = C3Luau.Key("first");
         private static readonly IntPtr K_flag_index = C3Luau.Key("flag_index");
         private static readonly IntPtr K_flags = C3Luau.Key("flags");
+        private static readonly IntPtr K_focal = C3Luau.Key("focal");
+        private static readonly IntPtr K_focused = C3Luau.Key("focused");
+        private static readonly IntPtr K_fog = C3Luau.Key("fog");
         private static readonly IntPtr K_food = C3Luau.Key("food");
         private static readonly IntPtr K_footprint = C3Luau.Key("footprint");
         private static readonly IntPtr K_formation_id = C3Luau.Key("formation_id");
@@ -86,10 +96,13 @@ namespace C3Scripting
         private static readonly IntPtr K_group = C3Luau.Key("group");
         private static readonly IntPtr K_group_index = C3Luau.Key("group_index");
         private static readonly IntPtr K_groups = C3Luau.Key("groups");
+        private static readonly IntPtr K_heading = C3Luau.Key("heading");
         private static readonly IntPtr K_health = C3Luau.Key("health");
         private static readonly IntPtr K_height = C3Luau.Key("height");
+        private static readonly IntPtr K_held = C3Luau.Key("held");
         private static readonly IntPtr K_hold = C3Luau.Key("hold");
         private static readonly IntPtr K_host = C3Luau.Key("host");
+        private static readonly IntPtr K_hour = C3Luau.Key("hour");
         private static readonly IntPtr K_housing = C3Luau.Key("housing");
         private static readonly IntPtr K_hull = C3Luau.Key("hull");
         private static readonly IntPtr K_human = C3Luau.Key("human");
@@ -121,9 +134,11 @@ namespace C3Scripting
         private static readonly IntPtr K_kind = C3Luau.Key("kind");
         private static readonly IntPtr K_lang_key = C3Luau.Key("lang_key");
         private static readonly IntPtr K_lang_table = C3Luau.Key("lang_table");
+        private static readonly IntPtr K_length = C3Luau.Key("length");
         private static readonly IntPtr K_level = C3Luau.Key("level");
         private static readonly IntPtr K_link_group = C3Luau.Key("link_group");
         private static readonly IntPtr K_linked_group_index = C3Luau.Key("linked_group_index");
+        private static readonly IntPtr K_live = C3Luau.Key("live");
         private static readonly IntPtr K_losses = C3Luau.Key("losses");
         private static readonly IntPtr K_lost = C3Luau.Key("lost");
         private static readonly IntPtr K_map = C3Luau.Key("map");
@@ -133,6 +148,7 @@ namespace C3Scripting
         private static readonly IntPtr K_maximum_range = C3Luau.Key("maximum_range");
         private static readonly IntPtr K_medium = C3Luau.Key("medium");
         private static readonly IntPtr K_message = C3Luau.Key("message");
+        private static readonly IntPtr K_middle = C3Luau.Key("middle");
         private static readonly IntPtr K_minimum = C3Luau.Key("minimum");
         private static readonly IntPtr K_minimum_range = C3Luau.Key("minimum_range");
         private static readonly IntPtr K_mission_name = C3Luau.Key("mission_name");
@@ -148,24 +164,31 @@ namespace C3Scripting
         private static readonly IntPtr K_node = C3Luau.Key("node");
         private static readonly IntPtr K_not_capabilities = C3Luau.Key("not_capabilities");
         private static readonly IntPtr K_not_usage = C3Luau.Key("not_usage");
+        private static readonly IntPtr K_number = C3Luau.Key("number");
         private static readonly IntPtr K_object = C3Luau.Key("object");
         private static readonly IntPtr K_objective_index = C3Luau.Key("objective_index");
         private static readonly IntPtr K_objectives = C3Luau.Key("objectives");
         private static readonly IntPtr K_objects = C3Luau.Key("objects");
         private static readonly IntPtr K_officer = C3Luau.Key("officer");
         private static readonly IntPtr K_officers = C3Luau.Key("officers");
+        private static readonly IntPtr K_open = C3Luau.Key("open");
         private static readonly IntPtr K_orders = C3Luau.Key("orders");
         private static readonly IntPtr K_other = C3Luau.Key("other");
+        private static readonly IntPtr K_panels = C3Luau.Key("panels");
         private static readonly IntPtr K_paused = C3Luau.Key("paused");
         private static readonly IntPtr K_peer = C3Luau.Key("peer");
+        private static readonly IntPtr K_pitch = C3Luau.Key("pitch");
+        private static readonly IntPtr K_place = C3Luau.Key("place");
         private static readonly IntPtr K_placement = C3Luau.Key("placement");
         private static readonly IntPtr K_player_index = C3Luau.Key("player_index");
         private static readonly IntPtr K_players = C3Luau.Key("players");
+        private static readonly IntPtr K_points = C3Luau.Key("points");
         private static readonly IntPtr K_population = C3Luau.Key("population");
         private static readonly IntPtr K_population_capacity = C3Luau.Key("population_capacity");
         private static readonly IntPtr K_population_limit = C3Luau.Key("population_limit");
         private static readonly IntPtr K_portrait = C3Luau.Key("portrait");
         private static readonly IntPtr K_position = C3Luau.Key("position");
+        private static readonly IntPtr K_precipitation = C3Luau.Key("precipitation");
         private static readonly IntPtr K_product = C3Luau.Key("product");
         private static readonly IntPtr K_program = C3Luau.Key("program");
         private static readonly IntPtr K_progress = C3Luau.Key("progress");
@@ -178,6 +201,7 @@ namespace C3Scripting
         private static readonly IntPtr K_queue = C3Luau.Key("queue");
         private static readonly IntPtr K_radius = C3Luau.Key("radius");
         private static readonly IntPtr K_range = C3Luau.Key("range");
+        private static readonly IntPtr K_reachable = C3Luau.Key("reachable");
         private static readonly IntPtr K_reason = C3Luau.Key("reason");
         private static readonly IntPtr K_rebellion = C3Luau.Key("rebellion");
         private static readonly IntPtr K_recovery_ticks = C3Luau.Key("recovery_ticks");
@@ -189,26 +213,34 @@ namespace C3Scripting
         private static readonly IntPtr K_result_trigger_index = C3Luau.Key("result_trigger_index");
         private static readonly IntPtr K_result_triggers = C3Luau.Key("result_triggers");
         private static readonly IntPtr K_results = C3Luau.Key("results");
+        private static readonly IntPtr K_reveal_fog = C3Luau.Key("reveal_fog");
         private static readonly IntPtr K_reveals = C3Luau.Key("reveals");
         private static readonly IntPtr K_right = C3Luau.Key("right");
+        private static readonly IntPtr K_role = C3Luau.Key("role");
         private static readonly IntPtr K_row = C3Luau.Key("row");
+        private static readonly IntPtr K_rows = C3Luau.Key("rows");
         private static readonly IntPtr K_rules = C3Luau.Key("rules");
         private static readonly IntPtr K_score = C3Luau.Key("score");
         private static readonly IntPtr K_script_names = C3Luau.Key("script_names");
         private static readonly IntPtr K_search = C3Luau.Key("search");
         private static readonly IntPtr K_seats = C3Luau.Key("seats");
         private static readonly IntPtr K_seconds = C3Luau.Key("seconds");
+        private static readonly IntPtr K_seeking = C3Luau.Key("seeking");
         private static readonly IntPtr K_selected = C3Luau.Key("selected");
         private static readonly IntPtr K_selection = C3Luau.Key("selection");
+        private static readonly IntPtr K_selector = C3Luau.Key("selector");
         private static readonly IntPtr K_sell = C3Luau.Key("sell");
+        private static readonly IntPtr K_settings = C3Luau.Key("settings");
         private static readonly IntPtr K_shape = C3Luau.Key("shape");
         private static readonly IntPtr K_shift = C3Luau.Key("shift");
         private static readonly IntPtr K_shortcut = C3Luau.Key("shortcut");
+        private static readonly IntPtr K_shown = C3Luau.Key("shown");
         private static readonly IntPtr K_sid = C3Luau.Key("sid");
         private static readonly IntPtr K_size = C3Luau.Key("size");
         private static readonly IntPtr K_slot = C3Luau.Key("slot");
         private static readonly IntPtr K_slots = C3Luau.Key("slots");
         private static readonly IntPtr K_source = C3Luau.Key("source");
+        private static readonly IntPtr K_speed = C3Luau.Key("speed");
         private static readonly IntPtr K_spot = C3Luau.Key("spot");
         private static readonly IntPtr K_squad = C3Luau.Key("squad");
         private static readonly IntPtr K_start_time_seconds = C3Luau.Key("start_time_seconds");
@@ -227,6 +259,7 @@ namespace C3Scripting
         private static readonly IntPtr K_text = C3Luau.Key("text");
         private static readonly IntPtr K_thinks = C3Luau.Key("thinks");
         private static readonly IntPtr K_tick = C3Luau.Key("tick");
+        private static readonly IntPtr K_tile = C3Luau.Key("tile");
         private static readonly IntPtr K_time = C3Luau.Key("time");
         private static readonly IntPtr K_time_ms = C3Luau.Key("time_ms");
         private static readonly IntPtr K_timer_index = C3Luau.Key("timer_index");
@@ -244,11 +277,15 @@ namespace C3Scripting
         private static readonly IntPtr K_use_counter_as_amount = C3Luau.Key("use_counter_as_amount");
         private static readonly IntPtr K_use_counter_as_time = C3Luau.Key("use_counter_as_time");
         private static readonly IntPtr K_use_counter_index = C3Luau.Key("use_counter_index");
+        private static readonly IntPtr K_value = C3Luau.Key("value");
         private static readonly IntPtr K_velocity = C3Luau.Key("velocity");
         private static readonly IntPtr K_visible = C3Luau.Key("visible");
         private static readonly IntPtr K_wall = C3Luau.Key("wall");
+        private static readonly IntPtr K_watched = C3Luau.Key("watched");
         private static readonly IntPtr K_weapon = C3Luau.Key("weapon");
+        private static readonly IntPtr K_weather_seed = C3Luau.Key("weather_seed");
         private static readonly IntPtr K_width = C3Luau.Key("width");
+        private static readonly IntPtr K_wind = C3Luau.Key("wind");
         private static readonly IntPtr K_wood = C3Luau.Key("wood");
         private static readonly IntPtr K_x = C3Luau.Key("x");
         private static readonly IntPtr K_y = C3Luau.Key("y");
@@ -1749,6 +1786,140 @@ namespace C3Scripting
             return value;
         }
 
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptCamera value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 8);
+            C3Luau.PushNumber(stack, value.X);
+            C3Luau.SetField(stack, -2, K_x);
+            C3Luau.PushNumber(stack, value.Z);
+            C3Luau.SetField(stack, -2, K_z);
+            C3Luau.PushNumber(stack, value.Height);
+            C3Luau.SetField(stack, -2, K_height);
+            C3Luau.PushNumber(stack, value.Heading);
+            C3Luau.SetField(stack, -2, K_heading);
+            C3Luau.PushNumber(stack, value.Pitch);
+            C3Luau.SetField(stack, -2, K_pitch);
+            C3Luau.PushNumber(stack, value.Focal);
+            C3Luau.SetField(stack, -2, K_focal);
+            C3Luau.PushBoolean(stack, value.Held ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_held);
+            C3Luau.PushNumber(stack, value.Rows);
+            C3Luau.SetField(stack, -2, K_rows);
+        }
+
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptCameraPose value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 7);
+            if (!value.X.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.X.Value);
+            }
+            C3Luau.SetField(stack, -2, K_x);
+            if (!value.Z.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Z.Value);
+            }
+            C3Luau.SetField(stack, -2, K_z);
+            if (!value.Height.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Height.Value);
+            }
+            C3Luau.SetField(stack, -2, K_height);
+            if (!value.Heading.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Heading.Value);
+            }
+            C3Luau.SetField(stack, -2, K_heading);
+            if (!value.Pitch.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Pitch.Value);
+            }
+            C3Luau.SetField(stack, -2, K_pitch);
+            if (!value.Focal.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Focal.Value);
+            }
+            C3Luau.SetField(stack, -2, K_focal);
+            if (!value.Depth.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Depth.Value);
+            }
+            C3Luau.SetField(stack, -2, K_depth);
+        }
+
+        private static readonly IReadOnlyList<string> F_C3ScriptCameraPose = new[] { "x", "z", "height", "heading", "pitch", "focal", "depth" };
+
+        // Nil reads as the default. A throw leaves the stack to the caller.
+        public static C3Scripting.C3ScriptCameraPose ReadC3ScriptCameraPose(IntPtr stack, int index)
+        {
+            if (C3Luau.Type(stack, index) == C3Luau.Nil) return default!;
+            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException("C3ScriptCameraPose must be a table.");
+            if (index < 0) index = C3Luau.GetTop(stack) + index + 1;
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CheckFields(stack, index, "C3ScriptCameraPose", F_C3ScriptCameraPose);
+
+            C3Scripting.C3ScriptCameraPose value = new C3Scripting.C3ScriptCameraPose();
+            C3Luau.GetField(stack, index, K_x);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.X = null;
+            else
+            {
+                value.X = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptCameraPose.x");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_z);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Z = null;
+            else
+            {
+                value.Z = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptCameraPose.z");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_height);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Height = null;
+            else
+            {
+                value.Height = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptCameraPose.height");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_heading);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Heading = null;
+            else
+            {
+                value.Heading = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptCameraPose.heading");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_pitch);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Pitch = null;
+            else
+            {
+                value.Pitch = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptCameraPose.pitch");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_focal);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Focal = null;
+            else
+            {
+                value.Focal = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptCameraPose.focal");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_depth);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Depth = null;
+            else
+            {
+                value.Depth = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptCameraPose.depth");
+            }
+            C3Luau.SetTop(stack, -2);
+            return value;
+        }
+
         public static void Push(IntPtr stack, C3Scripting.C3ScriptCaptureRules value)
         {
             C3Luau.CheckStack(stack, 8);
@@ -2133,6 +2304,22 @@ namespace C3Scripting
             C3Luau.SetField(stack, -2, K_selected);
         }
 
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptHudNotice value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 4);
+            if (value.Text == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Text);
+            C3Luau.SetField(stack, -2, K_text);
+            C3Luau.PushNumber(stack, (double)value.Message);
+            C3Luau.SetField(stack, -2, K_message);
+            C3Luau.PushBoolean(stack, value.Place ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_place);
+            if (value.Selector == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Selector);
+            C3Luau.SetField(stack, -2, K_selector);
+        }
+
         public static void Push(IntPtr stack, C3Scripting.C3ScriptHudStat value)
         {
             C3Luau.CheckStack(stack, 8);
@@ -2350,9 +2537,11 @@ namespace C3Scripting
         public static void Push(IntPtr stack, C3Scripting.C3ScriptPress value)
         {
             C3Luau.CheckStack(stack, 8);
-            C3Luau.CreateTable(stack, 0, 5);
+            C3Luau.CreateTable(stack, 0, 6);
             C3Luau.PushBoolean(stack, value.Right ? 1 : 0);
             C3Luau.SetField(stack, -2, K_right);
+            C3Luau.PushBoolean(stack, value.Middle ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_middle);
             C3Luau.PushBoolean(stack, value.Ctrl ? 1 : 0);
             C3Luau.SetField(stack, -2, K_ctrl);
             C3Luau.PushBoolean(stack, value.Shift ? 1 : 0);
@@ -2367,7 +2556,7 @@ namespace C3Scripting
             C3Luau.SetField(stack, -2, K_clicks);
         }
 
-        private static readonly IReadOnlyList<string> F_C3ScriptPress = new[] { "right", "ctrl", "shift", "alt", "clicks" };
+        private static readonly IReadOnlyList<string> F_C3ScriptPress = new[] { "right", "middle", "ctrl", "shift", "alt", "clicks" };
 
         // Nil reads as the default. A throw leaves the stack to the caller.
         public static C3Scripting.C3ScriptPress ReadC3ScriptPress(IntPtr stack, int index)
@@ -2381,6 +2570,9 @@ namespace C3Scripting
             C3Scripting.C3ScriptPress value = new C3Scripting.C3ScriptPress();
             C3Luau.GetField(stack, index, K_right);
             value.Right = C3Luau.ReadFlag(stack, "C3ScriptPress.right");
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_middle);
+            value.Middle = C3Luau.ReadFlag(stack, "C3ScriptPress.middle");
             C3Luau.SetTop(stack, -2);
             C3Luau.GetField(stack, index, K_ctrl);
             value.Ctrl = C3Luau.ReadFlag(stack, "C3ScriptPress.ctrl");
@@ -2494,6 +2686,28 @@ namespace C3Scripting
             C3Luau.SetField(stack, -2, K_count);
         }
 
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptReplay value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 8);
+            C3Luau.PushNumber(stack, value.Seconds);
+            C3Luau.SetField(stack, -2, K_seconds);
+            C3Luau.PushNumber(stack, value.Length);
+            C3Luau.SetField(stack, -2, K_length);
+            C3Luau.PushNumber(stack, value.Speed);
+            C3Luau.SetField(stack, -2, K_speed);
+            C3Luau.PushBoolean(stack, value.Paused ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_paused);
+            C3Luau.PushBoolean(stack, value.Seeking ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_seeking);
+            C3Luau.PushNumber(stack, value.Watched);
+            C3Luau.SetField(stack, -2, K_watched);
+            C3Luau.PushBoolean(stack, value.Fog ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_fog);
+            C3Luau.PushBoolean(stack, value.Live ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_live);
+        }
+
         public static void Push(IntPtr stack, C3Scripting.C3ScriptResearch value)
         {
             C3Luau.CheckStack(stack, 8);
@@ -2529,6 +2743,67 @@ namespace C3Scripting
             C3Luau.SetField(stack, -2, K_slot);
             C3Luau.PushNumber(stack, (double)value.Result);
             C3Luau.SetField(stack, -2, K_result);
+        }
+
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptRoad value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 3);
+            if (value.Tile == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Tile);
+            C3Luau.SetField(stack, -2, K_tile);
+            C3Luau.PushNumber(stack, value.Radius);
+            C3Luau.SetField(stack, -2, K_radius);
+            if (value.Points == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, value.Points.Count, 0);
+                for (int i0 = 0; i0 < value.Points.Count; i0++)
+                {
+                    C3Luau.PushPoint(stack, value.Points[i0]);
+                    C3Luau.SetIndex(stack, -2, i0 + 1);
+                }
+            }
+            C3Luau.SetField(stack, -2, K_points);
+        }
+
+        private static readonly IReadOnlyList<string> F_C3ScriptRoad = new[] { "tile", "radius", "points" };
+
+        // Nil reads as the default. A throw leaves the stack to the caller.
+        public static C3Scripting.C3ScriptRoad ReadC3ScriptRoad(IntPtr stack, int index)
+        {
+            if (C3Luau.Type(stack, index) == C3Luau.Nil) return default!;
+            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException("C3ScriptRoad must be a table.");
+            if (index < 0) index = C3Luau.GetTop(stack) + index + 1;
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CheckFields(stack, index, "C3ScriptRoad", F_C3ScriptRoad);
+
+            C3Scripting.C3ScriptRoad value = new C3Scripting.C3ScriptRoad();
+            C3Luau.GetField(stack, index, K_tile);
+            value.Tile = C3Luau.ReadText(stack, "C3ScriptRoad.tile")!;
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_radius);
+            value.Radius = (System.Single)C3Luau.ReadNumber(stack, "C3ScriptRoad.radius");
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_points);
+            if (C3Luau.Type(stack, -1) != C3Luau.Nil && C3Luau.Type(stack, -1) != C3Luau.Table)
+                throw new C3LuaException("C3ScriptRoad.points must be a list.");
+            {
+                int count0 = C3Luau.Length(stack, -1);
+                List<Unity.Mathematics.float2> list0 = new(count0);
+                for (int i0 = 0; i0 < count0; i0++)
+                {
+                    C3Luau.GetIndex(stack, -1, i0 + 1);
+                    Unity.Mathematics.float2 item0;
+                    item0 = C3Luau.ReadPoint(stack, "C3ScriptRoad.points");
+                    list0.Add(item0);
+                    C3Luau.SetTop(stack, -2);
+                }
+
+                value.Points = list0;
+            }
+            C3Luau.SetTop(stack, -2);
+            return value;
         }
 
         public static void Push(IntPtr stack, C3Scripting.C3ScriptRoomSeat value)
@@ -2702,6 +2977,280 @@ namespace C3Scripting
                 }
 
                 value.Seats = list0;
+            }
+            C3Luau.SetTop(stack, -2);
+            return value;
+        }
+
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptScenarioCountry value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 4);
+            if (value.Nation == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Nation);
+            C3Luau.SetField(stack, -2, K_nation);
+            if (!value.Team.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Team.Value);
+            }
+            C3Luau.SetField(stack, -2, K_team);
+            if (!value.Color.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Color.Value);
+            }
+            C3Luau.SetField(stack, -2, K_color);
+            if (value.Name == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Name);
+            C3Luau.SetField(stack, -2, K_name);
+        }
+
+        private static readonly IReadOnlyList<string> F_C3ScriptScenarioCountry = new[] { "nation", "team", "color", "name" };
+
+        // Nil reads as the default. A throw leaves the stack to the caller.
+        public static C3Scripting.C3ScriptScenarioCountry ReadC3ScriptScenarioCountry(IntPtr stack, int index)
+        {
+            if (C3Luau.Type(stack, index) == C3Luau.Nil) return default!;
+            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException("C3ScriptScenarioCountry must be a table.");
+            if (index < 0) index = C3Luau.GetTop(stack) + index + 1;
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CheckFields(stack, index, "C3ScriptScenarioCountry", F_C3ScriptScenarioCountry);
+
+            C3Scripting.C3ScriptScenarioCountry value = new C3Scripting.C3ScriptScenarioCountry();
+            C3Luau.GetField(stack, index, K_nation);
+            value.Nation = C3Luau.ReadText(stack, "C3ScriptScenarioCountry.nation")!;
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_team);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Team = null;
+            else
+            {
+                value.Team = (System.Int32)C3Luau.ReadNumber(stack, "C3ScriptScenarioCountry.team");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_color);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Color = null;
+            else
+            {
+                value.Color = (System.Int32)C3Luau.ReadNumber(stack, "C3ScriptScenarioCountry.color");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_name);
+            value.Name = C3Luau.ReadText(stack, "C3ScriptScenarioCountry.name")!;
+            C3Luau.SetTop(stack, -2);
+            return value;
+        }
+
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptScenarioMatch value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 5);
+            if (value.Settings == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, 0, value.Settings.Count);
+                foreach (var e0 in value.Settings)
+                {
+                    if (e0.Value == null) C3Luau.PushNil(stack);
+                    else C3Luau.Push(stack, e0.Value);
+                    C3Luau.SetField(stack, -2, C3Luau.Key(e0.Key));
+                }
+            }
+            C3Luau.SetField(stack, -2, K_settings);
+            if (value.Map == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, 0, value.Map.Count);
+                foreach (var e0 in value.Map)
+                {
+                    if (e0.Value == null) C3Luau.PushNil(stack);
+                    else C3Luau.Push(stack, e0.Value);
+                    C3Luau.SetField(stack, -2, C3Luau.Key(e0.Key));
+                }
+            }
+            C3Luau.SetField(stack, -2, K_map);
+            if (!value.WeatherSeed.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.WeatherSeed.Value);
+            }
+            C3Luau.SetField(stack, -2, K_weather_seed);
+            if (value.Rules == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, 0, value.Rules.Count);
+                foreach (var e0 in value.Rules)
+                {
+                    if (e0.Value == null) C3Luau.PushNil(stack);
+                    else C3Luau.Push(stack, e0.Value);
+                    C3Luau.SetField(stack, -2, C3Luau.Key(e0.Key));
+                }
+            }
+            C3Luau.SetField(stack, -2, K_rules);
+            if (value.Countries == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, value.Countries.Count, 0);
+                for (int i0 = 0; i0 < value.Countries.Count; i0++)
+                {
+                    if (value.Countries[i0] == null) C3Luau.PushNil(stack);
+                    else Push(stack, value.Countries[i0]);
+                    C3Luau.SetIndex(stack, -2, i0 + 1);
+                }
+            }
+            C3Luau.SetField(stack, -2, K_countries);
+        }
+
+        private static readonly IReadOnlyList<string> F_C3ScriptScenarioMatch = new[] { "settings", "map", "weather_seed", "rules", "countries" };
+
+        // Nil reads as the default. A throw leaves the stack to the caller.
+        public static C3Scripting.C3ScriptScenarioMatch ReadC3ScriptScenarioMatch(IntPtr stack, int index)
+        {
+            if (C3Luau.Type(stack, index) == C3Luau.Nil) return default!;
+            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException("C3ScriptScenarioMatch must be a table.");
+            if (index < 0) index = C3Luau.GetTop(stack) + index + 1;
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CheckFields(stack, index, "C3ScriptScenarioMatch", F_C3ScriptScenarioMatch);
+
+            C3Scripting.C3ScriptScenarioMatch value = new C3Scripting.C3ScriptScenarioMatch();
+            C3Luau.GetField(stack, index, K_settings);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Settings = null!;
+            else if (C3Luau.Type(stack, -1) != C3Luau.Table)
+                throw new C3LuaException("C3ScriptScenarioMatch.settings must be a table by string.");
+            else
+            {
+                Dictionary<string, System.String> map0 = new(StringComparer.Ordinal);
+                C3Luau.PushNil(stack);
+                while (C3Luau.Next(stack, -2) != 0)
+                {
+                    if (C3Luau.Type(stack, -2) != C3Luau.String) throw new C3LuaException("C3ScriptScenarioMatch.settings has a key that is no string.");
+                    System.String item0;
+                    item0 = C3Luau.ReadText(stack, "C3ScriptScenarioMatch.settings")!;
+                    map0[C3Luau.Text(stack, -2)!] = item0;
+                    C3Luau.SetTop(stack, -2);
+                }
+
+                value.Settings = map0;
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_map);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Map = null!;
+            else if (C3Luau.Type(stack, -1) != C3Luau.Table)
+                throw new C3LuaException("C3ScriptScenarioMatch.map must be a table by string.");
+            else
+            {
+                Dictionary<string, System.String> map0 = new(StringComparer.Ordinal);
+                C3Luau.PushNil(stack);
+                while (C3Luau.Next(stack, -2) != 0)
+                {
+                    if (C3Luau.Type(stack, -2) != C3Luau.String) throw new C3LuaException("C3ScriptScenarioMatch.map has a key that is no string.");
+                    System.String item0;
+                    item0 = C3Luau.ReadText(stack, "C3ScriptScenarioMatch.map")!;
+                    map0[C3Luau.Text(stack, -2)!] = item0;
+                    C3Luau.SetTop(stack, -2);
+                }
+
+                value.Map = map0;
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_weather_seed);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.WeatherSeed = null;
+            else
+            {
+                value.WeatherSeed = (System.Int32)C3Luau.ReadNumber(stack, "C3ScriptScenarioMatch.weather_seed");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_rules);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Rules = null!;
+            else if (C3Luau.Type(stack, -1) != C3Luau.Table)
+                throw new C3LuaException("C3ScriptScenarioMatch.rules must be a table by string.");
+            else
+            {
+                Dictionary<string, System.String> map0 = new(StringComparer.Ordinal);
+                C3Luau.PushNil(stack);
+                while (C3Luau.Next(stack, -2) != 0)
+                {
+                    if (C3Luau.Type(stack, -2) != C3Luau.String) throw new C3LuaException("C3ScriptScenarioMatch.rules has a key that is no string.");
+                    System.String item0;
+                    item0 = C3Luau.ReadText(stack, "C3ScriptScenarioMatch.rules")!;
+                    map0[C3Luau.Text(stack, -2)!] = item0;
+                    C3Luau.SetTop(stack, -2);
+                }
+
+                value.Rules = map0;
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_countries);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Countries = null;
+            else if (C3Luau.Type(stack, -1) != C3Luau.Nil && C3Luau.Type(stack, -1) != C3Luau.Table)
+                throw new C3LuaException("C3ScriptScenarioMatch.countries must be a list.");
+            else
+            {
+                int count0 = C3Luau.Length(stack, -1);
+                List<C3Scripting.C3ScriptScenarioCountry> list0 = new(count0);
+                for (int i0 = 0; i0 < count0; i0++)
+                {
+                    C3Luau.GetIndex(stack, -1, i0 + 1);
+                    C3Scripting.C3ScriptScenarioCountry item0;
+                    item0 = ReadC3ScriptScenarioCountry(stack, -1);
+                    list0.Add(item0);
+                    C3Luau.SetTop(stack, -2);
+                }
+
+                value.Countries = list0;
+            }
+            C3Luau.SetTop(stack, -2);
+            return value;
+        }
+
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptScenarioMenu value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 1);
+            if (value.Settings == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, 0, value.Settings.Count);
+                foreach (var e0 in value.Settings)
+                {
+                    if (e0.Value == null) C3Luau.PushNil(stack);
+                    else C3Luau.Push(stack, e0.Value);
+                    C3Luau.SetField(stack, -2, C3Luau.Key(e0.Key));
+                }
+            }
+            C3Luau.SetField(stack, -2, K_settings);
+        }
+
+        private static readonly IReadOnlyList<string> F_C3ScriptScenarioMenu = new[] { "settings" };
+
+        // Nil reads as the default. A throw leaves the stack to the caller.
+        public static C3Scripting.C3ScriptScenarioMenu ReadC3ScriptScenarioMenu(IntPtr stack, int index)
+        {
+            if (C3Luau.Type(stack, index) == C3Luau.Nil) return default!;
+            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException("C3ScriptScenarioMenu must be a table.");
+            if (index < 0) index = C3Luau.GetTop(stack) + index + 1;
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CheckFields(stack, index, "C3ScriptScenarioMenu", F_C3ScriptScenarioMenu);
+
+            C3Scripting.C3ScriptScenarioMenu value = new C3Scripting.C3ScriptScenarioMenu();
+            C3Luau.GetField(stack, index, K_settings);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Settings = null!;
+            else if (C3Luau.Type(stack, -1) != C3Luau.Table)
+                throw new C3LuaException("C3ScriptScenarioMenu.settings must be a table by string.");
+            else
+            {
+                Dictionary<string, System.String> map0 = new(StringComparer.Ordinal);
+                C3Luau.PushNil(stack);
+                while (C3Luau.Next(stack, -2) != 0)
+                {
+                    if (C3Luau.Type(stack, -2) != C3Luau.String) throw new C3LuaException("C3ScriptScenarioMenu.settings has a key that is no string.");
+                    System.String item0;
+                    item0 = C3Luau.ReadText(stack, "C3ScriptScenarioMenu.settings")!;
+                    map0[C3Luau.Text(stack, -2)!] = item0;
+                    C3Luau.SetTop(stack, -2);
+                }
+
+                value.Settings = map0;
             }
             C3Luau.SetTop(stack, -2);
             return value;
@@ -2886,6 +3435,189 @@ namespace C3Scripting
             return value;
         }
 
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptShot value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 6);
+            if (value.Name == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Name);
+            C3Luau.SetField(stack, -2, K_name);
+            if (!value.Frames.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Frames.Value);
+            }
+            C3Luau.SetField(stack, -2, K_frames);
+            if (!value.Seconds.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Seconds.Value);
+            }
+            C3Luau.SetField(stack, -2, K_seconds);
+            if (!value.Panels.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushBoolean(stack, value.Panels.Value ? 1 : 0);
+            }
+            C3Luau.SetField(stack, -2, K_panels);
+            if (!value.RevealFog.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushBoolean(stack, value.RevealFog.Value ? 1 : 0);
+            }
+            C3Luau.SetField(stack, -2, K_reveal_fog);
+            if (value.Effects == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, 0, value.Effects.Count);
+                foreach (var e0 in value.Effects)
+                {
+                    C3Luau.PushBoolean(stack, e0.Value ? 1 : 0);
+                    C3Luau.SetField(stack, -2, C3Luau.Key(e0.Key));
+                }
+            }
+            C3Luau.SetField(stack, -2, K_effects);
+        }
+
+        private static readonly IReadOnlyList<string> F_C3ScriptShot = new[] { "name", "frames", "seconds", "panels", "reveal_fog", "effects" };
+
+        // Nil reads as the default. A throw leaves the stack to the caller.
+        public static C3Scripting.C3ScriptShot ReadC3ScriptShot(IntPtr stack, int index)
+        {
+            if (C3Luau.Type(stack, index) == C3Luau.Nil) return default!;
+            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException("C3ScriptShot must be a table.");
+            if (index < 0) index = C3Luau.GetTop(stack) + index + 1;
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CheckFields(stack, index, "C3ScriptShot", F_C3ScriptShot);
+
+            C3Scripting.C3ScriptShot value = new C3Scripting.C3ScriptShot();
+            C3Luau.GetField(stack, index, K_name);
+            value.Name = C3Luau.ReadText(stack, "C3ScriptShot.name")!;
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_frames);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Frames = null;
+            else
+            {
+                value.Frames = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptShot.frames");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_seconds);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Seconds = null;
+            else
+            {
+                value.Seconds = (System.Double)C3Luau.ReadNumber(stack, "C3ScriptShot.seconds");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_panels);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Panels = null;
+            else
+            {
+                value.Panels = C3Luau.ReadFlag(stack, "C3ScriptShot.panels");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_reveal_fog);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.RevealFog = null;
+            else
+            {
+                value.RevealFog = C3Luau.ReadFlag(stack, "C3ScriptShot.reveal_fog");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_effects);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Effects = null!;
+            else if (C3Luau.Type(stack, -1) != C3Luau.Table)
+                throw new C3LuaException("C3ScriptShot.effects must be a table by string.");
+            else
+            {
+                Dictionary<string, System.Boolean> map0 = new(StringComparer.Ordinal);
+                C3Luau.PushNil(stack);
+                while (C3Luau.Next(stack, -2) != 0)
+                {
+                    if (C3Luau.Type(stack, -2) != C3Luau.String) throw new C3LuaException("C3ScriptShot.effects has a key that is no string.");
+                    System.Boolean item0;
+                    item0 = C3Luau.ReadFlag(stack, "C3ScriptShot.effects");
+                    map0[C3Luau.Text(stack, -2)!] = item0;
+                    C3Luau.SetTop(stack, -2);
+                }
+
+                value.Effects = map0;
+            }
+            C3Luau.SetTop(stack, -2);
+            return value;
+        }
+
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptSky value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 4);
+            if (!value.Hour.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Hour.Value);
+            }
+            C3Luau.SetField(stack, -2, K_hour);
+            if (!value.Clouds.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Clouds.Value);
+            }
+            C3Luau.SetField(stack, -2, K_clouds);
+            if (!value.Precipitation.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Precipitation.Value);
+            }
+            C3Luau.SetField(stack, -2, K_precipitation);
+            if (!value.Wind.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushPoint(stack, value.Wind.Value);
+            }
+            C3Luau.SetField(stack, -2, K_wind);
+        }
+
+        private static readonly IReadOnlyList<string> F_C3ScriptSky = new[] { "hour", "clouds", "precipitation", "wind" };
+
+        // Nil reads as the default. A throw leaves the stack to the caller.
+        public static C3Scripting.C3ScriptSky ReadC3ScriptSky(IntPtr stack, int index)
+        {
+            if (C3Luau.Type(stack, index) == C3Luau.Nil) return default!;
+            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException("C3ScriptSky must be a table.");
+            if (index < 0) index = C3Luau.GetTop(stack) + index + 1;
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CheckFields(stack, index, "C3ScriptSky", F_C3ScriptSky);
+
+            C3Scripting.C3ScriptSky value = new C3Scripting.C3ScriptSky();
+            C3Luau.GetField(stack, index, K_hour);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Hour = null;
+            else
+            {
+                value.Hour = (System.Single)C3Luau.ReadNumber(stack, "C3ScriptSky.hour");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_clouds);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Clouds = null;
+            else
+            {
+                value.Clouds = (System.Int32)C3Luau.ReadNumber(stack, "C3ScriptSky.clouds");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_precipitation);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Precipitation = null;
+            else
+            {
+                value.Precipitation = (System.Int32)C3Luau.ReadNumber(stack, "C3ScriptSky.precipitation");
+            }
+            C3Luau.SetTop(stack, -2);
+            C3Luau.GetField(stack, index, K_wind);
+            if (C3Luau.Type(stack, -1) == C3Luau.Nil) value.Wind = null;
+            else
+            {
+                value.Wind = C3Luau.ReadPoint(stack, "C3ScriptSky.wind");
+            }
+            C3Luau.SetTop(stack, -2);
+            return value;
+        }
+
         public static void Push(IntPtr stack, C3Scripting.C3ScriptSlot value)
         {
             C3Luau.CheckStack(stack, 8);
@@ -3007,6 +3739,76 @@ namespace C3Scripting
             C3Luau.SetField(stack, -2, K_iron);
             C3Luau.PushNumber(stack, value.Coal);
             C3Luau.SetField(stack, -2, K_coal);
+        }
+
+        public static void Push(IntPtr stack, C3Scripting.C3ScriptUiControl value)
+        {
+            C3Luau.CheckStack(stack, 8);
+            C3Luau.CreateTable(stack, 0, 16);
+            if (value.Role == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Role);
+            C3Luau.SetField(stack, -2, K_role);
+            if (value.Name == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Name);
+            C3Luau.SetField(stack, -2, K_name);
+            if (value.Id == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Id);
+            C3Luau.SetField(stack, -2, K_id);
+            if (value.Selector == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Selector);
+            C3Luau.SetField(stack, -2, K_selector);
+            if (value.Text == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Text);
+            C3Luau.SetField(stack, -2, K_text);
+            if (value.Value == null) C3Luau.PushNil(stack);
+            else C3Luau.Push(stack, value.Value);
+            C3Luau.SetField(stack, -2, K_value);
+            if (!value.Checked.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushBoolean(stack, value.Checked.Value ? 1 : 0);
+            }
+            C3Luau.SetField(stack, -2, K_checked);
+            if (!value.Number.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Number.Value);
+            }
+            C3Luau.SetField(stack, -2, K_number);
+            if (!value.Selected.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushNumber(stack, value.Selected.Value);
+            }
+            C3Luau.SetField(stack, -2, K_selected);
+            if (!value.Chosen.HasValue) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.PushBoolean(stack, value.Chosen.Value ? 1 : 0);
+            }
+            C3Luau.SetField(stack, -2, K_chosen);
+            if (value.Choices == null) C3Luau.PushNil(stack);
+            else
+            {
+                C3Luau.CreateTable(stack, value.Choices.Count, 0);
+                for (int i0 = 0; i0 < value.Choices.Count; i0++)
+                {
+                    if (value.Choices[i0] == null) C3Luau.PushNil(stack);
+                    else C3Luau.Push(stack, value.Choices[i0]);
+                    C3Luau.SetIndex(stack, -2, i0 + 1);
+                }
+            }
+            C3Luau.SetField(stack, -2, K_choices);
+            C3Luau.PushBoolean(stack, value.Shown ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_shown);
+            C3Luau.PushBoolean(stack, value.Enabled ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_enabled);
+            C3Luau.PushBoolean(stack, value.Reachable ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_reachable);
+            C3Luau.PushBoolean(stack, value.Focused ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_focused);
+            C3Luau.PushBoolean(stack, value.Open ? 1 : 0);
+            C3Luau.SetField(stack, -2, K_open);
         }
 
         public static void Push(IntPtr stack, C3Scripting.C3ScriptUnit value)

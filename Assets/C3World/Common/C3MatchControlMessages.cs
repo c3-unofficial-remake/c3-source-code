@@ -534,7 +534,12 @@ namespace C3World
         // Save Game or F5: moves the save checkpoint and names the match.
         Save = 1,
         // Save as another name: a snapshot for the copy alone.
-        Copy = 2
+        Copy = 2,
+        // Save Game under another name: the match goes on in a new file of
+        // that name beside its own, whose save it is; its own file keeps
+        // its saves, not the autosaves after them, and the temporary
+        // recording goes.
+        SaveAs = 3
     }
 
     // Host to server: write the replay recording up to now with a world
@@ -549,20 +554,27 @@ namespace C3World
         }
 
         public C3SaveKind Kind { get; }
-        // The match's name for a Save; empty keeps it.
+        // The match's name for a Save; empty keeps it. A SaveAs names the
+        // file the match goes on in.
         public string Name { get; }
     }
 
     public readonly struct C3RecordingFlushed
     {
-        public C3RecordingFlushed(ulong? snapshotTick)
+        public C3RecordingFlushed(ulong? snapshotTick, string recordsInto = "")
         {
             SnapshotTick = snapshotTick;
+            RecordsInto = recordsInto ?? string.Empty;
         }
 
         // The tick of the world snapshot this flush wrote: a copy continues
         // from it, and from no other. Without one a copy only replays.
         public ulong? SnapshotTick { get; }
+
+        // A SaveAs's answer: the file the server records the match into
+        // now, the one it moved to even when its snapshot failed; empty for
+        // every other flush and a SaveAs that moved nowhere.
+        public string RecordsInto { get; }
     }
 
     // Server to the clients that may save, when it happens: what the
@@ -1202,14 +1214,18 @@ namespace C3World
             {
                 writer.WriteBoolean(m.SnapshotTick.HasValue);
                 if (m.SnapshotTick is { } tick) writer.WriteVarUInt64(tick);
-            }, 8);
+                writer.WriteClippedString(m.RecordsInto, MaximumPathBytes);
+            }, 64);
 
         public static C3RecordingFlushed UnmarshalReply(ref C3WireReader reader)
         {
             ulong? tick = reader.ReadBoolean() ? reader.ReadVarUInt64() : null;
+            string recordsInto = reader.ReadString(MaximumPathBytes);
             reader.EnsureComplete();
-            return new C3RecordingFlushed(tick);
+            return new C3RecordingFlushed(tick, recordsInto);
         }
+
+        public const int MaximumPathBytes = 4096;
     }
 
     internal static class C3RecordingTroubleCodec

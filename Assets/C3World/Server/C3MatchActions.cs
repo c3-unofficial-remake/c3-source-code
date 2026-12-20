@@ -245,10 +245,12 @@ namespace C3World
                         ulong officer = reader.ReadVarUInt64();
                         int formation = reader.ReadInt32();
                         C3NationUnitId troop = C3CatalogWire.ReadObject(ref reader, catalogs);
+                        WorldEntityId[] members = C3SquadMembersCodec.Read(ref reader);
                         reader.EnsureComplete();
                         Add("officer", officer);
                         Add("formation", formation);
                         Add("troop", troop.ToString());
+                        Add("members", Ids(members));
                         break;
                     }
                     case C3ActionKind.Chat:

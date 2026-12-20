@@ -36,7 +36,7 @@ namespace C3Scripting
     }
 
     // A method of an object kind (set:count()): its first parameter is the
-    // object's handle.
+    // object's handle (long).
     [AttributeUsage(AttributeTargets.Method)]
     internal sealed class C3ScriptMethodAttribute : Attribute
     {
@@ -47,22 +47,27 @@ namespace C3Scripting
         public string? Returns { get; set; }
     }
 
-    // An object a function answers: a table holding its handle and fields,
-    // whose methods are its kind's, shared by every object of the kind.
+    // An object a function answers: a userdata of its kind holding its
+    // handle, whose methods are its kind's, shared by every object of the
+    // kind. Once the script drops it, the collector hands its handle back to
+    // the kind's release (C3ScriptHost.Releases).
     internal sealed class C3ScriptObject
     {
-        public C3ScriptObject(string kind, int handle) => (Kind, Handle) = (kind, handle);
+        public C3ScriptObject(string kind, long handle) => (Kind, Handle) = (kind, handle);
 
         public string Kind { get; }
-        public int Handle { get; }
+        public long Handle { get; }
     }
 
-    // An object a function takes (a set): its handle.
+    // A set a function takes: its handle.
     internal readonly struct C3ScriptHandle
     {
-        public C3ScriptHandle(int value) => Value = value;
+        // The object kind it takes.
+        public const string Kind = "Set";
 
-        public int Value { get; }
+        public C3ScriptHandle(long value) => Value = value;
+
+        public long Value { get; }
     }
 
     // How the generated bindings read a function's arguments: nil reads as
@@ -95,18 +100,5 @@ namespace C3Scripting
 
         public static Unity.Mathematics.float2 Point(IntPtr stack, int index, string call) =>
             C3Luau.Point(stack, index) ?? throw new C3LuaException($"{call} takes a vector as its argument {index}.");
-
-        // An object's handle: a method's self, or an object passed along.
-        public static int Handle(IntPtr stack, int index, string call)
-        {
-            if (C3Luau.Type(stack, index) != C3Luau.Table) throw new C3LuaException($"{call} takes an object as its argument {index}.");
-            C3Luau.GetField(stack, index, C3Luau.Key("handle"));
-            double handle = C3Luau.Type(stack, -1) == C3Luau.Number ? C3Luau.ToNumber(stack, -1) : 0;
-            C3Luau.SetTop(stack, -2);
-            return handle > 0 ? (int)handle : throw new C3LuaException($"{call}: its argument {index} is no object of the engine's.");
-        }
-
-        public static int? NullableHandle(IntPtr stack, int index, string call) =>
-            C3Luau.Type(stack, index) == C3Luau.Nil ? null : Handle(stack, index, call);
     }
 }

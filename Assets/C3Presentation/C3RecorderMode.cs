@@ -51,6 +51,7 @@ namespace C3Presentation
         private readonly C3Runtime.C3Settings settings;
         private readonly C3GraphicsSettings graphics;
         private readonly C3ScreenFrame? screen;
+        private readonly C3UI.C3UiScale uiScale;
         private readonly CancellationToken lifetime;
         // Makes what a recording hands its frames to: path, width, height, frames a second.
         private readonly Func<string, int, int, int, IC3VideoSink> sinks;
@@ -65,7 +66,7 @@ namespace C3Presentation
         private bool disposed;
 
         public C3RecorderMode(UnitControlView hud, IC3ReplayPlayer replay, C3SpectatorControlsPresenter controls,
-            C3GraphicsSettings graphics, C3ScreenFrame? screen, string folder, CancellationToken lifetime,
+            C3GraphicsSettings graphics, C3ScreenFrame? screen, C3UI.C3UiScale uiScale, string folder, CancellationToken lifetime,
             Func<string, int, int, int, IC3VideoSink> sinks, Func<Task> encoder)
         {
             this.hud = hud;
@@ -76,6 +77,7 @@ namespace C3Presentation
             this.graphics = graphics;
             settings = graphics.Settings;
             this.screen = screen;
+            this.uiScale = uiScale;
             this.lifetime = lifetime;
             this.sinks = sinks;
             this.encoder = encoder;
@@ -749,12 +751,10 @@ namespace C3Presentation
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture) + ".mp4");
             IC3VideoSink? sink = null;
-            C3VideoTarget? target = null;
-            IDisposable? readouts = null;
+            C3Recording? take = null;
             IDisposable? escape = null;
             RecordingOverlay? overlay = null;
             bool paused = replay.IsPaused;
-            int captureFramerate = Time.captureFramerate;
             Viewer viewer = CaptureViewer();
             bool restoreLive = false;
             stopping = false;
@@ -777,12 +777,11 @@ namespace C3Presentation
                 Page.ShowRecording(true);
                 Segments.Panel.ShowRecording(true);
                 dialog.style.visibility = Visibility.Hidden;
-                target = new C3VideoTarget(size.x, size.y, screen, graphics) { InterfaceDrawn = plan[0].Segment.InterfaceShown };
-                target.Start();
-                // The frame rate a recording draws at is no reading for its video.
-                C3Runtime.C3SettingsValues shown = settings.Current;
-                shown.ShowFps = shown.ShowPing = shown.ShowTick = false;
-                readouts = settings.OverrideInMemory(shown, notifyChanges: true);
+                take = new C3Recording(sink, new C3VideoTarget(size.x, size.y, screen, graphics, uiScale)
+                    { InterfaceDrawn = plan[0].Segment.InterfaceShown }, fps, settings);
+                take.Begin();
+                C3Recording current = take;
+                C3VideoTarget target = take.Target;
                 overlay = new RecordingOverlay(hud, target.Frame, Text("ui.recorder.escape_stops", "Esc stops"));
                 target.Show(overlay.Document);
                 string length = C3HudReplayWindow.Clock(TimeSpan.FromSeconds(seconds));
@@ -796,19 +795,17 @@ namespace C3Presentation
                         async () =>
                         {
                             target.InterfaceDrawn = segment.InterfaceShown;
-                            target.Attach();
+                            current.Before();
                             if (started) return;
                             // The frame drawn next is the first frame of the video.
                             await Awaitable.NextFrameAsync(lifetime);
-                            // Game time moves one video frame a frame, however long the frame takes.
-                            Time.captureFramerate = fps;
-                            sink.Start();
+                            current.StartFrames();
                             started = true;
                         },
-                        () => target.Attach(),
+                        () => current.Before(),
                         () =>
                         {
-                            sink.Capture(target.Frame);
+                            current.After();
                             overlay.Show(C3HudReplayWindow.Clock(TimeSpan.FromSeconds(sink.Seconds)), length,
                                 Mathf.Clamp01((float)(done + replay.Tick - from) / Math.Max(1, total)));
                         });
@@ -843,7 +840,11 @@ namespace C3Presentation
             finally
             {
                 try { Restore(); }
-                finally { sink?.Dispose(); }
+                finally
+                {
+                    if (take != null) take.Dispose();
+                    else sink?.Dispose();
+                }
                 if (Restorable)
                 {
                     if (restoreLive) RestoreViewer(viewer);
@@ -854,16 +855,9 @@ namespace C3Presentation
             // Once, when the frames stop or the recording fails.
             void Restore()
             {
-                try { readouts?.Dispose(); }
-                finally
-                {
-                    readouts = null;
-                    target?.Dispose();
-                    target = null;
-                }
+                take?.Release();
                 escape?.Dispose();
                 escape = null;
-                Time.captureFramerate = captureFramerate;
                 overlay?.Dispose();
                 overlay = null;
                 // The view comes back whatever closed the window meanwhile.

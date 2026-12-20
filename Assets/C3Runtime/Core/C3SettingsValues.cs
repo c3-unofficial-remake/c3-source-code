@@ -53,6 +53,9 @@ namespace C3Runtime
         public const string Ukrainian = "uk";
         public const string Polish = "pl";
         public const string Czech = "cs";
+        public const string German = "de";
+        public const string French = "fr";
+        public const string Russian = "ru";
         public const string Turkish = "tu";
     }
 
@@ -522,7 +525,8 @@ namespace C3Runtime
             ShowSquads = true,
             Autosave = true,
             DiscordActivity = true,
-            GameSpeed = C3VanillaPresets.GameSpeed.Fast,
+            // Empty takes the speed presets' default.
+            GameSpeed = string.Empty,
             NewUI = true,
             MouseLock = true,
             CameraMoveSpeed = 1,

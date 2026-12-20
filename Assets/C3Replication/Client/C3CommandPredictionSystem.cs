@@ -144,6 +144,389 @@ namespace C3Replication
 
         public int Version { get; private set; }
 
+        // A squad this client asked to form (C3SquadRecruitment, of the very
+        // members it names) or to disband. The members' replicas show the
+        // predicted membership from the click, so the panel, the formation
+        // list and the selection treat them as the squad, or as loose troops,
+        // at once. The server's answer to the command's own request id is the
+        // truth: it names the squad formed and its members, or the members a
+        // disband set loose, or a refusal. From the answer the members show
+        // that truth until their own combat records agree with it, since a
+        // record sent before the command ran can still be on its way. With
+        // no answer after UnsettledSeconds the members show what the server
+        // last said of them.
+        private sealed class SquadPrediction
+        {
+            public ulong RequestId;
+            public bool Disband;
+            public Entity[] Members = Array.Empty<Entity>();
+            public C3SquadRuntime[] Predicted = Array.Empty<C3SquadRuntime>();
+            // What the server last said of each member, and its combat
+            // revision then.
+            public C3SquadRuntime[] Server = Array.Empty<C3SquadRuntime>();
+            public uint[] Revisions = Array.Empty<uint>();
+            // Members a later prediction took over: this one no longer
+            // speaks for them.
+            public bool[] Left = Array.Empty<bool>();
+            public Moment Issued;
+            // Set by the answer (or the timeout): what each member shows,
+            // and whether its records agree yet.
+            public bool Answered;
+            public Moment AnsweredAt;
+            public C3SquadRuntime[] Target = Array.Empty<C3SquadRuntime>();
+            public bool[] Agreed = Array.Empty<bool>();
+            public bool Superseded;
+            // A disband across several controlled countries is scheduled,
+            // and answered, once per country under one request id.
+            public int Parts = 1;
+            public int Named = 1;
+            public readonly HashSet<Entity> Taken = new();
+            public bool AnyTaken;
+        }
+
+        // How a predicted squad command ended. Result holds the server's
+        // members: the squad formed, or the members a disband set loose; it
+        // is null for a refusal or an answer that never came. Superseded: a
+        // later click took over every member first.
+        public readonly struct C3SquadOutcome
+        {
+            public C3SquadOutcome(Entity[] members, Entity[]? result, bool superseded = false)
+            {
+                Members = members;
+                Result = result;
+                Superseded = superseded;
+            }
+
+            public Entity[] Members { get; }
+            public Entity[]? Result { get; }
+            public bool Superseded { get; }
+        }
+
+        // How long an answered member shows the answer over records that
+        // disagree: records sent before the command ran.
+        private const double AgreeSeconds = 2d;
+
+        // A squad command applies in pause, where the world's clock stands
+        // still: its prediction ages by whichever clock ran further, real
+        // time in pause, the world's when frames outrun it.
+        private readonly struct Moment
+        {
+            public Moment(double world, double real)
+            {
+                World = world;
+                Real = real;
+            }
+
+            public double World { get; }
+            public double Real { get; }
+        }
+
+        private Moment Now => new(World.Time.ElapsedTime, UnityEngine.Time.realtimeSinceStartupAsDouble);
+
+        private double Since(Moment then)
+        {
+            Moment now = Now;
+            return Math.Max(now.World - then.World, now.Real - then.Real);
+        }
+
+        private readonly List<SquadPrediction> squads = new();
+        // Each member's newest prediction: a click on troops another click
+        // still predicts takes them over.
+        private readonly Dictionary<Entity, SquadPrediction> claims = new();
+        private readonly Queue<C3SquadOutcome> squadOutcomes = new();
+        private EntityQuery squadReplicas;
+
+        // A troop a create still waits for the server to answer for.
+        public bool IsRecruiting(Entity entity) =>
+            claims.TryGetValue(entity, out SquadPrediction squad) && !squad.Disband && !squad.Answered;
+
+        public bool HasSquadPredictions => squads.Count != 0;
+
+        // Counts restarts that dropped every predicted squad unanswered.
+        public int SquadsDropped { get; private set; }
+
+        // The members the click recruited and sent (troops, then the officer
+        // and drummer when the formation takes leaders) join a predicted
+        // squad of the formation at once. The outcome hands back this
+        // members array itself, so the caller can pair it with what it kept
+        // for the click.
+        public void PredictSquad(ulong requestId, WorldEntityId officer, Entity[] members, int formationId)
+        {
+            C3WorldCatalogs catalogs = C3WorldCatalogAccess.Get(EntityManager);
+            catalogs.Formations.TryGet(formationId, out C3Formation formation);
+            Entity leader = members[0];
+            foreach (Entity member in members)
+                if (EntityManager.GetComponentData<WorldEntityIdentity>(member).Id == officer)
+                    leader = member;
+            LocalTransform pose = EntityManager.GetComponentData<LocalTransform>(leader);
+            float2 facing = math.normalizesafe(math.mul(pose.Rotation, new float3(0, 0, 1)).xz, new float2(0, 1));
+            uint owner = EntityManager.GetComponentData<WorldEntityOwner>(leader).SlotId.Value;
+            if (nextPredictedId <= PredictedIdFloor)
+                throw new InvalidOperationException("The predicted id range is exhausted.");
+            ulong squadId = nextPredictedId--;
+            int roster = NextRosterIndex(owner);
+            var predicted = new C3SquadRuntime[members.Length];
+            for (int index = 0; index < members.Length; index++)
+                predicted[index] = new C3SquadRuntime
+                {
+                    SquadId = squadId, FormationDefinitionId = formationId, SlotIndex = index,
+                    SlotPosition = EntityManager.GetComponentData<LocalTransform>(members[index]).Position.xz,
+                    Facing = facing, GroupCenter = pose.Position.xz, GroupFacing = facing,
+                    ShieldBonus = formation.ShieldBonus, DamageBonus = formation.DamageBonus, RosterIndex = roster,
+                    GridWidth = formation.Width, GridHeight = formation.Height, OwnerSlot = owner
+                };
+            Add(new SquadPrediction { RequestId = requestId, Members = members, Predicted = predicted });
+        }
+
+        // The squads' members are loose troops at once, as the original
+        // gives them back to the selection when it disbands.
+        // Named: the units the command names, whose owners each answer.
+        public void PredictDisband(ulong requestId, Entity[] members, IReadOnlyList<Entity> named)
+        {
+            if (members.Length == 0) return;
+            var owners = new HashSet<uint>();
+            foreach (Entity unit in named)
+                if (EntityManager.HasComponent<WorldEntityOwner>(unit))
+                    owners.Add(EntityManager.GetComponentData<WorldEntityOwner>(unit).SlotId.Value);
+            Add(new SquadPrediction
+            {
+                RequestId = requestId, Disband = true, Members = members,
+                Predicted = new C3SquadRuntime[members.Length], Parts = Math.Max(1, owners.Count),
+                Named = named.Count
+            });
+        }
+
+        private void Add(SquadPrediction squad)
+        {
+            int count = squad.Members.Length;
+            squad.Issued = Now;
+            squad.Server = new C3SquadRuntime[count];
+            squad.Revisions = new uint[count];
+            squad.Left = new bool[count];
+            squad.Target = new C3SquadRuntime[count];
+            squad.Agreed = new bool[count];
+            for (int index = 0; index < count; index++)
+            {
+                Entity member = squad.Members[index];
+                // A troop an earlier click still predicts keeps what the
+                // server last said of it, never that click's prediction.
+                if (claims.TryGetValue(member, out SquadPrediction older) &&
+                    Array.IndexOf(older.Members, member) is var previous and >= 0)
+                {
+                    squad.Server[index] = older.Server[previous];
+                    squad.Revisions[index] = older.Revisions[previous];
+                    older.Left[previous] = true;
+                }
+                else
+                {
+                    squad.Server[index] = EntityManager.GetComponentData<C3SquadRuntime>(member);
+                    squad.Revisions[index] = Revision(member);
+                }
+                claims[member] = squad;
+                EntityManager.SetComponentData(member, squad.Predicted[index]);
+            }
+            squads.Add(squad);
+            Changed();
+        }
+
+        // The next roster number after the owner's squads on the replicas,
+        // predicted ones included.
+        private int NextRosterIndex(uint owner)
+        {
+            using NativeArray<C3SquadRuntime> runtimes = squadReplicas.ToComponentDataArray<C3SquadRuntime>(Allocator.Temp);
+            int next = 0;
+            foreach (C3SquadRuntime runtime in runtimes)
+                if (runtime.SquadId != 0 && runtime.OwnerSlot == owner)
+                    next = math.max(next, runtime.RosterIndex + 1);
+            return next;
+        }
+
+        private uint Revision(Entity member) => EntityManager.HasComponent<C3ReplicaCombat>(member)
+            ? EntityManager.GetComponentData<C3ReplicaCombat>(member).Revision.Value : 0;
+
+        // The server's answer to one of this client's squad commands, by the
+        // command's request id: the squad formed and its members, the members
+        // a disband set loose, or a refusal.
+        internal void SquadAnswered(ulong requestId, C3SquadCreationResult result, ulong squadId,
+            IReadOnlyList<Entity> members)
+        {
+            SquadPrediction? squad = squads.Find(candidate => candidate.RequestId == requestId);
+            if (squad == null || squad.Answered) return;
+            bool taken = result is C3SquadCreationResult.Created or C3SquadCreationResult.CreatedFilled or
+                C3SquadCreationResult.Disbanded;
+            if (taken)
+            {
+                squad.AnyTaken = true;
+                foreach (Entity member in members) squad.Taken.Add(member);
+            }
+            if (--squad.Parts > 0) return;
+            Finish(squad, squadId);
+        }
+
+        // The server turned the command away before it ran: all of it, or,
+        // for a disband, every unit it named.
+        internal void SquadRejected(ulong requestId, C3CommandRejectReason reason, int rejected)
+        {
+            SquadPrediction? squad = squads.Find(candidate => candidate.RequestId == requestId);
+            if (squad == null || squad.Answered) return;
+            bool partial = squad.Disband && rejected < squad.Named && reason is C3CommandRejectReason.NotControlled or
+                C3CommandRejectReason.UnknownEntity or C3CommandRejectReason.Ineligible;
+            if (partial) return;
+            squad.Parts = 0;
+            Finish(squad, 0);
+        }
+
+        // Every answer is in: the members show the server's result, and the
+        // selection may follow it.
+        private void Finish(SquadPrediction squad, ulong squadId)
+        {
+            for (int index = 0; index < squad.Members.Length; index++)
+            {
+                if (squad.Left[index]) continue;
+                Entity member = squad.Members[index];
+                bool named = squad.Taken.Contains(member);
+                C3SquadRuntime target = squad.Server[index];
+                if (named)
+                {
+                    target = squad.Disband ? default : squad.Predicted[index];
+                    if (!squad.Disband) target.SquadId = squadId;
+                }
+                squad.Target[index] = target;
+            }
+            // A troop the server chose in place of a sent one shows in the
+            // squad too, until its own record says so.
+            if (squad.AnyTaken && !squad.Disband && squad.Members.Length > 0)
+            {
+                C3SquadRuntime template = squad.Predicted[0];
+                template.SquadId = squadId;
+                foreach (Entity member in squad.Taken)
+                    if (Alive(member) && Array.IndexOf(squad.Members, member) < 0)
+                    {
+                        template.SlotIndex = squad.Members.Length;
+                        EntityManager.SetComponentData(member, template);
+                    }
+            }
+            Answer(squad);
+            Entity[]? truth = squad.AnyTaken ? Living(new List<Entity>(squad.Taken)) : null;
+            squadOutcomes.Enqueue(new C3SquadOutcome(squad.Members, truth, squad.Superseded));
+            Changed();
+        }
+
+        // The members from here show the answer (or, timed out, the server's
+        // last word) until their records agree.
+        private void Answer(SquadPrediction squad)
+        {
+            squad.Answered = true;
+            squad.AnsweredAt = Now;
+            for (int index = 0; index < squad.Members.Length; index++)
+            {
+                if (Settled(squad, index)) continue;
+                squad.Agreed[index] = squad.Target[index].SquadId == squad.Server[index].SquadId;
+                EntityManager.SetComponentData(squad.Members[index], squad.Target[index]);
+            }
+        }
+
+        public bool TryTakeSquadOutcome(out C3SquadOutcome outcome) => squadOutcomes.TryDequeue(out outcome);
+
+        // A paused match runs no client simulation, so the command panel
+        // settles predicted squads each frame too; settling twice in a frame
+        // changes nothing.
+        public void SettleSquads()
+        {
+            if (squads.Count == 0) return;
+            bool changed = false;
+            for (int index = squads.Count - 1; index >= 0; index--)
+            {
+                SquadPrediction squad = squads[index];
+                if (!squad.Superseded && Array.TrueForAll(squad.Left, left => left))
+                {
+                    // Later clicks took over every member: this command's
+                    // answer still comes, and pairs by its request id.
+                    squad.Superseded = true;
+                    if (!squad.Answered) squadOutcomes.Enqueue(new C3SquadOutcome(squad.Members, null, superseded: true));
+                }
+                Listen(squad);
+                if (!squad.Answered)
+                {
+                    if (Since(squad.Issued) <= UnsettledSeconds)
+                    {
+                        if (!squad.Superseded) Hold(squad, squad.Predicted);
+                        continue;
+                    }
+                    // No answer came: the server's last word stands.
+                    for (int member = 0; member < squad.Members.Length; member++)
+                        squad.Target[member] = squad.Server[member];
+                    Answer(squad);
+                    if (!squad.Superseded) squadOutcomes.Enqueue(new C3SquadOutcome(squad.Members, null));
+                    changed = true;
+                }
+                bool agreed = true;
+                for (int member = 0; member < squad.Members.Length; member++)
+                    agreed &= squad.Agreed[member] || Settled(squad, member);
+                if (!agreed && Since(squad.AnsweredAt) <= AgreeSeconds)
+                {
+                    Hold(squad, squad.Target);
+                    continue;
+                }
+                Remove(index);
+                changed = true;
+            }
+            if (changed) Changed();
+        }
+
+        private void Remove(int index)
+        {
+            SquadPrediction squad = squads[index];
+            squads.RemoveAt(index);
+            foreach (Entity member in squad.Members)
+                if (claims.TryGetValue(member, out SquadPrediction claim) && claim == squad)
+                    claims.Remove(member);
+        }
+
+        // A member gone, dead, or taken over by a later click.
+        private bool Settled(SquadPrediction squad, int index) => squad.Left[index] || !Alive(squad.Members[index]);
+
+        // Notes each member's combat records since the click. Once answered,
+        // a record agrees when it names the answer's squad (or none).
+        private void Listen(SquadPrediction squad)
+        {
+            for (int index = 0; index < squad.Members.Length; index++)
+            {
+                Entity member = squad.Members[index];
+                if (Settled(squad, index)) continue;
+                uint revision = Revision(member);
+                if (revision == squad.Revisions[index]) continue;
+                squad.Revisions[index] = revision;
+                C3SquadRuntime said = EntityManager.GetComponentData<C3SquadRuntime>(member);
+                squad.Server[index] = said;
+                if (squad.Answered) squad.Agreed[index] |= said.SquadId == squad.Target[index].SquadId;
+            }
+        }
+
+        // The members not settled show what this prediction holds.
+        private void Hold(SquadPrediction squad, C3SquadRuntime[] shown)
+        {
+            for (int index = 0; index < squad.Members.Length; index++)
+            {
+                if (Settled(squad, index) || squad.Answered && squad.Agreed[index]) continue;
+                Entity member = squad.Members[index];
+                if (EntityManager.GetComponentData<C3SquadRuntime>(member).SquadId != shown[index].SquadId)
+                    EntityManager.SetComponentData(member, shown[index]);
+            }
+        }
+
+        private bool Alive(Entity member) => EntityManager.Exists(member) &&
+            EntityManager.HasComponent<C3SquadRuntime>(member) &&
+            (!EntityManager.HasComponent<C3LifeState>(member) || EntityManager.GetComponentData<C3LifeState>(member).IsAlive);
+
+        private Entity[] Living(IReadOnlyList<Entity> members)
+        {
+            var living = new List<Entity>(members.Count);
+            foreach (Entity member in members)
+                if (Alive(member)) living.Add(member);
+            return living.ToArray();
+        }
+
         protected override void OnCreate()
         {
             realSites = new EntityQueryBuilder(Allocator.Temp)
@@ -153,6 +536,7 @@ namespace C3Replication
             resourceStates = GetEntityQuery(ComponentType.ReadOnly<C3LocalPlayerResourceState>());
             marketStates = GetEntityQuery(ComponentType.ReadOnly<C3MarketRates>(),
                 ComponentType.ReadOnly<C3MarketReplicaState>());
+            squadReplicas = GetEntityQuery(ComponentType.ReadOnly<C3SquadRuntime>());
         }
 
         // The resources the server will hold once the unsettled commands run.
@@ -582,6 +966,7 @@ namespace C3Replication
 
         protected override void OnUpdate()
         {
+            SettleSquads();
             if (predictions.Count == 0) return;
             bool hasResources = TryResources(out _, out ulong resourceTick);
             ulong economyTick = TryEconomyState(out C3LocalEconomyState? economy) ? economy!.Tick : 0;
@@ -653,6 +1038,15 @@ namespace C3Replication
         internal void DropAll()
         {
             for (int index = predictions.Count - 1; index >= 0; index--) Drop(index);
+            // The members show what the server last said of them.
+            foreach (SquadPrediction squad in squads)
+                for (int index = 0; index < squad.Members.Length; index++)
+                    if (!Settled(squad, index))
+                        EntityManager.SetComponentData(squad.Members[index], squad.Server[index]);
+            squads.Clear();
+            claims.Clear();
+            squadOutcomes.Clear();
+            SquadsDropped++;
             queueViews.Clear();
             Changed();
         }

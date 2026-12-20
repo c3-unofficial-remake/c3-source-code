@@ -30,6 +30,7 @@ namespace C3UI.Screens.Menu
         private readonly C3Button surrenderButton;
         private readonly C3Button statisticsButton;
         private readonly C3Button saveGameButton;
+        private readonly C3Button loadGameButton;
         private readonly C3Button transferButton;
         private readonly C3Button pauseButton;
         private readonly VisualElement pauseHint;
@@ -131,6 +132,9 @@ namespace C3UI.Screens.Menu
             saveGameButton.SetEnabled(false);
             saveTooltip.Bind(this.Q<VisualElement>("save-hint"),
                 () => SaveGameHint == null ? null : C3TooltipContent.Text(SaveGameHint));
+            loadGameButton = this.Q<C3Button>("load-game");
+            loadGameButton.clicked += () => LoadGameRequested?.Invoke();
+            loadGameButton.style.display = DisplayStyle.None;
             transferButton = this.Q<C3Button>("transfer-resources");
             transferButton.SetEnabled(false);
             transferButton.clicked += OpenTransfer;
@@ -198,6 +202,7 @@ namespace C3UI.Screens.Menu
         public Func<int> OthersPlaying { get; set; } = () => 0;
         public event Action? SurrenderRequested;
         public event Action? SaveGameRequested;
+        public event Action? LoadGameRequested;
         public event Action? StatisticsRequested;
         // The match rule decides who is listed; submit sends a request and
         // tells whether it was queued.
@@ -271,6 +276,14 @@ namespace C3UI.Screens.Menu
             }
         }
 
+        // Shown where the original enables it: in any match not played
+        // online; elsewhere it is left out rather than shown off.
+        public bool LoadGameShown
+        {
+            get => loadGameButton.style.display == DisplayStyle.Flex;
+            set => loadGameButton.style.display = value ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         // Why Save Game is off, or how it saves when the match server makes
         // the save; null for no tooltip.
         public string? SaveGameHint { get; set; }
@@ -300,6 +313,7 @@ namespace C3UI.Screens.Menu
             surrenderButton.SetEnabled(!busy && surrenderEnabled);
             statisticsButton.SetEnabled(!busy);
             saveGameButton.SetEnabled(!busy && saveGameEnabled);
+            loadGameButton.SetEnabled(!busy);
             transferButton.SetEnabled(!busy && transferAllies.Count + transferOthers.Count > 0);
             pauseButton.SetEnabled(!busy && pauseRefusal == null);
 

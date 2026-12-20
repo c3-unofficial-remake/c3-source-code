@@ -65,7 +65,12 @@ namespace C3Presentation
         // A Save Game on the match server still on its way down.
         internal bool SavingRemotely { get; private set; }
 
-        internal bool QuickSaving => slotSave is { IsCompleted: false };
+        // F5 waits for its own save, and for a Save as whose answer has not
+        // come: until then the match may be in either file.
+        internal bool QuickSaving => slotSave is { IsCompleted: false } || moving is { IsCompleted: false };
+
+        // A Save as's flush the server has not answered yet.
+        private Task? moving;
 
         internal C3SaveAccess AccessOf(C3Match? saved) => AccessOf(saved, rejoins.RejoinedHost?.Match);
 
@@ -108,17 +113,27 @@ namespace C3Presentation
             names[path] = await Task.Run(() => C3MatchContainer.ReadMeta(path, out _).name, cancellationToken);
         }
 
-        // Into the match's own file when it keeps its name, else a copy
-        // under the name; after any quick save in flight.
+        // Into the match's own file when it keeps its name. Under another
+        // name in the player's matches the match goes on in a file of that
+        // name, replacing one there, and its own file stays at its save;
+        // elsewhere (the editor's replay) a copy under the name. After any
+        // quick save in flight.
         internal async Task SaveAsync(string recording, string name, UnitControlView? hud)
         {
             if (slotSave != null) await slotSave;
-            C3ClientSession? client = match.Current?.Sessions.OfType<C3ClientSession>()
+            if (moving is { IsCompleted: false })
+                throw new System.IO.IOException("The previous save is still being written; try again in a moment.");
+            C3Match? current = match.Current;
+            C3ClientSession? client = current?.Sessions.OfType<C3ClientSession>()
                 .FirstOrDefault();
             if (SavesInPlace(recording, name))
             {
                 await C3MatchSave.SaveAsync(client, recording, C3SaveKind.Save, hud, name);
                 names[recording] = name;
+            }
+            else if (client != null && InMatches(recording))
+            {
+                await SaveAsAsync(current, client, recording, name, hud);
             }
             else
             {
@@ -127,6 +142,80 @@ namespace C3Presentation
                 // The editor's replay saves under the same name again.
                 if (!InMatches(recording)) names[recording] = name;
             }
+        }
+
+        // The match goes on in the file the name gives, which replaces one
+        // there: set aside first, as the server only ever adds a file, then
+        // deleted once the match records there, or put back. The client
+        // follows the file the server says it records into, also when the
+        // save itself failed after the move; after a wait that gave up, a
+        // file under the name that is not the set-aside save is the one the
+        // server moved to, and a late answer is followed when it comes.
+        private async Task SaveAsAsync(C3Match? current, C3ClientSession client, string recording, string name,
+            UnitControlView? hud)
+        {
+            string destination = C3MatchFiles.SavedPath(name, process.UserData.Matches);
+            string? replaced = await Task.Run(() => C3MatchFiles.SetAside(destination));
+            Task<C3RecordingFlushed> flushing = client.Control.FlushAsync(new C3FlushRecording(C3SaveKind.SaveAs, name));
+            moving = flushing;
+            C3RecordingFlushed answer;
+            try
+            {
+                answer = await C3MatchSave.AwaitSaveAsAsync(client, recording, flushing);
+            }
+            catch (System.IO.IOException)
+            {
+                if (!C3MatchFiles.PutBack(replaced, destination) && System.IO.File.Exists(destination))
+                    Follow(current, recording, destination, name);
+                else FollowWhenAnswered(flushing, current, recording, name);
+                throw;
+            }
+
+            string into = answer.RecordsInto;
+            if (into.Length == 0 || !InMatches(into) ||
+                !into.EndsWith(C3MatchContainer.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                C3MatchFiles.PutBack(replaced, destination);
+                throw new System.IO.InvalidDataException("The match could not go on in a file of that name; it was not saved.");
+            }
+            if (C3MatchFiles.SamePath(into, recording))
+            {
+                C3MatchFiles.PutBack(replaced, destination);
+                names[recording] = name;
+            }
+            else
+            {
+                Follow(current, recording, into, name);
+                if (replaced != null) C3MatchFiles.Delete(replaced);
+            }
+            if (answer.SnapshotTick is not { } tick)
+                throw new System.IO.InvalidDataException(
+                    $"The match records into {System.IO.Path.GetFileNameWithoutExtension(into)} now, but its save could not be written.");
+            await C3MatchSave.AppendSaveImagesAsync(client, into, tick, hud);
+        }
+
+        // The match records into `into` now: later saves and a resume go
+        // there.
+        private void Follow(C3Match? current, string recording, string into, string name)
+        {
+            if (current == null || current.ReplayPath != recording) return;
+            current.ReplayPath = into;
+            names.Remove(recording);
+            names[into] = name;
+            Debug.Log($"C3 records the match into {into} now.");
+        }
+
+        private void FollowWhenAnswered(Task<C3RecordingFlushed> flushing, C3Match? current, string recording, string name)
+        {
+            TaskScheduler context = SynchronizationContext.Current != null
+                ? TaskScheduler.FromCurrentSynchronizationContext()
+                : TaskScheduler.Default;
+            flushing.ContinueWith(answered =>
+            {
+                string into = answered.Result.RecordsInto;
+                if (into.Length != 0 && InMatches(into) && !C3MatchFiles.SamePath(into, recording))
+                    Follow(current, recording, into, name);
+            }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, context);
         }
 
         // The server saves and sends the save, which lands in the saves
@@ -206,9 +295,8 @@ namespace C3Presentation
             if (!InMatches(recording)) return false;
             string current = NameOf(recording);
             string other = C3MatchFiles.SavedPath(name, process.UserData.Matches);
-            return (current.Length == 0 || current == name) && (!System.IO.File.Exists(other) ||
-                string.Equals(System.IO.Path.GetFullPath(other), System.IO.Path.GetFullPath(recording),
-                    StringComparison.OrdinalIgnoreCase));
+            return C3MatchFiles.SamePath(other, recording) ||
+                (current.Length == 0 || current == name) && !System.IO.File.Exists(other);
         }
 
         private static async Task QuickSaveAsync(C3ClientSession? client, string recording, UnitControlView? hud)

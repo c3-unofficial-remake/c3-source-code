@@ -153,7 +153,8 @@ namespace C3World
                 combat => combat.EntityIds,
                 (in C3CommandIntake intake, C3CombatEntitiesCommand combat, ref C3AuthorityCommandSequence sequence) =>
                     C3AuthorityAttackIngress.TryEnqueue(intake.Entities, intake.Slot, intake.Owned,
-                        combat.TargetEntityId, combat.QueueMode, intake.Tick, ref sequence, combat.Kind),
+                        combat.TargetEntityId, combat.QueueMode, intake.Tick, ref sequence, combat.Kind,
+                        reply: intake.Reply),
                 target: combat => combat.TargetEntityId,
                 inBounds: (receiver, combat) =>
                     !combat.TargetEntityId.IsValid || receiver.Exists(combat.TargetEntityId)),
@@ -275,10 +276,11 @@ namespace C3World
                     ulong officer = reader.ReadVarUInt64();
                     int formation = reader.ReadInt32();
                     C3NationUnitId troop = C3CatalogWire.ReadObject(ref reader, catalogs);
+                    WorldEntityId[] members = C3SquadMembersCodec.Read(ref reader);
                     reader.EnsureComplete();
                     if (officer == 0 || formation <= 0)
                         throw new C3WireFormatException("Invalid squad creation command.");
-                    return new C3AuthorityCommandReceiverSystem.SquadCreation(officer, formation, troop);
+                    return new C3AuthorityCommandReceiverSystem.SquadCreation(officer, formation, troop, members);
                 },
                 (C3AuthorityCommandReceiverSystem.SquadCreation squad, ref C3WireWriter writer,
                     C3WorldCatalogs catalogs) =>
@@ -286,6 +288,7 @@ namespace C3World
                     writer.WriteVarUInt64(squad.Officer);
                     writer.WriteInt32(squad.Formation);
                     C3CatalogWire.WriteObject(ref writer, catalogs, squad.Troop);
+                    C3SquadMembersCodec.Write(squad.Members, ref writer);
                 },
                 squad => new[] { new WorldEntityId(squad.Officer) },
                 (in C3CommandIntake intake, C3AuthorityCommandReceiverSystem.SquadCreation squad,
@@ -301,6 +304,7 @@ namespace C3World
                             Troop = C3WorldCatalogAccess.Get(intake.Entities).Match.IndexOrNone(squad.Troop),
                             PlayerSlot = intake.Slot
                         },
+                        squad.Members, id => new C3FormationMoveMember { EntityId = id },
                         reply: intake.Reply);
                     return true;
                 },

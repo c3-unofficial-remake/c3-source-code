@@ -563,7 +563,7 @@ namespace C3World
                     ? new C3PopulationPreset(row.Id, row.Label, row.LabelValue, row.Units, row.NoHousing)
                     : throw new InvalidDataException($"Population limit '{row.Id}' is out of range.")),
                 Rule("game-speed", source.Speeds, row => row.Default, row => C3MatchSpeeds.IsValid(row.Speed)
-                    ? new C3SpeedPreset(row.Id, row.Label, row.Speed)
+                    ? new C3SpeedPreset(row.Id, row.Label, row.Speed, row.Default)
                     : throw new InvalidDataException($"Game speed '{row.Id}' is out of range.")),
                 Generators(generators ?? Array.Empty<C3GeneratorDefinition>()), content, ContentSelects(data, content),
                 source.StartPeasants.Count > 0 && source.StartPeasants.Spacing > 0 && source.StartPeasants.Jitter >= 0

@@ -644,31 +644,104 @@ namespace C3World
             C3UnitActivityKind activity,
             out C3ResourceKind resourceKind)
         {
-            if (TryGetMineResourceKind(entity, out resourceKind))
+            var facts = new ManagedGatheringFacts { Entities = entityManager, Worker = entity };
+            return C3GatheringResource.TryGet(ref facts, activity, out resourceKind);
+        }
+
+        private struct ManagedGatheringFacts : IC3GatheringFacts
+        {
+            public EntityManager Entities;
+            public Entity Worker;
+
+            public bool TryMineExit(out C3MineExit exit) => TryGet(out exit);
+            public bool TryInterior(out C3Interior interior) => TryGet(out interior);
+            public bool TryMineCorridor(out C3MineCorridor corridor) => TryGet(out corridor);
+            public bool TryMineReservation(out C3MineReservation reservation) => TryGet(out reservation);
+
+            public bool TryOrder(out C3UnitOrder order) => C3UnitOrderAccess.TryGet(Entities, Worker, out order);
+
+            public bool TryCargo(out C3SurfaceWorkerCargo cargo)
+            {
+                if (Entities.HasComponent<C3SurfaceWorkerCargo>(Worker) &&
+                    Entities.IsComponentEnabled<C3SurfaceWorkerCargo>(Worker))
+                {
+                    cargo = Entities.GetComponentData<C3SurfaceWorkerCargo>(Worker);
+                    return true;
+                }
+
+                cargo = default;
+                return false;
+            }
+
+            public bool TryMine(ulong mineId, out C3MineRuntime mine)
+            {
+                using EntityQuery mines = Entities.CreateEntityQuery(
+                    ComponentType.ReadOnly<WorldEntityIdentity>(),
+                    ComponentType.ReadOnly<C3MineRuntime>());
+                using NativeArray<Entity> entities = mines.ToEntityArray(
+                    Allocator.Temp);
+                foreach (Entity entity in entities)
+                {
+                    if (Entities.GetComponentData<WorldEntityIdentity>(entity).Id.Value == mineId)
+                    {
+                        mine = Entities.GetComponentData<C3MineRuntime>(entity);
+                        return true;
+                    }
+                }
+
+                mine = default;
+                return false;
+            }
+
+            private bool TryGet<T>(out T value) where T : unmanaged, IComponentData
+            {
+                if (Entities.HasComponent<T>(Worker))
+                {
+                    value = Entities.GetComponentData<T>(Worker);
+                    return true;
+                }
+
+                value = default;
+                return false;
+            }
+        }
+    }
+
+    // What a worker's activity record says it gathers, from the facts of
+    // the worker and its mine: read from the entity manager, or from
+    // lookups in a job.
+    internal interface IC3GatheringFacts
+    {
+        bool TryMineExit(out C3MineExit exit);
+        bool TryInterior(out C3Interior interior);
+        bool TryMineCorridor(out C3MineCorridor corridor);
+        bool TryMineReservation(out C3MineReservation reservation);
+        bool TryOrder(out C3UnitOrder order);
+        // The worker's cargo, when enabled.
+        bool TryCargo(out C3SurfaceWorkerCargo cargo);
+        bool TryMine(ulong mineId, out C3MineRuntime mine);
+    }
+
+    internal static class C3GatheringResource
+    {
+        public static bool TryGet<T>(ref T facts, C3UnitActivityKind activity, out C3ResourceKind resourceKind)
+            where T : struct, IC3GatheringFacts
+        {
+            if (TryGetMine(ref facts, out resourceKind))
             {
                 return true;
             }
 
-            if (C3UnitOrderAccess.IsActive(
-                    entityManager,
-                    entity,
-                    C3UnitOrderKind.Gather,
-                    out C3UnitOrder order))
+            if (facts.TryOrder(out C3UnitOrder order) && order.Kind == C3UnitOrderKind.Gather)
             {
                 if (order.IsSurfaceGather != 0)
                 {
                     // A gather order delivers any existing load before
                     // switching resources. Cargo alone does not mean work.
-                    if (entityManager.HasComponent<C3SurfaceWorkerCargo>(entity) &&
-                        entityManager.IsComponentEnabled<C3SurfaceWorkerCargo>(entity))
+                    if (facts.TryCargo(out C3SurfaceWorkerCargo cargo) && !cargo.IsEmpty)
                     {
-                        C3SurfaceWorkerCargo cargo = entityManager.GetComponentData<
-                            C3SurfaceWorkerCargo>(entity);
-                        if (!cargo.IsEmpty)
-                        {
-                            resourceKind = cargo.Kind;
-                            return true;
-                        }
+                        resourceKind = cargo.Kind;
+                        return true;
                     }
 
                     resourceKind = order.GatherResourceKind;
@@ -676,12 +749,12 @@ namespace C3World
                         C3ResourceKind.Wood or C3ResourceKind.Stone;
                 }
 
-                if (TryGetMineResourceKind(order.TargetEntityId, out resourceKind))
+                if (TryGetMine(ref facts, order.TargetEntityId, out resourceKind))
                 {
                     return activity != C3UnitActivityKind.Idle ||
-                        entityManager.HasComponent<C3MineReservation>(entity) ||
-                        entityManager.HasComponent<C3MineCorridor>(entity) ||
-                        entityManager.HasComponent<C3Interior>(entity);
+                        facts.TryMineReservation(out _) ||
+                        facts.TryMineCorridor(out _) ||
+                        facts.TryInterior(out _);
                 }
             }
 
@@ -689,85 +762,59 @@ namespace C3World
             return false;
         }
 
-        private bool TryGetMineResourceKind(
-            Entity worker,
-            out C3ResourceKind resourceKind)
+        private static bool TryGetMine<T>(ref T facts, out C3ResourceKind resourceKind)
+            where T : struct, IC3GatheringFacts
         {
-            if (entityManager.HasComponent<C3MineExit>(worker))
+            if (facts.TryMineExit(out C3MineExit exit))
             {
-                resourceKind = entityManager.GetComponentData<C3MineExit>(worker).ResourceKind switch
-                {
-                    C3ResourceDepositKind.Gold => C3ResourceKind.Gold,
-                    C3ResourceDepositKind.Iron => C3ResourceKind.Iron,
-                    C3ResourceDepositKind.Coal => C3ResourceKind.Coal,
-                    _ => default
-                };
-                return resourceKind is C3ResourceKind.Gold or C3ResourceKind.Iron or C3ResourceKind.Coal;
+                resourceKind = Resource(exit.ResourceKind);
+                return IsMined(resourceKind);
             }
 
-            if (entityManager.HasComponent<C3Interior>(worker))
+            if (facts.TryInterior(out C3Interior interior) &&
+                TryGetMine(ref facts, interior.HostEntityId, out resourceKind))
             {
-                ulong mineId = entityManager.GetComponentData<
-                    C3Interior>(worker).HostEntityId;
-                if (TryGetMineResourceKind(mineId, out resourceKind))
-                {
-                    return true;
-                }
+                return true;
             }
 
-            if (entityManager.HasComponent<C3MineCorridor>(worker))
+            if (facts.TryMineCorridor(out C3MineCorridor corridor) &&
+                TryGetMine(ref facts, corridor.MineEntityId, out resourceKind))
             {
-                ulong mineId = entityManager.GetComponentData<C3MineCorridor>(
-                    worker).MineEntityId;
-                if (TryGetMineResourceKind(mineId, out resourceKind))
-                {
-                    return true;
-                }
+                return true;
             }
 
-            if (entityManager.HasComponent<C3MineReservation>(worker))
+            if (facts.TryMineReservation(out C3MineReservation reservation))
             {
-                ulong mineId = entityManager.GetComponentData<C3MineReservation>(
-                    worker).MineEntityId;
-                return TryGetMineResourceKind(mineId, out resourceKind);
+                return TryGetMine(ref facts, reservation.MineEntityId, out resourceKind);
             }
 
             resourceKind = default;
             return false;
         }
 
-        private bool TryGetMineResourceKind(
-            ulong mineId,
-            out C3ResourceKind resourceKind)
+        private static bool TryGetMine<T>(ref T facts, ulong mineId, out C3ResourceKind resourceKind)
+            where T : struct, IC3GatheringFacts
         {
-            using EntityQuery mines = entityManager.CreateEntityQuery(
-                ComponentType.ReadOnly<WorldEntityIdentity>(),
-                ComponentType.ReadOnly<C3MineRuntime>());
-            using NativeArray<Entity> entities = mines.ToEntityArray(
-                Allocator.Temp);
-            foreach (Entity mine in entities)
+            if (facts.TryMine(mineId, out C3MineRuntime mine))
             {
-                if (entityManager.GetComponentData<WorldEntityIdentity>(mine)
-                        .Id.Value != mineId)
-                {
-                    continue;
-                }
-
-                resourceKind = entityManager.GetComponentData<C3MineRuntime>(
-                    mine).ResourceKind switch
-                {
-                    C3ResourceDepositKind.Gold => C3ResourceKind.Gold,
-                    C3ResourceDepositKind.Iron => C3ResourceKind.Iron,
-                    C3ResourceDepositKind.Coal => C3ResourceKind.Coal,
-                    _ => default
-                };
-                return resourceKind is C3ResourceKind.Gold or
-                    C3ResourceKind.Iron or C3ResourceKind.Coal;
+                resourceKind = Resource(mine.ResourceKind);
+                return IsMined(resourceKind);
             }
 
             resourceKind = default;
             return false;
         }
+
+        private static C3ResourceKind Resource(C3ResourceDepositKind deposit) => deposit switch
+        {
+            C3ResourceDepositKind.Gold => C3ResourceKind.Gold,
+            C3ResourceDepositKind.Iron => C3ResourceKind.Iron,
+            C3ResourceDepositKind.Coal => C3ResourceKind.Coal,
+            _ => default
+        };
+
+        private static bool IsMined(C3ResourceKind resource) =>
+            resource is C3ResourceKind.Gold or C3ResourceKind.Iron or C3ResourceKind.Coal;
     }
 
     internal static class C3ServerReplicaTrackInstaller

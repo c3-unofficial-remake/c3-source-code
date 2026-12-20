@@ -159,6 +159,15 @@ namespace C3UI.Controls
             return list;
         }
 
+        // Takes away a list List made, and the rows that opened it.
+        public void Forget(VisualElement list)
+        {
+            if (openSubmenu == list) CloseSubmenu();
+            foreach (C3Button opener in submenus.Where(pair => pair.Value == list).Select(pair => pair.Key).ToList())
+                submenus.Remove(opener);
+            list.RemoveFromHierarchy();
+        }
+
         // A list's row: a button runs its item and closes the menu, or opens
         // its submenu beside it; another control sits in it.
         public VisualElement Row(C3AppMenuItem item)
@@ -301,6 +310,18 @@ namespace C3UI.Controls
             submenu.style.top = at.y;
             submenu.style.display = DisplayStyle.Flex;
             submenu.BringToFront();
+            // A list longer than the room under its row moves up to end at
+            // the screen's bottom, once it has its height.
+            submenu.RegisterCallback<GeometryChangedEvent>(FitOnScreen);
+        }
+
+        private void FitOnScreen(GeometryChangedEvent evt)
+        {
+            var submenu = (VisualElement)evt.target;
+            submenu.UnregisterCallback<GeometryChangedEvent>(FitOnScreen);
+            if (panel == null) return;
+            float bottom = this.WorldToLocal(new Vector2(0, panel.visualTree.worldBound.yMax)).y;
+            if (submenu.layout.yMax > bottom) submenu.style.top = Mathf.Max(0, bottom - submenu.layout.height);
         }
 
         private void CloseSubmenu()
@@ -422,9 +443,11 @@ namespace C3UI.Controls
                 C3Select.ListHasFocus(panel?.focusController.focusedElement)) return;
             C3AppMenuChord held = (C3Runtime.C3ControlKey.EditChordHeld(keyboard, macOS) ? C3AppMenuChord.Control : 0) |
                 (keyboard.shiftKey.isPressed ? C3AppMenuChord.Shift : 0) | (keyboard.altKey.isPressed ? C3AppMenuChord.Alt : 0);
+            // A letter is the layout's, as a hotkey's (C3KeyboardLayout).
+            C3KeyboardLayout layout = C3ControlsRoot.ProcessOf(this)?.Hotkeys.Layout(keyboard) ?? C3KeyboardLayout.Us;
             foreach ((Key key, C3AppMenuChord chord, VisualElement item, Action? pressed) in shortcuts)
             {
-                if (!keyboard[key].wasPressedThisFrame || held != chord || !item.enabledInHierarchy) continue;
+                if (!keyboard[layout.Physical(key)].wasPressedThisFrame || held != chord || !item.enabledInHierarchy) continue;
                 pressed?.Invoke();
                 Flash(item);
                 return;
@@ -494,10 +517,14 @@ namespace C3UI.Controls
             if (need > room + 1)
             {
                 // » takes its own width when the first menu folds into it.
-                while (need > room + 1 && first > 0 && widths.TryGetValue(folds[first - 1].Element, out float released))
+                for (int at = first; need > room + 1 && at > 0;)
                 {
-                    bool opens = folds[first - 1].Row != null && overflow!.style.display.value == DisplayStyle.None;
-                    SetFolded(folds[--first], true);
+                    Fold fold = folds[--at];
+                    // A menu its owner hides (Scenario while none plays) takes no room and stays as it is.
+                    if (fold.Element.resolvedStyle.display == DisplayStyle.None) continue;
+                    if (!widths.TryGetValue(fold.Element, out float released)) break;
+                    bool opens = fold.Row != null && overflow!.style.display.value == DisplayStyle.None;
+                    SetFolded(fold, true);
                     need -= released;
                     if (opens) need += widths.TryGetValue(overflow!, out float more) ? more : 0;
                 }

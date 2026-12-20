@@ -184,9 +184,9 @@ namespace C3UI.Screens.Statistics
                         Screen.Tooltip.Bind(part, () => new C3TooltipContent(
                             new C3TooltipName(C3StatisticsReport.ResourceName(Screen.Text, resource) + " → ", partName),
                             costs: new[] { new C3TooltipCost(C3StatisticsReport.ResourceName(Screen.Text, resource), C3StatisticsReport.Number(amount)) },
-                            description: Screen.Text.Key("ui.statistics.share_of_gathered", "%percent%% of all gathered %resource%.")
-                                .Replace("%percent%", Math.Round(100.0 * amount / income).ToString())
-                                .Replace("%resource%", C3StatisticsReport.ResourceName(Screen.Text, resource).ToLowerInvariant())));
+                            description: Screen.Text.WithResource(Screen.Text.Key("ui.statistics.share_of_gathered",
+                                    "%percent%% of all gathered %resource%."), C3StatisticsReport.ResourceName(Screen.Text, resource))
+                                .Replace("%percent%", Math.Round(100.0 * amount / income).ToString())));
                         bar.Insert(bar.childCount - 1, part);
                     }
                     track.Add(bar);

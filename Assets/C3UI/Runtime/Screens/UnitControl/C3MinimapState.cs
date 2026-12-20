@@ -118,6 +118,8 @@ namespace C3UI.Screens.UnitControl
         public int? OwnColor { get; internal set; }
         // The match's own player colours; the menu's when unset.
         public IReadOnlyList<Color>? Palette { get; internal set; }
+        // The locale key naming each of the palette's colours (C3InterfaceData).
+        public IReadOnlyList<string>? PaletteNames { get; internal set; }
         public NativeArray<C3MinimapObject>.ReadOnly PeaceBorders { get; internal set; }
         public NativeArray<C3MinimapObject>.ReadOnly Objects { get; internal set; }
 

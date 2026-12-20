@@ -1103,7 +1103,8 @@ namespace C3Gameplay
                 EntityManager.SetComponentData(unit, new C3NavigationWaypointCursor { PathRevision = 1 });
                 EntityManager.SetComponentData(unit, new C3NavigationPathQueryResult
                 {
-                    Status = C3NavigationStaticPathStatus.Direct
+                    Status = C3NavigationStaticPathStatus.Direct,
+                    WaypointPolicy = C3NavigationWaypointPolicy.PreserveAll
                 });
                 EntityManager.SetComponentEnabled<C3NavigationPathQueryResult>(
                     unit, true);

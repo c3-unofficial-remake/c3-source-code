@@ -329,8 +329,8 @@ namespace C3World
     {
         // The format version each checkpoint's manifest records, the only
         // snapshot version, and the oldest this build reads.
-        public const int BuildVersion = 7;
-        public const int OldestVersion = 7;
+        public const int BuildVersion = 8;
+        public const int OldestVersion = 8;
 
         public static readonly C3SnapshotFormat Build = new(BuildVersion, OldestVersion, C3SnapshotLayouts.Current);
 

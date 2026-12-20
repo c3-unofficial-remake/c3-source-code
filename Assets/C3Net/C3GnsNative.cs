@@ -54,6 +54,7 @@ namespace C3Net
         public const int ConfigFakePacketJitterSendMax = 54;
         public const int ConfigFakePacketJitterSendPct = 55;
         public const int ConfigRecvBufferSize = 47;
+        public const int ConfigRecvBufferMessages = 48;
 
         [DllImport(Library, EntryPoint = "c3net_set_config")]
         public static extern int SetConfig(int key, float value);

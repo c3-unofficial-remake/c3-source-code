@@ -45,7 +45,7 @@ namespace C3Presentation
                 result != null || statistics != null || disconnected != null ||
                 session.Match.Current is not
                     (OfflineMatch or ServerProcessMatch or RemoteClientMatch or ReplayMatch) ||
-                saveDialog != null) return;
+                saveDialog != null || MatchLoadOpen) return;
             C3MatchSpeedSetting? speed = MatchSpeedSetting();
             C3PresentationAttachment? presentation = session.Match.Current?.Presentation;
             // A world edit's rules are the match's from then on.
@@ -141,6 +141,8 @@ namespace C3Presentation
             // The editor saves its map in Edit, and Play's recorded match.
             gameMenu.SaveGameEnabled = saveAccess is C3SaveAccess.Local or C3SaveAccess.Remote || session.MapEditor.InEdit;
             gameMenu.SaveGameHint = session.MapEditor.IsOpen ? null : SaveHint(session.Text, saveAccess, session.Match.Current);
+            gameMenu.LoadGameRequested += OpenMatchLoad;
+            gameMenu.LoadGameShown = MayLoadOverMatch();
             if (MatchClient() is { } transferClient && transferClient.Bootstrap is { } bootstrap &&
                 transferClient.PrimarySlot.IsValid && transferClient.Players.Result == C3PlayerResult.Playing &&
                 !transferClient.Control.WaitingForPlayers && session.Match.Current is not ReplayMatch)
@@ -241,6 +243,7 @@ namespace C3Presentation
             }
             settings?.Close();
             addons?.Close();
+            CloseMatchLoad();
             ContinueGame();
             string message = victory ? "@ui.match.victory.message" : "@ui.match.defeat.message";
             if (spectator)
@@ -304,6 +307,79 @@ namespace C3Presentation
             result.Open(controls);
             view.SetInputBlocked(true);
             result.schedule.Execute(() => result?.CancelButton.Focus()).ExecuteLater(1);
+        }
+
+        // The original offers Load Game in any match not played online, a
+        // replay too; the editor has its own Open.
+        private bool MayLoadOverMatch() => !session.MapEditor.IsOpen &&
+            session.Match.Current is { IsLocalPlay: true } or ReplayMatch { IsLiveSpectator: false };
+
+        // Load Game over the game menu: closing it goes back to the menu with
+        // the match as it was; a file it starts leaves the match first as
+        // Exit to Main Menu does, then starts from the main menu's Load Game.
+        internal void OpenMatchLoad()
+        {
+            if (session.Flow.Transitioning || controls == null || view == null || MatchLoadOpen ||
+                saveDialog != null || !MayLoadOverMatch()) return;
+            C3Match? match = session.Match.Current;
+            var browser = new C3LoadGameScreen(process, session.Text, gameRoot)
+            {
+                OffersStatistics = false,
+                HeldPath = match is ReplayMatch replay ? replay.FilePath : match?.ReplayPath
+            };
+            browser.style.position = Position.Absolute;
+            browser.style.left = browser.style.right = browser.style.top = browser.style.bottom = 0;
+            browser.BackRequested += CloseMatchLoad;
+            browser.ContinueRequested += (path, tick, asNewMatch) =>
+                LoadOverMatch(browser, false, () => ContinueMatch(path, tick, asNewMatch));
+            browser.WatchRequested += path => LoadOverMatch(browser, true, () => StartReplay(path));
+            matchLoad = browser;
+            HoldLocalMatch(browser);
+            controls.Add(browser);
+            view.SetInputBlocked(true);
+        }
+
+        // Whatever clears the screen for another takes it with the rest.
+        private bool MatchLoadOpen => matchLoad?.panel != null;
+
+        private void CloseMatchLoad()
+        {
+            matchLoad?.RemoveFromHierarchy();
+            matchLoad = null;
+            gameMenu?.FocusDefaultAction();
+        }
+
+        // The original asks before a file replaces a match, which is lost.
+        // A replay is left as its Exit leaves it, without asking.
+        private void LoadOverMatch(C3LoadGameScreen browser, bool replay, Action start)
+        {
+            if (session.Flow.Transitioning || browser != matchLoad) return;
+            Action leave = () =>
+            {
+                CloseMatchLoad();
+                ReturnToMainMenu(() =>
+                {
+                    OpenLoadGame();
+                    start();
+                });
+            };
+            if (session.Match.Current is ReplayMatch)
+            {
+                leave();
+                return;
+            }
+            var dialog = new C3ConfirmDialog("@loadgame.loadgameapproveheader",
+                replay ? "@loadgame.loadreplayapprove" : "@loadgame.loadgameapprove", "@btn.approve.yes", "@btn.approve.no")
+            {
+                name = "load-over-match"
+            };
+            dialog.Cancelled += () => dialog.RemoveFromHierarchy();
+            dialog.Confirmed += () =>
+            {
+                dialog.RemoveFromHierarchy();
+                leave();
+            };
+            dialog.Open(browser);
         }
 
         private C3SaveAccess SaveAccessOf(C3Match? match) => session.Saves.AccessOf(match);

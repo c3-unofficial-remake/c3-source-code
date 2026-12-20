@@ -38,7 +38,7 @@
             <c3:C3Flex name="actions" direction="Row" gap="Panel" justify="Center">
                 <c3:C3Button name="load-save" caption="@ui.custom_game.from_save" size="Medium" />
                 <ui:VisualElement name="start-hint">
-                    <c3:C3Button name="start-game" caption="Start Game" size="Medium" />
+                    <c3:C3Button name="start-game" caption="@customgame.btn.startgame" size="Medium" />
                 </ui:VisualElement>
             </c3:C3Flex>
         </c3:C3Flex>

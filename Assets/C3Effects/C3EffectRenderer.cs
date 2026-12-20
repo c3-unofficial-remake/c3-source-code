@@ -91,13 +91,16 @@ namespace C3Effects
         public void Add(Matrix4x4 sourceLocalToWorld, float age, uint seed) =>
             Add(-1, sourceLocalToWorld, age, seed);
 
-        public void Add(int effect, Matrix4x4 sourceLocalToWorld, float age, uint seed) =>
+        public void Add(int effect, Matrix4x4 sourceLocalToWorld, float age, uint seed,
+            float smokeLifetimeMultiplier = 1f, float smokeScale = 1f) =>
             emitters.Add(new Emitter
             {
                 Effect = effect,
                 SourceLocalToWorld = sourceLocalToWorld,
                 Age = age,
-                Seed = seed
+                Seed = seed,
+                SmokeLifetimeMultiplier = smokeLifetimeMultiplier,
+                SmokeScale = smokeScale
             });
 
         public void Render(Camera? camera = null)
@@ -241,6 +244,8 @@ namespace C3Effects
             public float4x4 SourceLocalToWorld;
             public float Age;
             public uint Seed;
+            public float SmokeLifetimeMultiplier;
+            public float SmokeScale;
         }
 
         private struct Sprite
@@ -333,8 +338,11 @@ namespace C3Effects
                 C3EffectLayerData layer = Layers[sprite.Layer];
                 Emitter emitter = Emitters[sprite.Emitter];
                 uint seed = emitter.Seed;
-                if (!layer.SelectVariant(seed) || !layer.Sample(emitter.Age, seed,
+                float age = layer.IsSmoke && emitter.SmokeLifetimeMultiplier != 1f
+                    ? emitter.Age / emitter.SmokeLifetimeMultiplier : emitter.Age;
+                if (!layer.SelectVariant(seed) || !layer.Sample(age, seed,
                     out int frame, out float4 color, out float scale, out float rotation)) return false;
+                if (layer.IsSmoke) scale *= emitter.SmokeScale;
                 int columns = layer.ImageWidth / layer.FrameWidth;
 
                 float pixelRatio = layer.PixelRatio(seed);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-C3-Exception
 // Copyright (C) C3 contributors
 
+using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Profiling;
@@ -46,9 +47,16 @@ namespace C3Replication
             foreach (Entity packet in packets)
             {
                 C3InboundNetworkPacket envelope = EntityManager.GetComponentData<C3InboundNetworkPacket>(packet);
-                if (envelope.Kind != C3NetworkPacketKind.StateAck ||
+                if (envelope.Kind is not (C3NetworkPacketKind.StateAck or C3NetworkPacketKind.ReplicaResync) ||
                     !EntityManager.HasComponent<C3NetworkConnection>(envelope.SourceConnection))
                 {
+                    continue;
+                }
+
+                if (envelope.Kind == C3NetworkPacketKind.ReplicaResync)
+                {
+                    ReceiveResync(packet, EntityManager.GetComponentData<C3NetworkConnection>(
+                        envelope.SourceConnection).PeerId);
                     continue;
                 }
 
@@ -66,6 +74,49 @@ namespace C3Replication
                     // A malformed ack acks nothing.
                 }
             }
+        }
+
+        private readonly List<ulong> resyncIds = new();
+
+        // The entities a relaxed client dropped records of go stale, walkers'
+        // paths too, so the refresh brings their tracks and an exact key.
+        // A request past the connection's limits is dropped
+        // (C3ReplicationPeer.TakeResyncId, TakeFullResync).
+        private void ReceiveResync(Entity packet, int peerId)
+        {
+            if (!peers.TryGetValue(peerId, out C3ReplicationPeer peer) || !peer.Live) return;
+            C3SimulationClock clock = SystemAPI.GetSingleton<C3SimulationClock>();
+            try
+            {
+                C3WireReader reader = new(EntityManager.GetBuffer<C3NetworkByte>(packet));
+                C3ReplicaResync.Read(ref reader, resyncIds);
+            }
+            catch (C3WireFormatException)
+            {
+                // A malformed request asks for nothing.
+                return;
+            }
+
+            NativeHashSet<ulong> known = peer.Known;
+            if (resyncIds.Count == 0)
+            {
+                if (!peer.TakeFullResync(clock.Tick, clock.TicksPerSecond)) return;
+                foreach (ulong id in known) Resync(peer, id);
+                return;
+            }
+
+            foreach (ulong id in resyncIds)
+            {
+                if (!peer.TakeResyncId(clock.Tick)) return;
+                if (known.Contains(id)) Resync(peer, id);
+            }
+        }
+
+        private void Resync(C3ReplicationPeer peer, ulong id)
+        {
+            peer.Stale.Add(id);
+            if (currentEntities.TryGetValue(id, out Entity entity) && movementPublicationIndex.ContainsKey(entity))
+                peer.PathStale.Add(id);
         }
 
         private ulong SeenBy(Entity field) =>

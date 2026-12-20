@@ -242,11 +242,13 @@ local opening = {
    food = 0,
    low = false,
    -- The match's rules by key, and what they leave:
-   -- mercenaries to hire, a market to trade at, guns to cast.
+   -- mercenaries to hire, a market to trade at, guns to cast, towers to
+   -- raise.
    rules = {} :: { [string]: string },
    mercenaries = true,
    market = true,
    cannons = true,
+   towers = true,
    -- The most units the match's rules let a player have; none by default.
    limit = math.huge,
 }
@@ -473,6 +475,7 @@ function opening.think()
    opening.market = dip ~= "no-market" and dip ~= "no-both"
    opening.cannons = guns ~= "no-cannons-towers-walls"
       and guns ~= "no-cannons-towers-walls-toughness"
+   opening.towers = opening.cannons
    local limit = opening.rules["limit"]
    for _, row in c3.data.presets.population_limits do
       if row.id == limit and row.units > 0 then
@@ -518,6 +521,7 @@ function opening.think()
       mercenaries = opening.mercenaries,
       market = opening.market,
       cannons = opening.cannons,
+      towers = opening.towers,
    })
 end
 

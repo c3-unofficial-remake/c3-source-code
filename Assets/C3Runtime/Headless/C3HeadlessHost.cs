@@ -66,7 +66,8 @@ namespace C3Runtime
         // Null when this process runs no headless server.
         internal static C3HeadlessHost? Start(C3Process process)
         {
-            if (process.Settings.StartupFailed || !Application.isBatchMode)
+            // A recording draws offscreen in batch mode too (C3CommandLineRecording).
+            if (process.Settings.StartupFailed || !Application.isBatchMode || process.Config.Dev.Record.Length > 0)
             {
                 return null;
             }
@@ -232,7 +233,7 @@ namespace C3Runtime
                 if (options.ContinuePath.Length == 0 &&
                     options.MatchSetup is { } early && TryResolveGameRoot(process.Install, options.GameRoot) is { } root)
                     generating = OpenGeneratedAsync(root, process.Install, early, session.Load, cancellationToken);
-                exitCode = await PrepareGameplayDataAsync(process.Install, options, session.Load, cancellationToken);
+                exitCode = ResolveGameRoot(process.Install, options);
                 if (exitCode != C3ServerExitCode.Success)
                 {
                     return;
@@ -250,7 +251,9 @@ namespace C3Runtime
                     // -c3-match names a file; the game's children get theirs
                     // from the game.
                     C3HeadlessHostOptions current = options;
-                    C3DedicatedMatchPlan plan = await C3DedicatedMatchPlan.PrepareAsync(current.GameRoot, process.Install,
+                    C3DedicatedMatchPlan plan;
+                    using (C3LoadProfiler.Measure(session.Load, "server/match file"))
+                    plan = await C3DedicatedMatchPlan.PrepareAsync(current.GameRoot, process.Install,
                         process.UserData.Working,
                         C3DedicatedMatchPlan.Folder(process.UserData.Matches, current.ReplayPath, current.LocalPlayer),
                         process.Config.Server, current.ReplayPath,
@@ -265,7 +268,7 @@ namespace C3Runtime
                             options.Credential,
                             options.Roster)
                         {
-                            Recording = plan.Recording(process.Config.Server),
+                            Recording = plan.Recording(process.Config.Server, savesAs: process.Config.Dev.ChildServer),
                             Continued = plan.Continued,
                             Peers = process.Config.Dev.Peers,
                             ServerReports = options.LocalPlayer && process.Config.Dev.Peers ? reports : null,
@@ -318,6 +321,12 @@ namespace C3Runtime
                 when (cancellationToken.IsCancellationRequested)
             {
             }
+            catch (Exception exception) when (GameplayFailure(exception) is { } gameplay)
+            {
+                exitCode = C3ServerExitCode.GameplayDataNotReady;
+                Debug.LogError($"C3 server: {gameplay.Message}");
+                C3ServerFailure.Report(gameplay.Message);
+            }
             catch (Exception exception)
             {
                 exitCode = C3ServerExitCode.Failure;
@@ -356,17 +365,12 @@ namespace C3Runtime
             }
         }
 
-        // Loads the catalogs before the match needs them, so a failure exits
-        // with its own code and message.
-        private static async Task<int> PrepareGameplayDataAsync(
-            C3GameInstallation install,
-            C3HeadlessHostOptions options,
-            C3LoadProgress load,
-            CancellationToken cancellationToken)
+        private static int ResolveGameRoot(C3GameInstallation install, C3HeadlessHostOptions options)
         {
             try
             {
                 options.GameRoot = install.ResolveGameRoot(options.GameRoot);
+                return C3ServerExitCode.Success;
             }
             catch (DirectoryNotFoundException exception)
             {
@@ -374,20 +378,20 @@ namespace C3Runtime
                 C3ServerFailure.Report($"The server did not find the Cossacks 3 game data: {exception.Message}");
                 return C3ServerExitCode.GameDataNotFound;
             }
-
-            string? error;
-            using (C3LoadProfiler.Measure(load, "server/gameplay data"))
-                error = await C3WorldCatalogLoader.ValidateAsync(
-                    options.GameRoot,
-                    cancellationToken,
-                    load);
-            if (error == null) return C3ServerExitCode.Success;
-            Debug.LogError($"C3 server: {error}");
-            C3ServerFailure.Report(error);
-            return C3ServerExitCode.GameplayDataNotReady;
         }
 
-        // PrepareGameplayDataAsync reports a game root that is not found.
+        // The match loads the catalogs of its own addons, and nothing loads
+        // them before: a launch that failed on them, or on the presets a
+        // generated map reads from the same data, exits with their code.
+        private static Exception? GameplayFailure(Exception exception) => exception switch
+        {
+            C3GameplayDataException or C3PresetLoadException => exception,
+            AggregateException all => all.InnerExceptions.Select(GameplayFailure).FirstOrDefault(found => found != null),
+            { InnerException: { } inner } => GameplayFailure(inner),
+            _ => null
+        };
+
+        // ResolveGameRoot reports a game root that is not found.
         private static string? TryResolveGameRoot(C3GameInstallation install, string gameRoot)
         {
             try { return install.ResolveGameRoot(gameRoot); }

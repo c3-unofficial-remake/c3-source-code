@@ -110,6 +110,13 @@ namespace C3Presentation
         internal static string? ChildServer(C3Process process) =>
             C3ServerProcessSettings.ResolveExecutable(process);
 
+        // Local play the interface starts runs in this process meanwhile,
+        // whatever the child server setting says: a scenario's, which drives
+        // and films only a match whose server runs here.
+        internal bool InProcess { get; set; }
+
+        private string? LocalServer => InProcess ? null : ChildServer(process);
+
         // Custom Game: with a child server, the child generates the map and
         // this client loads it from there, as every player does; without one, local plays in process.
         internal static async Task<C3Match> LaunchGameAsync(C3Session session, string gameRoot, C3MatchSetup setup,
@@ -144,7 +151,7 @@ namespace C3Presentation
         internal C3MatchStart CustomGame(C3Session session, C3MatchSetup setup,
             Func<Task<GeneratedMap>> preview)
         {
-            string? server = ChildServer(process);
+            string? server = LocalServer;
             return new C3MatchStart(
                 async token => server != null ? null : new C3GeneratedWorldSource(GameRoot, process.Install,
                     await C3GeneratedWorldSource.PreviewIsMatchMapAsync(setup, process.Install, token)
@@ -183,7 +190,7 @@ namespace C3Presentation
                     }
                     path = await ForkIfNewMatchAsync(process.UserData, path, tick, asNewMatch, token);
                     await saves.RememberNameAsync(path, token);
-                    if (C3ServerProcessSettings.ResolveExecutable(process) is { } server)
+                    if (LocalServer is { } server)
                     {
                         continued = await C3PresentationLaunch.CreateContinuedServerProcessAsync(process,
                             GameRoot, path, new C3ServerProcessOptions(server) { ReplayPath = path }, token, countries, tick,

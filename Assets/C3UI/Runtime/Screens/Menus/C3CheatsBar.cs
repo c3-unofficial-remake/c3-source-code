@@ -203,6 +203,11 @@ namespace C3UI.Screens.Menu
                 new(Research, "Alt+9", Key.Digit9, Chord.Alt) { Submenu = research, Pressed = () => ResearchRequested?.Invoke(controlled) },
                 new(Start, "Alt+S", Key.S, Chord.Alt) { Submenu = starts, Pressed = () => StartRequested?.Invoke(controlled) }
             });
+            // Scenarios: the user's and the game's
+            // examples, listed afresh as the menu opens; a row plays its own.
+            scenarios = Menu("editor-menu-scenarios", "ui.editor.menu_scenarios", "Scenarios", Array.Empty<C3AppMenuItem>());
+            Opening += ListScenarios;
+            ScenarioMenu();
             Menu("editor-menu-view", "ui.editor.menu_view", "View", new C3AppMenuItem[]
             {
                 new(Passability, hotkeys.Hint("interface:viewcollision")), new(Landmass, "Alt+L", Key.L, Chord.Alt),
@@ -242,6 +247,105 @@ namespace C3UI.Screens.Menu
             Command(Play, "F4", Key.F4, Chord.None, Side.Right);
             Command(Pause, "F2", Key.F2, Chord.None, Side.Right);
             Command(Stop, "Shift+F4", Key.F4, Chord.Shift, Side.Right);
+        }
+
+        // Scenario: the controls of a scenario from Scenarios
+        // while it plays, its menu shown only then.
+        private void ScenarioMenu()
+        {
+            var speeds = List("editor-scenario-speeds");
+            foreach (float speed in ScenarioSpeeds)
+            {
+                var box = new C3Checkbox("×" + speed.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))
+                    { name = "editor-scenario-speed-" + speed.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) };
+                box.RegisterValueChangedCallback(evt =>
+                {
+                    if (evt.newValue) ScenarioSpeedRequested?.Invoke(speed);
+                    else box.SetValueWithoutNotify(true);
+                });
+                speedRows.Add((speed, box));
+                speeds.Add(Row(new C3AppMenuItem(box)));
+            }
+            var speedTitle = new C3Button { name = "editor-scenario-speed", Size = C3ButtonSize.Plain };
+            speedTitle.SetCaptionKey("ui.scenario.speed", "Preview speed");
+            scenario = Menu("editor-menu-scenario", "ui.scenario.title", "Scenario", new C3AppMenuItem[]
+            {
+                new(ScenarioPause), new(ScenarioResume), new(ScenarioRestart), new(speedTitle) { Submenu = speeds },
+                new(ScenarioCopyCamera), new(ScenarioStop)
+            });
+            Title(scenario).style.display = DisplayStyle.None;
+        }
+
+        public static readonly IReadOnlyList<float> ScenarioSpeeds = new[] { 0.25f, 0.5f, 1f, 2f, 4f };
+        private VisualElement? scenario;
+        private readonly List<(float Speed, C3Checkbox Box)> speedRows = new();
+        public C3Button ScenarioPause { get; } = Button("editor-scenario-pause", "text.pause", "Pause", () => { });
+        public C3Button ScenarioResume { get; } = Button("editor-scenario-resume", "ui.scenario.resume", "Resume", () => { });
+        public C3Button ScenarioRestart { get; } = Button("editor-scenario-restart", "ui.scenario.restart", "Restart", () => { });
+        public C3Button ScenarioCopyCamera { get; } = Button("editor-scenario-copy-camera", "ui.scenario.copy_camera", "Copy camera", () => { });
+        public C3Button ScenarioStop { get; } = Button("editor-scenario-stop", "ui.editor.stop", "Stop", () => { });
+        public event Action<float>? ScenarioSpeedRequested;
+
+        // The scenario playing, or none: whether it is paused, its file
+        // saved since it started (Restart marked), the error that holds it,
+        // and its preview speed.
+        public void ShowScenario(bool playing, bool paused, bool changed, string? failure, float speed)
+        {
+            if (scenario == null) return;
+            Title(scenario).style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!playing && OpenMenu == scenario) Close();
+            ScenarioPause.style.display = playing && failure == null && !paused ? DisplayStyle.Flex : DisplayStyle.None;
+            ScenarioResume.style.display = playing && (paused || failure != null) ? DisplayStyle.Flex : DisplayStyle.None;
+            ScenarioRestart.Checked = changed;
+            foreach ((float each, C3Checkbox box) in speedRows) box.SetValueWithoutNotify(Mathf.Approximately(each, speed));
+        }
+
+        private VisualElement? scenarios;
+        // The folders' lists the Scenarios menu made as it last opened.
+        private readonly List<VisualElement> scenarioFolders = new();
+        // The scenarios the Scenarios menu lists, in order: the folder each
+        // is in ("" for none), its name and its file.
+        public Func<IReadOnlyList<(string Folder, string Name, string Path)>>? ScenarioList { get; set; }
+        public event Action<string>? ScenarioRequested;
+        // A folder's scenarios, played one after another in their order.
+        public event Action<IReadOnlyList<string>>? ScenariosRequested;
+        public event Action? ScenarioFolderRequested;
+
+        private void ListScenarios()
+        {
+            if (scenarios == null) return;
+            scenarios.Clear();
+            foreach (VisualElement old in scenarioFolders) Forget(old);
+            scenarioFolders.Clear();
+            var listed = ScenarioList?.Invoke() ?? Array.Empty<(string, string, string)>();
+            foreach ((string folder, string name, string path) in listed.Where(each => each.Folder.Length == 0))
+                scenarios.Add(Row(new C3AppMenuItem(ScenarioButton(name, path))));
+            // A folder opens beside its row: Play all, then its scenarios.
+            foreach (var folder in listed.Where(each => each.Folder.Length > 0).GroupBy(each => each.Folder, StringComparer.OrdinalIgnoreCase))
+            {
+                VisualElement list = List("editor-scenarios-" + folder.Key.Replace('/', '-'));
+                scenarioFolders.Add(list);
+                string[] paths = folder.Select(each => each.Path).ToArray();
+                list.Add(Row(new C3AppMenuItem(Button("editor-scenarios-play-all-" + folder.Key.Replace('/', '-'), "ui.editor.scenarios_play_all", "Play all",
+                    () => ScenariosRequested?.Invoke(paths)))));
+                list.Add(new C3Rule());
+                foreach ((_, string name, string path) in folder) list.Add(Row(new C3AppMenuItem(ScenarioButton(name, path))));
+                var opener = new C3Button { name = "editor-scenarios-folder-" + folder.Key.Replace('/', '-'), Size = C3ButtonSize.Plain };
+                C3UiText.Literal(opener.Q<Label>("caption"), folder.Key);
+                scenarios.Add(Row(new C3AppMenuItem(opener) { Submenu = list }));
+            }
+            scenarios.Add(new C3Rule());
+            scenarios.Add(Row(new C3AppMenuItem(Button("editor-scenarios-folder", "ui.editor.scenarios_folder", "Open scenarios folder",
+                () => ScenarioFolderRequested?.Invoke()))));
+        }
+
+        private C3Button ScenarioButton(string name, string path)
+        {
+            var run = new C3Button { name = "editor-scenario-" + name, Size = C3ButtonSize.Plain };
+            // A file's name as it is, never a text the game translates ("winter").
+            C3UiText.Literal(run.Q<Label>("caption"), name);
+            run.clicked += () => ScenarioRequested?.Invoke(path);
+            return run;
         }
 
         // A reading on the strip, after a rule when ruled; both hide while it is empty.

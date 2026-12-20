@@ -132,8 +132,9 @@ namespace C3Runtime
                     copies.Add(addon);
                 else if (copies[duplicate].ManifestUnreadable && !addon.ManifestUnreadable)
                     copies[duplicate] = addon;
+                // A left-out copy is the player's to remove, not a fault.
                 else if (!addon.ManifestUnreadable)
-                    Debug.LogError($"C3 addon {addon.Directory} is not used: another addon already has id {addon.Id} in version {addon.Version}.");
+                    Debug.LogWarning($"C3 addon {addon.Directory} is not used: another addon already has id {addon.Id} in version {addon.Version}.");
             }
 
             // One version of an id is active: the chosen one, else the

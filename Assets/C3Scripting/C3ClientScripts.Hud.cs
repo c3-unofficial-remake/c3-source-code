@@ -30,12 +30,14 @@ namespace C3Scripting
         public string Shortcut = string.Empty;
     }
 
-    // How hud.press clicks a cell: the right button instead of the left,
-    // the modifiers held, and how many clicks (1 when left out).
+    // How hud.press and ui.press click: the right or middle button
+    // instead of the left, the modifiers held, and how many clicks (1 when
+    // left out).
     [C3LuaRecord(Read = true)]
     internal sealed class C3ScriptPress
     {
         public bool Right;
+        public bool Middle;
         public bool Ctrl;
         public bool Shift;
         public bool Alt;
@@ -61,6 +63,19 @@ namespace C3Scripting
         public int Housing;
         public int IdlePeasants;
         public int IdleMines;
+    }
+
+    // A line of the HUD's notification feed as it shows: its text, the
+    // log message it tells (client.enums.LogMessage, None for a line of
+    // no message), whether a click on it takes the camera to a place, and
+    // the selector ui.press and ui.where find it by while it shows.
+    [C3LuaRecord]
+    internal sealed class C3ScriptHudNotice
+    {
+        public string Text = string.Empty;
+        public C3World.C3LogMessage Message;
+        public bool Place;
+        public string Selector = string.Empty;
     }
 
     internal sealed partial class C3ClientScripts
@@ -94,11 +109,13 @@ namespace C3Scripting
             return answer;
         }
 
-        // Presses the panel's cell of that command as a click on it does:
-        // nil when it took the press, else why not.
+        // Presses the panel's cell of that command as a click on it does
+        // (the middle button adds it to the plan queue): nil when it took
+        // the press, else why not.
         [C3ScriptFunction("hud.press")]
         private string? Press(string id, C3ScriptPress? press)
         {
+            Staged("hud.press");
             UnitControlView view = Hud;
             IReadOnlyList<UnitControlCommandState> commands = view.State.Commands;
             for (int index = 0; index < commands.Count; index++)
@@ -109,10 +126,36 @@ namespace C3Scripting
                 EventModifiers modifiers = (press?.Ctrl == true ? EventModifiers.Control : EventModifiers.None) |
                                            (press?.Shift == true ? EventModifiers.Shift : EventModifiers.None) |
                                            (press?.Alt == true ? EventModifiers.Alt : EventModifiers.None);
+                if (press?.Middle == true)
+                {
+                    int cell = view.presenter!.CellOf(index);
+                    if (cell < 0 || cell >= view.presenter.cellSlots.Count) return $"the panel shows no {id} cell";
+                    return C3UI.Scripting.C3UiQuery.Press(view.presenter.cellSlots[cell], $"the {id} cell", 2, modifiers, press.Clicks ?? 1);
+                }
                 view.presenter!.ActivateSlot(index, new UnitControlCommandInput(press?.Right == true ? 1 : 0, modifiers, press?.Clicks ?? 1));
                 return null;
             }
             return $"the panel shows no {id} cell";
+        }
+
+        // The notification feed's lines, oldest first: a press of one with a
+        // place (ui.press of its selector) takes the camera there, selects
+        // what it names and outlines its command, as a click does.
+        [C3ScriptFunction("hud.notices")]
+        private List<C3ScriptHudNotice> HudNotices()
+        {
+            var answer = new List<C3ScriptHudNotice>();
+            if (Hud.hud?.Notifications is not { } feed) return answer;
+            for (int index = 0; index < feed.Model.Count; index++)
+            {
+                ref readonly C3UI.Controls.Hud.C3NotificationFeedModel.Line line = ref feed.Model[index];
+                answer.Add(new C3ScriptHudNotice
+                {
+                    Text = line.Text, Message = line.Message, Place = feed.Clickable && line.Place.HasValue,
+                    Selector = C3UI.Scripting.C3UiQuery.DataSelector(C3UI.Controls.Hud.C3HudNotifications.LineData(line.Serial), "notices")
+                });
+            }
+            return answer;
         }
 
         // The selection panel's first row of stats, in order.
@@ -149,9 +192,18 @@ namespace C3Scripting
         [C3ScriptFunction("input.hold")]
         private void Hold(string key)
         {
+            Staged("input.hold");
             if (!Enum.TryParse(key, ignoreCase: true, out Key named) || named is Key.None or Key.IMESelected)
                 throw new C3LuaException($"input.hold: no key is named {key}.");
             held.Add(named);
+            Driver().Keys(new List<Key>(held).ToArray());
+        }
+
+        // Releases one key input.hold holds.
+        [C3ScriptFunction("input.lift")]
+        private void Lift(string key)
+        {
+            if (!Enum.TryParse(key, ignoreCase: true, out Key named) || !held.Remove(named)) return;
             Driver().Keys(new List<Key>(held).ToArray());
         }
 
@@ -162,6 +214,22 @@ namespace C3Scripting
             if (held.Count == 0) return;
             held.Clear();
             Driver().Keys();
+        }
+
+        // Where the virtual mouse holds a button down, if it does.
+        private Vector2? pressedAt;
+
+        // Lets go of every key and mouse button the script holds, as a
+        // paused or failed script must: the player gets their input back.
+        internal void ReleaseInput()
+        {
+            if (held.Count > 0)
+            {
+                held.Clear();
+                Driver().Keys();
+            }
+            if (pressedAt is { } at) Driver().Pointer(at);
+            pressedAt = null;
         }
 
         // The process's virtual input, the test's where it drives one.
@@ -175,13 +243,18 @@ namespace C3Scripting
         // into name.png in the user's screenshots folder. Waits until it is
         // written and answers its path; nil where the match shows no frame.
         [C3ScriptFunction("capture")]
-        private Task<string?> Capture(string name, CancellationToken cancellationToken) => Shoot(name, cancellationToken);
+        private Task<string?> Capture(string name, CancellationToken cancellationToken)
+        {
+            Staged("capture");
+            return Shoot(name, cancellationToken);
+        }
 
         // A capture with the camera moved first to look at the point, where
         // the match shows a camera.
         [C3ScriptFunction("capture")]
         private Task<string?> Capture(string name, float2 at, CancellationToken cancellationToken)
         {
+            Staged("capture");
             if (view.Rig() is { } controller && controller != null) Center(at);
             return Shoot(name, cancellationToken);
         }

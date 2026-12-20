@@ -27,85 +27,73 @@ namespace C3Gameplay
         private readonly HashSet<Entity> recruitedThisTick = new();
         private readonly HashSet<Entity> squadCandidates = new();
         private readonly HashSet<ulong> fillingSquads = new();
-        private readonly List<Entity> nearbySquadUnits = new();
+        private readonly List<C3SquadRecruitment.Candidate> recruitCandidates = new();
         private readonly List<Entity> recruitedSquadUnits = new();
         private readonly List<C3FormationMoveMember> squadRecipients = new();
 
-        private C3AuthorityCommandOutcome ExecuteSquadCreation(C3ScheduledSquadCreation command, ulong sequence) =>
-            C3AuthorityCommandOutcome.Squad(command.OfficerId, RecruitSquad(command, sequence));
+        private C3AuthorityCommandOutcome ExecuteSquadCreation(Entity commandEntity, ulong sequence)
+        {
+            var command = EntityManager.GetComponentData<C3ScheduledSquadCreation>(commandEntity);
+            // The members the client recruited; a squad saved before they
+            // were named, a bot's or a mission's names none.
+            sentSquadMembers.Clear();
+            membersNamed = EntityManager.HasBuffer<C3FormationMoveMember>(commandEntity) &&
+                EntityManager.GetBuffer<C3FormationMoveMember>(commandEntity).Length != 0;
+            if (membersNamed)
+                foreach (C3FormationMoveMember member in EntityManager.GetBuffer<C3FormationMoveMember>(commandEntity))
+                    if (entitiesById.TryGetValue(member.EntityId, out Entity entity))
+                        sentSquadMembers.Add(entity);
+            C3SquadCreationResult result = RecruitSquad(command, sequence);
+            if (result is not (C3SquadCreationResult.Created or C3SquadCreationResult.CreatedFilled))
+                return C3AuthorityCommandOutcome.Squad(command.OfficerId, result);
+            // The squad takes this command's sequence as its id.
+            var members = new ulong[recruitedSquadUnits.Count];
+            for (int index = 0; index < members.Length; index++)
+                members[index] = EntityManager.GetComponentData<WorldEntityIdentity>(recruitedSquadUnits[index]).Id.Value;
+            return C3AuthorityCommandOutcome.Squad(command.OfficerId, result, sequence, members);
+        }
 
+        private readonly HashSet<Entity> sentSquadMembers = new();
+        // The command named members, whether or not they still exist.
+        private bool membersNamed;
+
+        // The squad forms from the members the client sent, each checked by
+        // the shared rule; the nearest free troops fill for any that can no
+        // longer join. The original recruits on the server instead: here the
+        // client's choice stands, so what it shows is what forms.
         private C3SquadCreationResult RecruitSquad(C3ScheduledSquadCreation command, ulong sequence)
         {
             if (formations == null || !formations.TryGet(command.FormationId, out var formation) ||
                 !entitiesById.TryGetValue(command.OfficerId, out Entity officer) ||
                 !EntityManager.HasComponent<C3SquadRuntime>(officer) ||
                 !EntityManager.GetComponentData<C3LifeState>(officer).IsAlive ||
-                EntityManager.GetComponentData<C3SquadRuntime>(officer).SquadId != 0 ||
-                recruitedThisTick.Contains(officer)) return C3SquadCreationResult.InvalidOfficer;
+                !InNoSquad(officer) || recruitedThisTick.Contains(officer)) return C3SquadCreationResult.InvalidOfficer;
             uint owner = EntityManager.GetComponentData<WorldEntityOwner>(officer).SlotId.Value;
             var definition = C3WorldCatalogAccess.IdOf(EntityManager, officer);
             if (owner != command.PlayerSlot ||
                 !formations.TryGetRecruitment(definition.NationSid.ToString(), definition.ObjectSid.ToString(), out var profile) ||
                 !profile.FormationIds.Contains(command.FormationId)) return C3SquadCreationResult.InvalidOfficer;
             LocalTransform pose = EntityManager.GetComponentData<LocalTransform>(officer);
+            // A client's members were counted on replicas that trail; a bot or
+            // a mission recruits by the plain rule.
+            float radius = OfficerSearchRadius * (membersNamed ? C3SquadRecruitment.AuthorityReach : 1f);
             var unitIndex = World.GetExistingSystemManaged<C3UnitSpatialIndexSystem>();
             unitIndex.Refresh();
             squadCandidates.Clear();
-            unitIndex.Index.CollectCircle(pose.Position.xz, OfficerSearchRadius, squadCandidates);
-            List<Entity> nearby = nearbySquadUnits;
-            nearby.Clear();
+            unitIndex.Index.CollectCircle(pose.Position.xz, radius, squadCandidates);
+            recruitCandidates.Clear();
             foreach (Entity entity in squadCandidates)
-            {
-                if (recruitedThisTick.Contains(entity) ||
-                    !EntityManager.HasComponent<C3SquadRuntime>(entity) ||
-                    !EntityManager.GetComponentData<C3LifeState>(entity).IsAlive ||
-                    EntityManager.GetComponentData<C3SquadRuntime>(entity).SquadId != 0 ||
-                    EntityManager.GetComponentData<WorldEntityOwner>(entity).SlotId.Value != owner ||
-                    !C3WorldCatalogAccess.IdOf(EntityManager, entity).NationSid.Equals(definition.NationSid) ||
-                    math.distancesq(EntityManager.GetComponentData<LocalTransform>(entity).Position.xz, pose.Position.xz) >
-                        OfficerSearchRadius * OfficerSearchRadius) continue;
-                nearby.Add(entity);
-            }
-            nearby.Sort((left, right) =>
-            {
-                if (left == officer) return right == officer ? 0 : -1;
-                if (right == officer) return 1;
-                int distance = math.distancesq(EntityManager.GetComponentData<LocalTransform>(left).Position.xz, pose.Position.xz)
-                    .CompareTo(math.distancesq(EntityManager.GetComponentData<LocalTransform>(right).Position.xz, pose.Position.xz));
-                return distance != 0 ? distance : EntityManager.GetComponentData<WorldEntityIdentity>(left).Id.Value
-                    .CompareTo(EntityManager.GetComponentData<WorldEntityIdentity>(right).Id.Value);
-            });
-            Entity drummer = Entity.Null;
-            var drummerSid = new Unity.Collections.FixedString128Bytes(profile.DrummerSid);
-            foreach (Entity entity in nearby)
-                if (C3WorldCatalogAccess.IdOf(EntityManager, entity).ObjectSid.Equals(drummerSid))
-                {
-                    drummer = entity;
-                    break;
-                }
-            bool hasLeaders = profile.HasSeparateLeaders && formation.OfficerCount != 0;
-            if (hasLeaders && drummer == Entity.Null) return C3SquadCreationResult.RequireDrummer;
-            // Troops share the officer's country, as the recruitment scan above requires.
-            C3NationUnitId troop = C3WorldCatalogAccess.Get(EntityManager).Match.IdOrNone(command.Troop);
-            string troopSid = troop.ObjectSid.ToString();
-            if (!troop.IsValid || !troop.NationSid.Equals(definition.NationSid) ||
-                !profile.UnitSids.Contains(troopSid)) return C3SquadCreationResult.RequireMoreUnits;
+                if (EntityManager.HasComponent<C3SquadRuntime>(entity))
+                    recruitCandidates.Add(RecruitCandidate(entity));
             List<Entity> troops = recruitedSquadUnits;
-            troops.Clear();
-            // Guarding troops are left at their posts when forming a squad.
-            foreach (Entity entity in nearby)
-            {
-                if (troops.Count == formation.UnitCount) break;
-                if (IsGuarding(entity)) continue;
-                if (C3WorldCatalogAccess.IdOf(EntityManager, entity).Equals(troop)) troops.Add(entity);
-            }
-            if (troops.Count != formation.UnitCount) return C3SquadCreationResult.RequireMoreUnits;
-            // The original adds actual leaders, not the troop used to create the squad.
-            if (hasLeaders)
-            {
-                troops.Add(officer);
-                troops.Add(drummer);
-            }
+            C3SquadCreationResult result = C3SquadRecruitment.Recruit(RecruitCandidate(officer), recruitCandidates,
+                profile, formation, C3WorldCatalogAccess.Get(EntityManager).Match.IdOrNone(command.Troop), radius, troops,
+                membersNamed ? sentSquadMembers : null);
+            if (result != C3SquadCreationResult.Created) return result;
+            bool filled = false;
+            if (membersNamed)
+                foreach (Entity member in troops)
+                    filled |= !sentSquadMembers.Contains(member);
             squadRecipients.Clear();
             foreach (Entity entity in troops)
                 squadRecipients.Add(new C3FormationMoveMember
@@ -120,8 +108,26 @@ namespace C3Gameplay
                 return C3SquadCreationResult.InvalidOfficer;
             ApplyFormationPlan(plan, owner, sequence, C3OrderQueueMode.Replace, false, false, formation.Id, resetSquadBonuses: true);
             recruitedThisTick.UnionWith(troops);
-            return C3SquadCreationResult.Created;
+            return filled ? C3SquadCreationResult.CreatedFilled : C3SquadCreationResult.Created;
         }
+
+        private C3SquadRecruitment.Candidate RecruitCandidate(Entity entity) => new()
+        {
+            Entity = entity,
+            Unit = C3WorldCatalogAccess.IdOf(EntityManager, entity),
+            Owner = EntityManager.GetComponentData<WorldEntityOwner>(entity).SlotId.Value,
+            Position = EntityManager.GetComponentData<LocalTransform>(entity).Position.xz,
+            Id = EntityManager.GetComponentData<WorldEntityIdentity>(entity).Id.Value,
+            Free = EntityManager.GetComponentData<C3LifeState>(entity).IsAlive && InNoSquad(entity) &&
+                !recruitedThisTick.Contains(entity),
+            Guarding = IsGuarding(entity)
+        };
+
+        // A squad disbanded earlier this tick frees its members for a create
+        // after it, as a player disbands and regroups at once.
+        private bool InNoSquad(Entity entity) =>
+            EntityManager.GetComponentData<C3SquadRuntime>(entity).SquadId is var squad &&
+            (squad == 0 || disbandedSquads.Contains(squad));
 
         private readonly List<int> squadSlotIndices = new();
         // The squads this tick's commands looked up, null for none ashore.
@@ -444,7 +450,8 @@ namespace C3Gameplay
             }
         }
 
-        private void DisbandSquads(C3ScheduledAttackCommand command,
+        // Answers with the members it set loose.
+        private C3AuthorityCommandOutcome DisbandSquads(C3ScheduledAttackCommand command,
             DynamicBuffer<C3AttackCommandMember> source)
         {
             var members = ExpandSquadAttackMembers(source);
@@ -452,15 +459,21 @@ namespace C3Gameplay
                 if (!entitiesById.TryGetValue(member.EntityId, out Entity entity) ||
                     !EntityManager.HasBuffer<C3SquadRequest>(entity) ||
                     EntityManager.GetComponentData<WorldEntityOwner>(entity).SlotId.Value != command.PlayerSlot)
-                    return;
+                    return C3AuthorityCommandOutcome.Squad(0, C3SquadCreationResult.NotDisbanded);
             foreach (var member in members)
             {
                 Entity entity = entitiesById[member.EntityId];
                 // Preserve A4 command order when movement and disband arrive in the same tick.
                 disbandedSquads.Add(EntityManager.GetComponentData<C3SquadRuntime>(entity).SquadId);
+                // A squad formed earlier this tick lets its members go for a
+                // create after this disband.
+                recruitedThisTick.Remove(entity);
                 EntityManager.GetBuffer<C3OrderRequest>(entity).Add(
                     new C3OrderRequest { Kind = C3OrderRequestKind.DisbandSquad });
             }
+            var loose = new ulong[members.Count];
+            for (int index = 0; index < loose.Length; index++) loose[index] = members[index].EntityId;
+            return C3AuthorityCommandOutcome.Squad(0, C3SquadCreationResult.Disbanded, 0, loose);
         }
 
         // A group patrol assigns each eligible loose unit its own offset slot
@@ -654,13 +667,16 @@ namespace C3Gameplay
             // Every ship moves as its own group, as the original's one-ship
             // squads do.
             var groups = new Dictionary<(ulong Squad, ulong Ship), List<C3FormationMoveMember>>();
+            // Lookups, not EntityManager calls: a selection runs to thousands.
+            ComponentLookup<C3SquadRuntime> squadRuntimes = GetComponentLookup<C3SquadRuntime>(true);
+            ComponentLookup<C3Ship> ships = GetComponentLookup<C3Ship>(true);
             foreach (var member in source)
             {
                 bool found = entitiesById.TryGetValue(member.EntityId, out Entity entity);
-                ulong squad = found && EntityManager.HasComponent<C3SquadRuntime>(entity)
-                    ? EntityManager.GetComponentData<C3SquadRuntime>(entity).SquadId : 0;
+                ulong squad = found && squadRuntimes.TryGetComponent(entity, out C3SquadRuntime runtime)
+                    ? runtime.SquadId : 0;
                 if (disbandedSquads.Contains(squad) || !TryGetSquadMembers(squad, out _)) squad = 0;
-                var key = (squad, squad == 0 && found && EntityManager.HasComponent<C3Ship>(entity) ? member.EntityId : 0UL);
+                var key = (squad, squad == 0 && found && ships.HasComponent(entity) ? member.EntityId : 0UL);
                 if (squad != 0 && groups.ContainsKey(key)) continue;
                 if (!groups.TryGetValue(key, out var group))
                     groups.Add(key, group = new List<C3FormationMoveMember>());

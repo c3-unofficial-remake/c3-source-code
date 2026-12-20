@@ -221,6 +221,12 @@ export type C3ScriptResult = {
    result: PlayerResult,
 }
 
+export type C3ScriptRoad = {
+   tile: string?,
+   radius: number?,
+   points: { vector }?,
+}
+
 export type C3ScriptRoomSeat = {
    bot: string?,
    nation: string?,
@@ -748,14 +754,13 @@ export type C3ScriptUnitRows = {
 }
 
 export type Set = {
-   handle: number,
-   add: (self: Set, other: { handle: number }) -> (),
+   add: (self: Set, other: Set) -> (),
    copy: (self: Set) -> Set,
    count: (self: Set) -> number,
    filter: (self: Set, filter: C3ScriptSetFilter) -> (),
    free: (self: Set) -> (),
-   intersect: (self: Set, other: { handle: number }) -> (),
-   remove: (self: Set, other: { handle: number }) -> (),
+   intersect: (self: Set, other: Set) -> (),
+   remove: (self: Set, other: Set) -> (),
    rows: (self: Set) -> C3ScriptUnitRows,
 }
 
@@ -870,6 +875,7 @@ export type Server = {
       weapon: (slot: number, definition: string, index: number) -> C3ScriptWeaponStats?,
    },
    editing: {
+      environment: (hour: number, windX: number, windZ: number, clouds: number, precipitation: number) -> (),
       get: (id: number, field: ObjectStateField) -> number?,
       health: (id: number, current: number, maximum: number?) -> (),
       near: (at: vector, radius: number) -> { number },
@@ -880,11 +886,11 @@ export type Server = {
    },
    entities: {
       compile: (shape: C3ScriptEntityShape) -> number,
-      count: (plan: C3ScriptEntityPlan, within: { handle: number }?) -> number,
-      groups: (plan: C3ScriptEntityPlan, ids: boolean, within: { handle: number }?) -> { C3ScriptEntityGroup },
-      ids: (plan: C3ScriptEntityPlan, within: { handle: number }?) -> { number },
-      nearest: (plan: C3ScriptEntityPlan, point: vector, within: { handle: number }?) -> number?,
-      set: (plan: C3ScriptEntityPlan, within: { handle: number }?) -> Set,
+      count: (plan: C3ScriptEntityPlan, within: Set?) -> number,
+      groups: (plan: C3ScriptEntityPlan, ids: boolean, within: Set?) -> { C3ScriptEntityGroup },
+      ids: (plan: C3ScriptEntityPlan, within: Set?) -> { number },
+      nearest: (plan: C3ScriptEntityPlan, point: vector, within: Set?) -> number?,
+      set: (plan: C3ScriptEntityPlan, within: Set?) -> Set,
    },
    enums: {
       AnimationCycleState: { None: AnimationCycleState, Idle: AnimationCycleState, IdleWeapon1: AnimationCycleState, IdleWeapon2: AnimationCycleState, IdleWeapon3: AnimationCycleState, Walk: AnimationCycleState, WalkWeapon1: AnimationCycleState, WalkWeapon2: AnimationCycleState, WalkWeapon3: AnimationCycleState, AttackWeapon1: AnimationCycleState, AttackWeapon2: AnimationCycleState, AttackWeapon3: AnimationCycleState, Death: AnimationCycleState, DeathWeapon1: AnimationCycleState, DeathWeapon2: AnimationCycleState, DeathWeapon3: AnimationCycleState, WorkWood: AnimationCycleState, WorkStone: AnimationCycleState, WorkFood: AnimationCycleState, WalkWood: AnimationCycleState, WalkStone: AnimationCycleState, WalkFood: AnimationCycleState, IdleWood: AnimationCycleState, IdleStone: AnimationCycleState, IdleFood: AnimationCycleState, Construct: AnimationCycleState, Transform: AnimationCycleState, Rope: AnimationCycleState, Fly: AnimationCycleState },
@@ -946,12 +952,13 @@ export type Server = {
    squads: {
       status: (id: number) -> C3ScriptSquadStatus?,
    },
-   submit: (slot: number, command: Command, units: { handle: number }?) -> string?,
+   submit: (slot: number, command: Command, units: Set?) -> string?,
    terrain: {
       brush: (brush: C3ScriptBrush) -> (),
       height: (at: vector) -> number,
       passable: (point: vector, medium: ObjectMedium) -> boolean,
       placement: (definition: string, point: vector) -> string,
+      road: (road: C3ScriptRoad) -> (),
       surface: (at: vector) -> number,
       water: (point: vector) -> boolean,
       zone: (point: vector) -> number?,

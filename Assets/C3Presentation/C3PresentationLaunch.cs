@@ -29,7 +29,8 @@ namespace C3Presentation
             new(path)
             {
                 AutosaveSeconds = C3MatchSave.LocalAutosaveSeconds(process),
-                CheckpointsKept = process.Config.Server.CheckpointsKept
+                CheckpointsKept = process.Config.Server.CheckpointsKept,
+                SavesAs = true
             };
 
 

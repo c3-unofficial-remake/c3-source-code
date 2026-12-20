@@ -24,12 +24,15 @@ namespace C3Effects
         private readonly List<C3EffectLayer> layers = new();
         private readonly List<float> durations = new();
         private readonly Dictionary<string, int> effects = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<int> smokeEffects = new();
         public IReadOnlyList<C3EffectLayer> Layers => layers;
         public int EffectCount => durations.Count;
         // The first effect's duration, for single-effect catalogs.
         public float MaximumDuration => durations[0];
 
         public float Duration(int effect) => durations[effect];
+
+        public bool IsSmoke(int effect) => smokeEffects.Contains(effect);
 
         public bool TryGetEffect(string name, out int effect) => effects.TryGetValue(name, out effect);
 
@@ -85,6 +88,8 @@ namespace C3Effects
                     using var creation = C3LoadProfiler.Measure(budget?.Progress, "preload/Unity effect layer creation");
                     C3EffectLayer realized = layer.Create(texture, palette);
                     result.layers.Add(realized);
+                    if (realized.Data.IsSmoke)
+                        result.smokeEffects.Add(realized.Effect);
                     result.durations[realized.Effect] = Mathf.Max(result.durations[realized.Effect], realized.MaximumDuration);
                 }
                 return result;
@@ -224,6 +229,7 @@ namespace C3Effects
             layers.Clear();
             durations.Clear();
             effects.Clear();
+            smokeEffects.Clear();
         }
     }
 
@@ -296,6 +302,7 @@ namespace C3Effects
     internal struct C3EffectLayerData
     {
         public int Effect;
+        public bool IsSmoke;
         public int Variant;
         public int VariantCount;
         public int StartFrame;
@@ -363,6 +370,7 @@ namespace C3Effects
             C3EffectChildRow child = layer.Child;
             Quaternion pitch = Quaternion.AngleAxis(-layer.OwnerPitch, Vector3.right);
             Effect = layer.Effect;
+            IsSmoke = layer.Name.Contains("smoke", StringComparison.OrdinalIgnoreCase);
             Variant = layer.Variant;
             VariantCount = sprite.Animations.Count;
             StartFrame = animation.StartFrame;

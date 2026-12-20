@@ -436,7 +436,8 @@ namespace C3World
                 "stamps and placements rebuild from the units, as Rebuild does; the leave hold only delays " +
                 "interest for joined clients, and a continued server's clients join fresh",
             ["C3Navigation.C3NavigationObstacleSystem"] = "applies every obstacle again on its first update",
-            ["C3Navigation.C3NavigationPathSystem"] = "per-update path batches; prepared revisions recompute",
+            ["C3Navigation.C3NavigationPathSystem"] =
+                "a batch in flight; its requests stay enabled and the next batch solves them again",
             ["C3World.C3PlayerEconomies"] = "the snapshot saves every economy with its own codec",
             ["C3World.C3MissionRuntimeSystem"] =
                 "its living-unit lookup rebuilds for each script call; mission progression is saved by the script state section",

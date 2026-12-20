@@ -55,9 +55,11 @@ namespace C3World
                     WorldEntityId officer = new(reader.ReadVarUInt64());
                     int formation = reader.ReadInt32();
                     C3NationUnitId troop = C3CatalogWire.ReadObject(ref reader, catalogs);
+                    WorldEntityId[] members = C3SquadMembersCodec.Read(ref reader);
                     reader.EnsureComplete();
                     if (!officer.IsValid || formation <= 0) throw new C3WireFormatException("The squad creation is invalid.");
-                    return new C3PlayerOrderIntent<C3CreateSquadOrder>(record.RequestId, slot, new C3CreateSquadOrder(officer, formation, troop));
+                    return new C3PlayerOrderIntent<C3CreateSquadOrder>(record.RequestId, slot,
+                        new C3CreateSquadOrder(officer, formation, troop, members));
                 }
                 default: throw new C3WireFormatException("The recorded command kind is invalid.");
             }

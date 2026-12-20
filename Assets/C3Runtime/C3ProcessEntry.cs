@@ -28,6 +28,8 @@ namespace C3Runtime
         private static C3PlayerHost? player;
         [C3ProcessShared("the process entry's player performance host")]
         private static C3PlayerPerformanceHost? performance;
+        [C3ProcessShared("the process's hang watchdog, one main thread per process")]
+        private static C3HangWatchdog? watchdog;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         [C3ProcessShared("the process entry")]
@@ -54,6 +56,9 @@ namespace C3Runtime
                     return;
                 }
             }
+            if (process.Config.Dev.HangWatchdogSeconds > 0)
+                watchdog = new C3HangWatchdog(TimeSpan.FromSeconds(process.Config.Dev.HangWatchdogSeconds),
+                    () => C3SystemTimings.Updates, C3SystemTimings.Executing);
             Application.quitting += End;
 #if UNITY_EDITOR
             AssemblyReloadEvents.beforeAssemblyReload += End;
@@ -110,6 +115,8 @@ namespace C3Runtime
 #if UNITY_EDITOR
         private static void EndOnEditMode(PlayModeStateChange change)
         {
+            // Leaving play mode tears the game down in one frame.
+            if (change == PlayModeStateChange.ExitingPlayMode) EndWatchdog();
             if (change == PlayModeStateChange.EnteredEditMode) End();
         }
 #endif
@@ -121,6 +128,7 @@ namespace C3Runtime
             AssemblyReloadEvents.beforeAssemblyReload -= End;
             EditorApplication.playModeStateChanged -= EndOnEditMode;
 #endif
+            EndWatchdog();
             // The reverse of AfterSceneLoad's start order.
             performance?.End();
             performance = null;
@@ -132,6 +140,12 @@ namespace C3Runtime
             process = null;
             ended?.Dispose();
             C3ServerControl.CloseChildOutput();
+        }
+
+        private static void EndWatchdog()
+        {
+            watchdog?.Dispose();
+            watchdog = null;
         }
     }
 }

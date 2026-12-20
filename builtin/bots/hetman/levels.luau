@@ -14,6 +14,7 @@
 --   strike      the odds it wants before the army goes out
 --   press       the odds against what it meets under which the army falls back
 --   warships    the warships it keeps where the sea leads to an enemy
+--   towers      the most towers each of its tower placements raises
 type Row = {
    stride: number,
    workforce: number,
@@ -26,6 +27,7 @@ type Row = {
    strike: number,
    press: number,
    warships: number,
+   towers: number,
    centres: number,
    second_centre_minute: number,
    settlement_minute: number?,
@@ -56,6 +58,7 @@ local ROWS: { [string]: Row } = {
       strike = 2.0,
       press = 1.2,
       warships = 2,
+      towers = 1,
       centres = 2,
       second_centre_minute = 18,
       settlement_minute = 20,
@@ -83,6 +86,7 @@ local ROWS: { [string]: Row } = {
       strike = 1.6,
       press = 1.0,
       warships = 4,
+      towers = 2,
       centres = 2,
       second_centre_minute = 0,
       settlement_minute = 16,
@@ -110,6 +114,7 @@ local ROWS: { [string]: Row } = {
       strike = 1.33,
       press = 0.8,
       warships = 6,
+      towers = 3,
       centres = 2,
       second_centre_minute = 0,
       settlement_minute = 13,
@@ -138,6 +143,7 @@ local ROWS: { [string]: Row } = {
       strike = 1.3,
       press = 0.8,
       warships = 8,
+      towers = 4,
       centres = 3,
       second_centre_minute = 0,
       settlement_minute = 11,
@@ -166,6 +172,7 @@ local ROWS: { [string]: Row } = {
       strike = 1.3,
       press = 0.8,
       warships = 10,
+      towers = 4,
       centres = 4,
       second_centre_minute = 0,
       settlement_minute = 10,

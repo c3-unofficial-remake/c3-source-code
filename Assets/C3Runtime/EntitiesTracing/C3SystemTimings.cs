@@ -21,6 +21,13 @@ namespace C3Runtime
         private static readonly ProfilerMarker AfterMarker = new("C3.RuntimeProfile.After");
         [C3ProcessShared("native tracing callbacks resolve their owner by world; Dispose removes it")]
         private static readonly Dictionary<ulong, C3SystemTimings> owners = new();
+        // The hang watchdog's view: a count every system
+        // update raises, and each timed world's chain of systems updating
+        // now, read off the main thread only while it stands still.
+        [C3ProcessShared("a count of system updates in every timed world, which the hang watchdog reads")]
+        private static long updates;
+        [C3ProcessShared("the timed worlds, replaced whole so the hang watchdog's thread reads them without a lock")]
+        private static C3SystemTimings[] watched = Array.Empty<C3SystemTimings>();
         private static readonly ComponentSystemGroup.SystemWrapperDelegate Before = BeforeUpdate;
         private static readonly ComponentSystemGroup.SystemWrapperDelegate After = AfterUpdate;
         private static readonly FunctionPointer<ComponentSystemGroup.SystemWrapperDelegate> BeforePointer =
@@ -28,15 +35,22 @@ namespace C3Runtime
         private static readonly FunctionPointer<ComponentSystemGroup.SystemWrapperDelegate> AfterPointer =
             new(Marshal.GetFunctionPointerForDelegate(After));
         private readonly ulong world;
+        private readonly string worldName;
+        private readonly SystemTypeIndex[] running = new SystemTypeIndex[16];
+        private int depth;
         private readonly List<ComponentSystemGroup> groups = new();
         private readonly Dictionary<SystemTypeIndex, Timing> timings = new();
+        private readonly Dictionary<string, Section> sectionsByName = new(StringComparer.Ordinal);
+        private readonly List<Section> sections = new();
         private bool collecting;
         private bool disposed;
 
         public C3SystemTimings(ComponentSystemGroup simulation, params ComponentSystemGroup[] additional)
         {
             world = simulation.World.SequenceNumber;
+            worldName = simulation.World.Name;
             owners.Add(world, this);
+            watched = watched.Append(this).ToArray();
             try
             {
                 Attach(simulation);
@@ -72,11 +86,84 @@ namespace C3Runtime
             return timing;
         }
 
-        public void BeginTick() => collecting = true;
+        // The tick or frame this world is on, which a stall line names.
+        public ulong Tick { get; set; }
+
+        public void BeginTick()
+        {
+            collecting = true;
+            // No system of this world is updating between its ticks; a system
+            // that threw skipped its after hook.
+            depth = 0;
+        }
+
+        public static long Updates => System.Threading.Interlocked.Read(ref updates);
+
+        // Each timed world as "name: tick=N system=Group>System", the
+        // innermost last; "-" where no system is updating.
+        public static string Executing() => string.Join("; ", watched.Select(timings =>
+        {
+            int count = Math.Min(timings.depth, timings.running.Length);
+            string chain = count == 0 ? "-" : string.Join(">", timings.running.Take(count)
+                .Select(type => TypeManager.GetSystemType(type)?.Name ?? "?"));
+            return FormattableString.Invariant($"{timings.worldName}: tick={timings.Tick} system={chain}");
+        }));
+
+        // The timings collecting for this world's tick, else null: a costly
+        // system reports named parts of its update through it, which release
+        // players cannot see through profiler markers.
+        public static C3SystemTimings? Collecting(World world) =>
+            owners.TryGetValue(world.SequenceNumber, out C3SystemTimings? timings) && timings.collecting
+                ? timings
+                : null;
+
+        // Adds elapsed Stopwatch ticks, and the items handled in them, to a
+        // part of this tick; a part is recorded every tick once seen.
+        public void AddSection(string name, long ticks, int items = 0)
+        {
+            if (!sectionsByName.TryGetValue(name, out Section? section))
+            {
+                section = new Section(name);
+                sectionsByName.Add(name, section);
+                sections.Add(section);
+            }
+            section.Tick += ticks;
+            section.Items += items;
+        }
+
+        // Every part as "name=mean/p50/p90/p95/p99/max~items" in ms, with
+        // the mean items per tick, over the window or the whole run.
+        public string Sections(bool wholeRun) => string.Join(", ", sections
+            .Where(section => (wholeRun ? section.Run : section.Window).Count > 0)
+            .Select(section => FormattableString.Invariant(
+                $"{section.Name}={(wholeRun ? section.Run : section.Window).Statistics()}~{(wholeRun ? section.RunItems / (double)section.Run.Count : section.WindowItems / (double)section.Window.Count):F0}")));
+
+        public string LastSections() => string.Join(", ", sections
+            .Where(section => section.Last > 0)
+            .Select(section => FormattableString.Invariant($"{section.Name}={section.Last:F3}")));
+
+        public void ResetSections()
+        {
+            foreach (Section section in sections)
+            {
+                section.Window.Clear();
+                section.WindowItems = 0;
+            }
+        }
 
         public void EndTick(bool includeTelemetry = true)
         {
             collecting = false;
+            foreach (Section section in sections)
+            {
+                section.Last = (double)section.Tick * 1000d / Stopwatch.Frequency;
+                section.Window.Add(section.Last);
+                section.Run.Add(section.Last);
+                section.WindowItems += section.Items;
+                section.RunItems += section.Items;
+                section.Tick = 0;
+                section.Items = 0;
+            }
             foreach (Timing timing in timings.Values)
             {
                 timing.Last = 0;
@@ -92,7 +179,11 @@ namespace C3Runtime
         private static void BeforeUpdate(SystemTypeIndex type, ref SystemState state)
         {
             using var scope = BeforeMarker.Auto();
-            if (!owners.TryGetValue(state.WorldUnmanaged.SequenceNumber, out var active) || !active.collecting) return;
+            updates++;
+            if (!owners.TryGetValue(state.WorldUnmanaged.SequenceNumber, out var active)) return;
+            if (active.depth < active.running.Length) active.running[active.depth] = type;
+            active.depth++;
+            if (!active.collecting) return;
             Timing timing = active.Find(type);
             timing.Measuring = state.Enabled;
             if (!timing.Measuring) return;
@@ -104,7 +195,17 @@ namespace C3Runtime
         {
             long ended = Stopwatch.GetTimestamp();
             using var scope = AfterMarker.Auto();
-            if (!owners.TryGetValue(state.WorldUnmanaged.SequenceNumber, out var active) || !active.collecting) return;
+            updates++;
+            if (!owners.TryGetValue(state.WorldUnmanaged.SequenceNumber, out var active)) return;
+            // Back to this system's level: a system inside it that threw
+            // skipped its own after hook.
+            for (int level = Math.Min(active.depth, active.running.Length) - 1; level >= 0; level--)
+            {
+                if (active.running[level] != type) continue;
+                active.depth = level;
+                break;
+            }
+            if (!active.collecting) return;
             Timing timing = active.timings[type];
             if (!timing.Measuring) return;
             timing.Measuring = false;
@@ -158,6 +259,7 @@ namespace C3Runtime
             if (disposed) return;
             disposed = true;
             owners.Remove(world);
+            watched = watched.Where(timings => timings != this).ToArray();
             foreach (ComponentSystemGroup group in groups)
             {
                 if (group.OnUpdateBefore.Value == BeforePointer.Value) group.OnUpdateBefore = default;
@@ -174,6 +276,20 @@ namespace C3Runtime
             public C3ProcessSharedAttribute(string reason) => Reason = reason;
 
             public string Reason { get; }
+        }
+
+        private sealed class Section
+        {
+            public readonly string Name;
+            public readonly C3TickHistogram Window = new();
+            public readonly C3TickHistogram Run = new();
+            public long Tick;
+            public int Items;
+            public long WindowItems;
+            public long RunItems;
+            public double Last;
+
+            public Section(string name) => Name = name;
         }
 
         private sealed class Timing

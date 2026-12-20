@@ -163,11 +163,15 @@ namespace C3World
                     ? data.Participants.Select(player => new C3StartingLedger(player.SlotId,
                         amount, amount, amount, amount, amount, amount)).ToArray() : null,
                 startingResearch: data.StartingResearch);
-            return Editing ? C3ObjectPalette.WithScenery(bootstrap) : bootstrap;
+            return Editing || NamesScenery ? C3ObjectPalette.WithScenery(bootstrap) : bootstrap;
         }
 
         // An editing session's world, which names every scenery up front.
         internal bool Editing { get; set; }
+
+        // A scenario's world, whose script may place scenery the generator
+        // never chose, so it names every scenery up front too.
+        internal bool NamesScenery { get; set; }
 
         private CanonicalGeneratedData Import(
             C3WorldCatalogs catalogs,

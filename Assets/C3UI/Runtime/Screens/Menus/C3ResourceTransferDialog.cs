@@ -247,10 +247,10 @@ namespace C3UI.Screens.Menu
                 return;
             }
             const string Highlight = "<color=" + C3TextColors.Value + ">{0}</color>";
-            summary.text = text.Key("ui.transfer.summary", "%name% receives %amount% %resource%  ·  you keep %rest%")
+            summary.text = text.WithResource(text.Key("ui.transfer.summary", "%name% receives %amount% %resource%  ·  you keep %rest%"),
+                    UnitControlTooltips.ResourceLabel(text, Resource))
                 .Replace("%name%", "<noparse>" + recipientNames[recipient] + "</noparse>")
                 .Replace("%amount%", string.Format(Highlight, Format(Amount)))
-                .Replace("%resource%", UnitControlTooltips.ResourceLabel(text, Resource).ToLowerInvariant())
                 .Replace("%rest%", string.Format(Highlight, Format(Math.Max(0, stock(Resource)) - Amount)));
         }
 

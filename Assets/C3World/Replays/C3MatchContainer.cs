@@ -625,6 +625,40 @@ namespace C3World
             if (checkpoint) Database.Checkpoint(truncate: false);
         }
 
+        // A match moving on to another file leaves this one at its save:
+        // the autosaves after it go, except a tick a copy still reads, and
+        // the file lists at the save's time again. Returns whether the file
+        // holds a save.
+        internal bool DropAutosavesAfterSave(Func<ulong, bool> retainTick)
+        {
+            bool held = false;
+            Transaction(_ =>
+            {
+                long? save = null;
+                string savedAt = string.Empty;
+                Database.Query("SELECT s.tick,s.saved_at FROM snapshots s JOIN checkpoints c ON c.tick=s.tick AND c.name='save'",
+                    row =>
+                    {
+                        save = row.GetInt64(0);
+                        savedAt = row.GetString(1);
+                    });
+                if (save is not { } tick) return;
+                held = true;
+                var later = new List<long>();
+                Database.Scan("SELECT tick FROM snapshots WHERE kind='auto' AND tick>@p1", row =>
+                {
+                    long at = row.GetInt64(0);
+                    if (!retainTick(checked((ulong)at))) later.Add(at);
+                }, tick);
+                if (later.Count != 0)
+                    C3MatchContainer.DropSnapshots(Database, $"tick IN ({string.Join(",", later)})");
+                C3MatchMeta next = meta.Clone();
+                next.savedAt = savedAt;
+                WriteMeta(next);
+            });
+            return held;
+        }
+
         public void WriteMeta(C3MatchMeta updated)
         {
             void Write()
@@ -795,7 +829,9 @@ namespace C3World
                     C3MatchContainer.Retain(Database, at, keptAutos, exportPins == null ? retainTick :
                         tick => exportPins.Retains(tick) || retainTick?.Invoke(tick) == true);
                 C3MatchMeta next = updated ?? meta.Clone();
-                next.savedAt = saved;
+                // A copy's snapshot is another file's save: this file lists
+                // the time of its own.
+                next.savedAt = kind == C3SnapshotKind.Copy ? meta.savedAt : saved;
                 writer.WriteMeta(next);
             });
         }
@@ -1403,6 +1439,17 @@ namespace C3World
             List<byte[]> batches = Decompressing(decompressor => valuePacks.ReadMany(db, decompressor, sequences));
             for (int index = 0; index < batches.Count; index++) CheckBatch(names[index], batches[index], payloads[names[index]].RawSize);
             return batches;
+        }
+
+        // Each named payload, as Read gives it, the terrain packs inflated
+        // once for all of them rather than once a chunk.
+        internal IEnumerable<(string Name, byte[] Bytes)> ReadEach(IEnumerable<string> names)
+        {
+            Func<byte[], byte[]> chunks = Chunks();
+            foreach (string name in names)
+                yield return (name, Payloads(name).TryGetValue(name, out Payload payload) && payload.Chunk
+                    ? chunks((byte[])payload.Parameters[0])
+                    : Read(name));
         }
 
         public byte[] Read(string name)

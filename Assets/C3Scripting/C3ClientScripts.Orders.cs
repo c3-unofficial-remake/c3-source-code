@@ -32,12 +32,17 @@ namespace C3Scripting
         // Moves the game's virtual mouse onto the ground point, as the screen
         // shows it, with no button held; the game reads it from its next frame.
         [C3ScriptFunction("input.point")]
-        private void Point(float2 at) => Point(at, string.Empty);
+        private void Point(float2 at)
+        {
+            Staged("input.point");
+            Point(at, string.Empty);
+        }
 
         // The same with the button ("left" or "right") held.
         [C3ScriptFunction("input.point")]
         private void Point(float2 at, string button)
         {
+            Staged("input.point");
             if (button is not ("" or "left" or "right")) throw new C3LuaException($"input.point: no button is named {button}.");
             Camera screen = view.Screen() is { } camera && camera != null
                 ? camera
@@ -45,6 +50,7 @@ namespace C3Scripting
             float height = view.Rig() is { Ground: { } ground } ? ground.Height(at.x, at.y) : 0f;
             Vector2 position = screen.WorldToScreenPoint(new Vector3(at.x, height, at.y));
             Driver().Pointer(position, button == "left", button == "right");
+            pressedAt = button.Length > 0 ? position : null;
         }
 
         // The cells the move preview shows on the ground, while it shows any.

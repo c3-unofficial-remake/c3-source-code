@@ -180,7 +180,32 @@ namespace C3Presentation
             new C3World.C3WorldSky { Wind = Wind, Weather = Weather, Precipitation = Precipitation };
         internal int TicksPerSecond => ticksPerSecond;
 
+        // The sky the match sends, and the one a script holds over it until
+        // it lets go. The held one shows again whenever the match's comes,
+        // so one held before the clock exists shows once it does.
+        private (C3World.C3WorldSky Sky, ulong Tick)? sent, held;
+
         public void Apply(C3World.C3WorldSky sky, ulong tick)
+        {
+            sent = (sky, tick);
+            (C3World.C3WorldSky Sky, ulong Tick) shown = held ?? (sky, tick);
+            Show(shown.Sky, shown.Tick);
+        }
+
+        // Shows the sky instead of the one the match sends, a replay's
+        // script's for its film: only what this client draws changes. Null
+        // lets go, and the match's own shows again.
+        internal void Hold(C3World.C3WorldSky? sky, ulong tick)
+        {
+            held = sky is { } holding ? (holding, tick) : null;
+            if (held is { } shown) Show(shown.Sky, shown.Tick);
+            else if (sent is { } own) Show(own.Sky, own.Tick);
+        }
+
+        // The sky the match sent last, held or not.
+        internal C3World.C3WorldSky? Sent => sent?.Sky;
+
+        private void Show(C3World.C3WorldSky sky, ulong tick)
         {
             weatherSky = sky;
             Precipitation = sky.Precipitation;
@@ -394,6 +419,7 @@ namespace C3Presentation
 
             presentationActive = true;
             Enabled = true;
+            if (held is { } holding) Show(holding.Sky, holding.Tick);
             if (!EnvironmentActive)
             {
                 SetFlareActive(sunFlareSource, active: false);

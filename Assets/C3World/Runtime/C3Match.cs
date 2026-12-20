@@ -722,6 +722,8 @@ namespace C3World
             playback.ReadMinimap(key, background);
 
         public C3ClientSession Client { get; }
+        // The match file a replay reads, null for a live watch.
+        public string? FilePath { get; internal set; }
         public bool IsLiveSpectator => playback.IsLiveStream;
         public uint DelaySeconds => playback.DelaySeconds;
         public string? StreamFailure => playback.Stream?.Failure;

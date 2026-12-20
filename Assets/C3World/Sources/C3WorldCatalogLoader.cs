@@ -54,6 +54,9 @@ namespace C3World
             try { return await loading; }
             catch (C3GameplayDataException exception) when (addons.Count != 0)
             {
+                // The addons are to blame only when the base game loads
+                // without them; else the base data's own error stands.
+                await Load(resolvedRoot, cancellationToken, C3AddonSet.Empty, null, out _);
                 throw C3MatchAddons.Blamed(addons, exception, stamp);
             }
         }

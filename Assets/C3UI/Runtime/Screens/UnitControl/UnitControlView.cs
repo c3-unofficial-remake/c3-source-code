@@ -207,6 +207,49 @@ namespace C3UI.Screens.UnitControl
             ApplyHudVisibility();
         }
 
+        public bool HudHidden => hudHidden;
+
+        // A colour over the whole screen, HUD included, that takes no input:
+        // a client script's fade. Clear or transparent removes it.
+        public void SetFade(Color color)
+        {
+            fade ??= new VisualElement
+            {
+                name = "screen-fade", pickingMode = PickingMode.Ignore,
+                style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 }
+            };
+            fade.style.backgroundColor = color;
+            if (color.a <= 0f || !ShowOverScreen(fade)) fade.RemoveFromHierarchy();
+        }
+        private VisualElement? fade;
+
+        // What a client script lays over the whole screen, HUD included,
+        // taking no input, bottom to top: its image, fade, caption and
+        // cursor. Scripts reach the screen through it alone, so the HUD's
+        // own layout is no part of their contract.
+        [C3ProcessShared("constant table")]
+        private static readonly string[] OverScreenOrder = { "screen-image", "screen-fade", "screen-caption", "screen-cursor" };
+        private VisualElement? overScreen;
+
+        // Lays an element named in OverScreenOrder over the screen; false
+        // while this view shows no HUD.
+        public bool ShowOverScreen(VisualElement element)
+        {
+            if (hud?.parent is not { } root) return false;
+            overScreen ??= new VisualElement
+            {
+                name = "screen-over", pickingMode = PickingMode.Ignore,
+                style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 }
+            };
+            if (overScreen.parent != root || root.IndexOf(overScreen) != root.childCount - 1) root.Add(overScreen);
+            if (element.parent == overScreen) return true;
+            int rank = Array.IndexOf(OverScreenOrder, element.name);
+            int at = 0;
+            while (at < overScreen.childCount && Array.IndexOf(OverScreenOrder, overScreen[at].name) < rank) at++;
+            overScreen.Insert(at, element);
+            return true;
+        }
+
         private void ApplyHudVisibility()
         {
             DisplayStyle display = hudHidden ? DisplayStyle.None : DisplayStyle.Flex;
@@ -275,6 +318,8 @@ namespace C3UI.Screens.UnitControl
         }
 
         public void ApplyStatus(HudStatusState status) => presenter?.ApplyStatus(status);
+
+        public void ShowGameSeconds(int seconds) => presenter?.ShowGameSeconds(seconds);
 
         public void ShowEconomy(bool visible, bool side = true) => presenter?.ShowEconomy(visible, side);
 
@@ -568,6 +613,19 @@ namespace C3UI.Screens.UnitControl
             }
         }
         private bool photoMode;
+
+        // A scenario holds the screen: its pauses are its own, with no pause paper.
+        public bool PausePaperHidden
+        {
+            get => pausePaperHidden;
+            set
+            {
+                pausePaperHidden = value;
+                ApplyWaitingPlayers();
+            }
+        }
+
+        private bool pausePaperHidden;
 
         // Photo mode's shot, as fractions of the screen from its top left:
         // the HUD fits inside it and the screen around it darkens. Null for
@@ -887,7 +945,7 @@ namespace C3UI.Screens.UnitControl
         private void ApplyWaitingPlayers()
         {
             if (hud == null) return;
-            if (pauseTitle != null && photoMode) hud.WaitingPlayers.Hide();
+            if (pauseTitle != null && (photoMode || pausePaperHidden)) hud.WaitingPlayers.Hide();
             else if (pauseTitle != null) hud.WaitingPlayers.ShowPause(pauseTitle, pauseResumesAt, pauseHint);
             else if (waitingPlayers == null) hud.WaitingPlayers.Hide();
             else hud.WaitingPlayers.Show(waitingPlayers);

@@ -28,7 +28,11 @@ namespace C3Scripting
         private readonly string kind;
         private readonly Func<double> clock;
         private readonly List<Func<IntPtr, int>> functions = new();
-        private readonly Dictionary<string, int> kinds = new(StringComparer.Ordinal);
+        // Each object kind's metatable reference and number (c3luau_pushobject).
+        private readonly Dictionary<string, (int Metatable, int Number)> kinds = new(StringComparer.Ordinal);
+        // What releases an object of each kind number once the collector freed it.
+        private readonly List<Action<long>?> releases = new();
+        private readonly HostObject[] collected = new HostObject[64];
         private readonly Dictionary<string, int> rows = new(StringComparer.Ordinal);
         private readonly List<ScriptThread> threads = new();
         private readonly Dictionary<IntPtr, ScriptThread> byState = new();
@@ -106,7 +110,11 @@ namespace C3Scripting
                     C3Luau.SetField(stack, -2, C3Luau.Key(name));
                 }
                 C3Luau.SetField(stack, -2, C3Luau.Key("__index"));
-                kinds[group.Key] = C3Luau.Reference(stack, -1);
+                // typeof(object) names its kind.
+                C3Luau.Push(stack, group.Key);
+                C3Luau.SetField(stack, -2, C3Luau.Key("__type"));
+                kinds[group.Key] = (C3Luau.Reference(stack, -1), releases.Count);
+                releases.Add(null);
                 C3Luau.SetTop(stack, -2);
             }
 
@@ -703,7 +711,7 @@ namespace C3Scripting
 #endif
 
         // The host's slice, once a frame: every thread whose wait is over
-        // resumes, once.
+        // resumes, once; then what the scripts dropped is released.
         public void Tick()
         {
             if (disposed) return;
@@ -722,6 +730,7 @@ namespace C3Scripting
                     if (!disposed && byState.ContainsKey(thread.State)) Fail(thread, "the engine failed it: " + exception.Message);
                 }
             }
+            ReleaseCollected();
         }
 
         // One thread's turn in a slice: it resumes if its wait is over.
@@ -871,16 +880,55 @@ namespace C3Scripting
         public void Stop() => EndThreads();
 #endif
 
-        // Pushes an object: a table of its handle, with its kind's methods.
+        // Pushes an object: a userdata of its handle, with its kind's methods.
         public void PushObject(IntPtr stack, C3ScriptObject value)
         {
-            C3Luau.CheckStack(stack, 4);
-            C3Luau.CreateTable(stack, 0, 1);
-            C3Luau.PushNumber(stack, value.Handle);
-            C3Luau.SetField(stack, -2, C3Luau.Key("handle"));
-            if (!kinds.TryGetValue(value.Kind, out int metatable)) throw new InvalidOperationException($"No object kind is named {value.Kind}.");
-            C3Luau.PushReference(stack, metatable);
+            if (!kinds.TryGetValue(value.Kind, out (int Metatable, int Number) kind)) throw new InvalidOperationException($"No object kind is named {value.Kind}.");
+            C3Luau.CheckStack(stack, 2);
+            C3Luau.PushObject(stack, kind.Number, value.Handle);
+            C3Luau.PushReference(stack, kind.Metatable);
             C3Luau.SetMetatable(stack, -2);
+        }
+
+        // The handle of the object of kind at index: a method's self, or an
+        // object passed along.
+        public long Handle(IntPtr stack, int index, string kind, string call)
+        {
+            long handle = kinds.TryGetValue(kind, out (int Metatable, int Number) known) ? C3Luau.ToObject(stack, index, known.Number) : 0;
+            return handle != 0 ? handle : throw new C3LuaException($"{call} takes a {kind} as its argument {index}.");
+        }
+
+        public long? NullableHandle(IntPtr stack, int index, string kind, string call) =>
+            C3Luau.Type(stack, index) == C3Luau.Nil ? null : Handle(stack, index, kind, call);
+
+        // What frees an object of kind once its scripts have dropped it.
+        public void Releases(string kind, Action<long> release)
+        {
+            if (!kinds.TryGetValue(kind, out (int Metatable, int Number) known)) throw new InvalidOperationException($"No object kind is named {kind}.");
+            releases[known.Number] = release;
+        }
+
+        // Runs the collector as far as bytes of Luau memory would: what an
+        // object holds outside the state, which the collector cannot see.
+        public void Owe(long bytes)
+        {
+            if (!disposed) C3Luau.Step(lua.Stack, (int)Math.Min(bytes >> 10, int.MaxValue));
+        }
+
+        // Releases the objects the collector freed since the last time. The
+        // collector only notes them, as it runs inside any allocation; this
+        // runs where the releases may touch what they hold.
+        public void ReleaseCollected()
+        {
+            if (disposed) return;
+            int count;
+            do
+            {
+                count = C3Luau.Collected(lua.Stack, collected);
+                for (int index = 0; index < count; index++)
+                    if (collected[index].Kind >= 0 && collected[index].Kind < releases.Count)
+                        releases[collected[index].Kind]?.Invoke(collected[index].Key);
+            } while (count == collected.Length);
         }
 
         // Pushes a row set with its accessors (host/gen/rows.g.luau).

@@ -118,7 +118,15 @@ namespace C3UI.Screens.Menu
 
                 Mode = ModeOf(meta.players);
                 Players = meta.players.Length > 0 ? meta.players.Length.ToString(CultureInfo.InvariantCulture) : string.Empty;
-                GameTime = GameTimeOf(listing.Duration);
+                // An undecided match shows the game time Continue starts at,
+                // not the replay's length, which runs on past a save the match
+                // moved away from; a decided one, which takes no autosave as
+                // it ends, its whole length.
+                bool undecided = meta.players.Length == 0 ||
+                    meta.players.Any(player => player.result == C3PlayerResult.Playing);
+                GameTime = GameTimeOf(undecided && listing.Latest is { } latest
+                    ? TimeSpan.FromSeconds(latest.GameSeconds)
+                    : listing.Duration);
             }
 
             public Entry(C3MapFileEntry map, string? title = null, string campaign = "")
@@ -401,7 +409,8 @@ namespace C3UI.Screens.Menu
             this.text = text;
             this.mode = mode;
             this.savingMaps = savingMaps;
-            name = "load-game";
+            // A screen's id: Campaign and Load Game are one screen to the code.
+            name = mode == C3LoadGameMode.Missions ? "campaigns" : "load-game";
             AddToClassList("c3-load-game");
             styleSheets.Add(Resources.Load<StyleSheet>("C3LoadGameScreen")
                 ?? throw new InvalidOperationException("C3LoadGameScreen.uss is missing."));
@@ -642,6 +651,8 @@ namespace C3UI.Screens.Menu
         public C3Button LoadButton { get; }
         public C3ConfirmDialog? Confirmation => confirmation;
         public string? SelectedPath => selected?.Path;
+        // The selected row's Game time column.
+        public string? SelectedGameTime => selected?.GameTime;
         // What Open folder shows: the selected file in its own folder (a
         // room's file is on its server), else the folder of the kind shown.
         internal (string Folder, string? File) OpenFolderTarget => selected is { Room: false } entry
@@ -677,6 +688,11 @@ namespace C3UI.Screens.Menu
         public event Action<string, ulong?>? RoomContinueRequested;
         // A match file whose statistics to show.
         public event Action<string>? StatisticsRequested;
+        // Off over a running match, whose content a file's statistics would replace.
+        public bool OffersStatistics { get; set; } = true;
+        // The file the match under the screen plays from, which stays
+        // undeleted while it reads it.
+        public string? HeldPath { get; set; }
         public event Action? BackRequested;
 
         public void Localize() =>
@@ -945,12 +961,15 @@ namespace C3UI.Screens.Menu
         private bool Deletable(Entry? entry) =>
             !picking && entry is { Room: false } && (entry.SavedMap != null || entry.Listing != null);
 
+        private bool Held(Entry? entry) => entry != null && HeldPath != null && string.Equals(
+            System.IO.Path.GetFullPath(entry.Path), System.IO.Path.GetFullPath(HeldPath), StringComparison.OrdinalIgnoreCase);
+
         private void ShowActions(Entry? entry)
         {
             C3MatchListing? listing = entry?.Listing;
             bool free = listing is not { InProgress: true };
             DeleteButton.style.display = Shown(Deletable(entry));
-            DeleteButton.SetEnabled(Deletable(entry) && free);
+            DeleteButton.SetEnabled(Deletable(entry) && free && !Held(entry));
             WatchButton.style.display = Shown(mode == C3LoadGameMode.Load && listing is { Problem: null, CanWatch: true });
             WatchButton.SetEnabled(free);
             ContinueButton.style.display = Shown(Continuable(listing));
@@ -1338,7 +1357,7 @@ namespace C3UI.Screens.Menu
             C3MatchListing? listing = entry?.Listing;
             bool usable = listing is { Problem: null };
             bool loading = mode == C3LoadGameMode.Load;
-            StatisticsButton.style.display = Shown(loading && usable && listing!.Meta.players.Any(player => player.statistics));
+            StatisticsButton.style.display = Shown(OffersStatistics && loading && usable && listing!.Meta.players.Any(player => player.statistics));
             ShowActions(entry);
             LoadButton.style.display = Shown(entry != null && (editing || missionsOnly || (loading || picking) && listing == null));
             if (editing) LoadButton.SetCaptionKey("ui.load_game.edit", "Edit");
@@ -1970,7 +1989,8 @@ namespace C3UI.Screens.Menu
 
         private void ConfirmDelete()
         {
-            if (selected is not { } entry || !Deletable(entry) || entry.Listing is { InProgress: true } || confirmation != null) return;
+            if (selected is not { } entry || !Deletable(entry) || entry.Listing is { InProgress: true } || Held(entry) ||
+                confirmation != null) return;
             confirmation = new C3ConfirmDialog("@loadgame.deletegameapproveheader", "@loadgame.deletesaveapprove",
                 "@btn.approve.yes", "@btn.approve.no");
             bool deleting = false;

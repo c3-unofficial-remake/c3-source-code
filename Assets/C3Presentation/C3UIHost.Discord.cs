@@ -41,8 +41,9 @@ namespace C3Presentation
 
         private void StartDiscord()
         {
-            // A test's or the Director's host over another session shows nothing.
-            if (!ownsSession) return;
+            // A test's or the Director's host over another session shows
+            // nothing, nor does a recording, whatever its settings say.
+            if (!ownsSession || process.Config.Dev.Record.Length > 0) return;
             discord = new C3DiscordPresence(process);
             discord.Start();
         }

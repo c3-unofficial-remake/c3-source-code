@@ -42,10 +42,12 @@ namespace C3Scripting
     // What a client runtime reaches of its match's presentation, each null
     // while there is none: the camera rig, the HUD, the controller that
     // turns the player's pointer and keys into orders, the camera the
-    // pointer looks through, and, for a test, where its captures go.
+    // pointer looks through, the replay or spectator controls, and, for a
+    // test, where its captures go.
     internal sealed class C3ClientView
     {
         public Func<C3TerrainCameraController?> Rig = () => null;
+        public Func<C3SpectatorControlsPresenter?> Spectator = () => null;
         public Func<UnitControlView?> Hud = () => null;
         public Func<C3FormationCommandController?> Orders = () => null;
         public Func<Camera?> Screen = () => null;
@@ -113,7 +115,7 @@ namespace C3Scripting
                 var driver = new GameObject("C3 Client Scripts");
                 UnityEngine.Object.DontDestroyOnLoad(driver);
                 scripts.frames = driver.AddComponent<C3ScriptFrames>();
-                scripts.frames.Tick = host.Tick;
+                scripts.frames.Tick = scripts.Frame;
             }
             catch
             {
@@ -151,6 +153,15 @@ namespace C3Scripting
             clocks = entities.CreateEntityQuery(ComponentType.ReadOnly<C3ReplicaClock>());
         }
 
+        // The reach of a scenario or a test over the player's camera,
+        // screen, interface and input. An addon's runtime (Create) has none of
+        // it: a room's host ships its common addons to every joiner, whose
+        // client entries run there.
+        private void Staged(string name)
+        {
+            if (owned) throw new C3LuaException($"client.{name} belongs to a scenario; an addon's runtime cannot use it.");
+        }
+
         // A line the chat's /exec runs (C3ScriptHost.Execute).
         public void Execute(string line, Action<string> answer, Action<string> fail) =>
             host!.Execute("chat", line, userScripts, answer, fail);
@@ -160,6 +171,9 @@ namespace C3Scripting
             : throw new C3LuaException("The match's client is gone.");
 
         private EntityManager Entities => Client.World.EntityManager;
+
+        // The client session these modules serve, if any.
+        internal C3ClientSession? Serving => client is { State: not WorldSessionState.Disposed } session ? session : null;
 
         // The world of the client these modules serve, for the test runner.
         internal World ServedWorld => Client.World;
@@ -271,7 +285,7 @@ namespace C3Scripting
             return answer;
         }
 
-        private NativeList<Entity> Own(int set)
+        private NativeList<Entity> Own(long set)
         {
             (World world, NativeList<Entity> members) = sets!.Members(set);
             return world == Client.World ? members : throw new C3LuaException("The client takes a set of the client's.");
@@ -318,7 +332,11 @@ namespace C3Scripting
             C3TerrainCameraController controller = Camera;
             C3GroundProjection ground = controller.Ground ?? throw new C3LuaException("This match's camera has no ground.");
             var at = new Vector3(point.x, ground.Height(point.x, point.y), point.y);
+            // A script's own move goes, even while it holds the camera.
+            bool held = controller.Scripted;
+            controller.Scripted = false;
             controller.CenterOnWorldPoint(at, ground.Heightmap.Width, ground.Heightmap.Height);
+            controller.Scripted = held;
         }
 
         // A command as the local player, through the player's command path:
@@ -397,6 +415,9 @@ namespace C3Scripting
         public void Dispose()
         {
             if (frames != null) UnityEngine.Object.Destroy(frames.gameObject);
+            ReleaseScreen();
+            cursors?.Dispose();
+            cursors = null;
             input?.Dispose();
             input = null;
             if (owned)

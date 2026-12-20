@@ -23,6 +23,9 @@ namespace C3World
         // and the environment rules leave it alone.
         internal bool Authoring;
 
+        // A staged match can repeat the wind and storm over the same map.
+        internal uint? WeatherSeed;
+
         internal int Revision { get; private set; }
         internal bool TerrainModified { get; private set; }
         internal event Action<bool>? Edited;

@@ -74,47 +74,88 @@ namespace C3Scripting
     // The entity sets one runtime holds: every set is
     // a handle with the world its members live in, one Set kind whatever
     // the world. The server's are over the authoritative world, a client's
-    // over its replica, fogged.
+    // over its replica, fogged. A set lives until its script frees it or
+    // drops it: the runtime releases what the collector freed before it
+    // makes the next set and after each slice.
     [C3ScriptGlobal("sets")]
     internal sealed partial class C3ScriptSets : IDisposable
     {
         private readonly C3EntitySetStore store = new();
-        private readonly List<(World? World, Func<C3SetSight>? Sight)> worlds = new() { default };
+        private readonly Dictionary<long, (World World, Func<C3SetSight>? Sight)> worlds = new();
         private readonly C3ScriptRows<C3ScriptUnitRow> units = new();
         private C3ScriptHost? host;
 
         // The runtime whose scripts get the sets' objects.
-        internal void Attach(C3ScriptHost runtime) => host = runtime;
+        internal void Attach(C3ScriptHost runtime)
+        {
+            host = runtime;
+            runtime.Releases("Set", Free);
+        }
+
+        // How many sets are live, after releasing those the scripts dropped.
+        internal int Live
+        {
+            get
+            {
+                host?.ReleaseCollected();
+                return store.Count;
+            }
+        }
+
+        // The bytes the live sets' members take.
+        internal long Bytes => store.AllBytes();
+
+        // A set made or grown: the collector cannot see its members, so
+        // they pace it as Luau memory would.
+        private void Owe(long bytes)
+        {
+            if (bytes > 0) host?.Owe(bytes);
+        }
+
+        private long Make(World world, Func<C3SetSight>? sight)
+        {
+            host?.ReleaseCollected();
+            long set = store.Make();
+            worlds[set] = (world, sight);
+            return set;
+        }
 
         // A new set of every object in world that passes filter, as sight lets it.
         public C3ScriptObject Query(World world, EntityQuery living, C3ScriptSetFilter? filter, Func<C3SetSight>? sight)
         {
-            int set = store.Make();
-            while (worlds.Count <= set) worlds.Add(default);
-            worlds[set] = (world, sight);
-            world.EntityManager.CompleteAllTrackedJobs();
-            using (NativeArray<Entity> all = living.ToEntityArray(Allocator.TempJob)) store.Assign(set, all);
-            Narrow(set, filter ?? new C3ScriptSetFilter());
+            long set = Make(world, sight);
+            try
+            {
+                world.EntityManager.CompleteAllTrackedJobs();
+                using (NativeArray<Entity> all = living.ToEntityArray(Allocator.TempJob)) store.Assign(set, all);
+                Narrow(set, filter ?? new C3ScriptSetFilter());
+            }
+            catch
+            {
+                // No script holds it yet: nothing else would free it.
+                Free(set);
+                throw;
+            }
+            Owe(store.Bytes(set));
             return new C3ScriptObject("Set", set);
         }
 
         // A new set of these members of world, as a unit plan found them.
         public C3ScriptObject Of(World world, NativeArray<Entity> members, Func<C3SetSight>? sight)
         {
-            int set = store.Make();
-            while (worlds.Count <= set) worlds.Add(default);
-            worlds[set] = (world, sight);
+            long set = Make(world, sight);
             store.Assign(set, members);
+            Owe(store.Bytes(set));
             return new C3ScriptObject("Set", set);
         }
 
-        private World WorldOf(int set) =>
-            worlds[set].World is { IsCreated: true } world && store[set].IsCreated
+        private World WorldOf(long set) =>
+            store[set].IsCreated && worlds[set].World is { IsCreated: true } world
                 ? world
                 : throw new C3LuaException("The set's world is gone.");
 
         // The set's world and members, for a command that names them.
-        public (World World, NativeList<Entity> Members) Members(int set) => (WorldOf(set), store[set]);
+        public (World World, NativeList<Entity> Members) Members(long set) => (WorldOf(set), store[set]);
 
         // The world entity IDs of the members that still exist.
         public static ulong[] Ids(EntityManager entities, NativeList<Entity> members)
@@ -128,65 +169,73 @@ namespace C3Scripting
 
         // Keeps the set's members that still live and pass the filter.
         [C3ScriptMethod("Set", "filter")]
-        private void Filter(int set, C3ScriptSetFilter filter) => Narrow(set, filter);
+        private void Filter(long set, C3ScriptSetFilter filter) => Narrow(set, filter);
 
-        private void Narrow(int set, C3ScriptSetFilter filter)
+        private void Narrow(long set, C3ScriptSetFilter filter)
         {
             World world = WorldOf(set);
             world.EntityManager.CompleteAllTrackedJobs();
             using EntityQuery catalogs = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<C3NationUnitCatalogReference>());
             world.GetOrCreateSystemManaged<C3SetFilterSystem>().Filter(store[set], C3SetFilter.Of(filter),
                 worlds[set].Sight?.Invoke() ?? default, catalogs.GetSingleton<C3NationUnitCatalogReference>().Blob);
-            if (filter.Ids is not { } ids) return;
-            var kept = new HashSet<ulong>();
-            foreach (double id in ids) kept.Add((ulong)id);
-            EntityManager entities = world.EntityManager;
-            NativeList<Entity> members = store[set];
-            for (int index = members.Length - 1; index >= 0; index--)
-                if (!entities.HasComponent<WorldEntityIdentity>(members[index]) ||
-                    !kept.Contains(entities.GetComponentData<WorldEntityIdentity>(members[index]).Id.Value))
-                    members.RemoveAt(index);
+            if (filter.Ids is { } ids)
+            {
+                var kept = new HashSet<ulong>();
+                foreach (double id in ids) kept.Add((ulong)id);
+                EntityManager entities = world.EntityManager;
+                NativeList<Entity> members = store[set];
+                for (int index = members.Length - 1; index >= 0; index--)
+                    if (!entities.HasComponent<WorldEntityIdentity>(members[index]) ||
+                        !kept.Contains(entities.GetComponentData<WorldEntityIdentity>(members[index]).Id.Value))
+                        members.RemoveAt(index);
+            }
+            // A query starts from every living object: what the filter drops
+            // would otherwise stay allocated for as long as the set lives.
+            store.Trim(set);
         }
 
         [C3ScriptMethod("Set", "copy", Returns = "Set")]
-        private C3ScriptObject Copy(int set)
+        private C3ScriptObject Copy(long set)
         {
             WorldOf(set);
-            int copy = store.Make();
-            while (worlds.Count <= copy) worlds.Add(default);
-            worlds[copy] = worlds[set];
+            long copy = Make(worlds[set].World, worlds[set].Sight);
             store.Combine(copy, set, C3SetOperation.Assign);
+            Owe(store.Bytes(copy));
             return new C3ScriptObject("Set", copy);
         }
 
         [C3ScriptMethod("Set", "add")]
-        private void Add(int set, C3ScriptHandle other) => Combine(set, other.Value, C3SetOperation.Add);
+        private void Add(long set, C3ScriptHandle other) => Combine(set, other.Value, C3SetOperation.Add);
 
         [C3ScriptMethod("Set", "remove")]
-        private void Remove(int set, C3ScriptHandle other) => Combine(set, other.Value, C3SetOperation.Remove);
+        private void Remove(long set, C3ScriptHandle other) => Combine(set, other.Value, C3SetOperation.Remove);
 
         [C3ScriptMethod("Set", "intersect")]
-        private void Intersect(int set, C3ScriptHandle other) => Combine(set, other.Value, C3SetOperation.Intersect);
+        private void Intersect(long set, C3ScriptHandle other) => Combine(set, other.Value, C3SetOperation.Intersect);
 
-        private void Combine(int set, int other, C3SetOperation operation)
+        private void Combine(long set, long other, C3SetOperation operation)
         {
             if (WorldOf(set) != WorldOf(other)) throw new C3LuaException("The sets are of different worlds: a server's and a client's.");
+            long before = store.Bytes(set);
             store.Combine(set, other, operation);
+            Owe(store.Bytes(set) - before);
         }
 
         [C3ScriptMethod("Set", "count")]
-        private int Count(int set) => store[set].Length;
+        private int Count(long set) => store[set].Length;
 
+        // Frees the set now, before the collector would; a freed set's
+        // methods raise, and freeing it again does nothing.
         [C3ScriptMethod("Set", "free")]
-        private void Free(int set)
+        private void Free(long set)
         {
             store.Free(set);
-            if (set > 0 && set < worlds.Count) worlds[set] = default;
+            worlds.Remove(set);
         }
 
         // The members as rows, in the set's order; a member gone is left out.
         [C3ScriptMethod("Set", "rows")]
-        private C3ScriptRows<C3ScriptUnitRow> Rows(int set)
+        private C3ScriptRows<C3ScriptUnitRow> Rows(long set)
         {
             EntityManager entities = WorldOf(set).EntityManager;
             entities.CompleteAllTrackedJobs();

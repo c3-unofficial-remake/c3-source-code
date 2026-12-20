@@ -28,16 +28,19 @@ namespace C3Runtime
             private readonly C3LoadProgress? progress;
             private readonly string phase;
             private readonly long started;
+            private readonly C3HangWatchdog.Expected expected;
 
             internal Scope(C3LoadProgress? progress, string phase)
             {
                 this.progress = progress;
                 this.phase = phase;
                 started = Stopwatch.GetTimestamp();
+                expected = C3HangWatchdog.Expect("load " + phase);
             }
 
             public void Dispose()
             {
+                expected.Dispose();
                 double milliseconds = (Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency;
                 progress?.Finish(phase, milliseconds);
                 if (milliseconds >= LoggedMilliseconds)

@@ -102,7 +102,7 @@ namespace C3Gameplay
 
         protected override void OnDestroy()
         {
-            index.Clear();
+            index.Dispose();
             entitiesById.Dispose();
             gatherCells.Dispose();
         }
@@ -198,58 +198,64 @@ namespace C3Gameplay
         }
     }
 
-    internal sealed class C3SurfaceResourceIndex
+    // A whole map's scenery is indexed (a colossal map holds about 176k
+    // pieces), and a mill sowing fields or any other resource created or
+    // removed outside Remove rebuilds it: the rebuild reads chunks in Burst.
+    internal sealed class C3SurfaceResourceIndex : IDisposable
     {
         private const float CellSize = 4f;
-        private readonly Dictionary<long, List<Entity>> cells = new();
-        private readonly Dictionary<ulong, Entity> entitiesById = new();
+        private NativeParallelMultiHashMap<long, Entity> cells;
+        private NativeParallelHashMap<ulong, Entity> entitiesById;
 
-        public void Clear()
+        public void Dispose()
         {
-            cells.Clear();
-            entitiesById.Clear();
+            if (cells.IsCreated) cells.Dispose();
+            if (entitiesById.IsCreated) entitiesById.Dispose();
         }
 
         public void Rebuild(EntityManager entityManager, EntityQuery query)
         {
-            Clear();
-            using NativeArray<Entity> entities = query.ToEntityArray(
-                Allocator.Temp);
-            foreach (Entity entity in entities)
+            query.CompleteDependency();
+            int count = query.CalculateEntityCount();
+            if (!cells.IsCreated)
             {
-                ulong id = entityManager.GetComponentData<WorldEntityIdentity>(
-                    entity).Id.Value;
-                float2 position = entityManager.GetComponentData<LocalTransform>(
-                    entity).Position.xz;
-                entitiesById.Add(id, entity);
-                long key = CellKey(Cell(position));
-                if (!cells.TryGetValue(key, out List<Entity> cell))
-                {
-                    cell = new List<Entity>();
-                    cells.Add(key, cell);
-                }
-
-                cell.Add(entity);
+                cells = new NativeParallelMultiHashMap<long, Entity>(math.max(count, 1), Allocator.Persistent);
+                entitiesById = new NativeParallelHashMap<ulong, Entity>(math.max(count, 1), Allocator.Persistent);
             }
+
+            cells.Clear();
+            entitiesById.Clear();
+            cells.Capacity = math.max(cells.Capacity, count);
+            entitiesById.Capacity = math.max(entitiesById.Capacity, count);
+            new Fill
+            {
+                Entities = entityManager.GetEntityTypeHandle(),
+                Identities = entityManager.GetComponentTypeHandle<WorldEntityIdentity>(true),
+                Transforms = entityManager.GetComponentTypeHandle<LocalTransform>(true),
+                Cells = cells,
+                EntitiesById = entitiesById
+            }.Run(query);
         }
 
-        public bool TryGet(ulong entityId, out Entity entity) =>
-            entitiesById.TryGetValue(entityId, out entity);
+        public bool TryGet(ulong entityId, out Entity entity)
+        {
+            entity = Entity.Null;
+            return entitiesById.IsCreated && entitiesById.TryGetValue(entityId, out entity);
+        }
 
         public void Remove(Entity entity, ulong entityId, float2 position)
         {
+            if (!cells.IsCreated) return;
             entitiesById.Remove(entityId);
             long key = CellKey(Cell(position));
-            if (!cells.TryGetValue(key, out List<Entity> cell))
-            {
+            if (!cells.TryGetFirstValue(key, out Entity indexed, out NativeParallelMultiHashMapIterator<long> iterator))
                 return;
-            }
-
-            cell.Remove(entity);
-            if (cell.Count == 0)
+            do
             {
-                cells.Remove(key);
-            }
+                if (indexed != entity) continue;
+                cells.Remove(iterator);
+                return;
+            } while (cells.TryGetNextValue(out indexed, ref iterator));
         }
 
         public void CollectCircle(
@@ -266,6 +272,7 @@ namespace C3Gameplay
             float2 maximum,
             HashSet<Entity> result)
         {
+            if (!cells.IsCreated) return;
             int2 minimumCell = Cell(minimum);
             int2 maximumCell = Cell(maximum);
             for (int row = minimumCell.y; row <= maximumCell.y; row++)
@@ -274,17 +281,16 @@ namespace C3Gameplay
                      column <= maximumCell.x;
                      column++)
                 {
-                    if (!cells.TryGetValue(
-                            CellKey(new int2(column, row)),
-                            out List<Entity> cell))
+                    if (!cells.TryGetFirstValue(CellKey(new int2(column, row)), out Entity entity,
+                            out NativeParallelMultiHashMapIterator<long> iterator))
                     {
                         continue;
                     }
 
-                    foreach (Entity entity in cell)
+                    do
                     {
                         result.Add(entity);
-                    }
+                    } while (cells.TryGetNextValue(out entity, ref iterator));
                 }
             }
         }
@@ -294,6 +300,30 @@ namespace C3Gameplay
 
         private static long CellKey(int2 cell) =>
             ((long)cell.x << 32) ^ (uint)cell.y;
+
+        [BurstCompile]
+        private struct Fill : IJobChunk
+        {
+            [ReadOnly] public EntityTypeHandle Entities;
+            [ReadOnly] public ComponentTypeHandle<WorldEntityIdentity> Identities;
+            [ReadOnly] public ComponentTypeHandle<LocalTransform> Transforms;
+            public NativeParallelMultiHashMap<long, Entity> Cells;
+            public NativeParallelHashMap<ulong, Entity> EntitiesById;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex,
+                bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                NativeArray<Entity> entities = chunk.GetNativeArray(Entities);
+                NativeArray<WorldEntityIdentity> identities = chunk.GetNativeArray(ref Identities);
+                NativeArray<LocalTransform> transforms = chunk.GetNativeArray(ref Transforms);
+                var enumerator = new ChunkEntityEnumerator(useEnabledMask, chunkEnabledMask, chunk.Count);
+                while (enumerator.NextEntityIndex(out int index))
+                {
+                    EntitiesById.Add(identities[index].Id.Value, entities[index]);
+                    Cells.Add(CellKey(Cell(transforms[index].Position.xz)), entities[index]);
+                }
+            }
+        }
     }
 
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]

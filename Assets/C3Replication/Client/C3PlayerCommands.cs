@@ -283,11 +283,16 @@ namespace C3Replication
             WorldEntityId target) =>
             SubmitSquadCommand(entityIds, C3CombatEntityCommandKind.Capture, target, requireTarget: true);
 
+        // Members: the officer's troops and leaders as this client recruited
+        // them, which the squad forms from; none leaves the server to
+        // recruit.
         public PlayerCommandSubmissionResult CreateSquad(WorldEntityId officer, int formationDefinitionId,
-            C3NationUnitId troop)
+            C3NationUnitId troop, IReadOnlyList<WorldEntityId>? members = null)
         {
             if (!isSessionActive()) return PlayerCommandSubmissionResult.SessionInactive;
             if (!officer.IsValid) return PlayerCommandSubmissionResult.InvalidMemberList;
+            members ??= Array.Empty<WorldEntityId>();
+            if (members.Count > C3SquadMembersCodec.MaximumMemberCount) return PlayerCommandSubmissionResult.InvalidMemberList;
             if (formationDefinitionId <= 0 || !world.IsCreated ||
                 !C3WorldCatalogAccess.Get(world.EntityManager).NationUnits.TryGet(troop, out _))
                 return PlayerCommandSubmissionResult.InvalidFormationDefinition;
@@ -297,12 +302,13 @@ namespace C3Replication
             C3WorldCatalogs catalogs = C3WorldCatalogAccess.Get(world.EntityManager);
             return SendCommand(
                 C3NetworkPacketKind.CreateSquadCommand,
-                16,
+                16 + members.Count * 5,
                 (ref C3WireWriter writer) =>
                 {
                     writer.WriteVarUInt64(officer.Value);
                     writer.WriteInt32(formationDefinitionId);
                     C3CatalogWire.WriteObject(ref writer, catalogs, troop);
+                    C3SquadMembersCodec.Write(members, ref writer);
                 });
         }
 

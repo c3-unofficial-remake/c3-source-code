@@ -103,6 +103,8 @@ namespace C3Presentation
         private C3ReplicaBuildingEffectsSystem? buildingEffects;
         private C3BuildingHealthBarSystem? buildingHealthBars;
         private C3ReplicaBuildingDeathEffectsSystem? buildingDeathEffects;
+        private C3LightningSystem? lightning;
+        private C3Audio.C3WeatherSoundSystem? weatherSounds;
         private C3PeaceBorderSystem? peaceBorders;
         private C3ClientFogSystem? fog;
         private C3ReplicaBalloonSystem? balloons;
@@ -266,10 +268,10 @@ namespace C3Presentation
                     C3PrecipitationSystem precipitation = result.precipitation = world.CreateSystemManaged<C3PrecipitationSystem>();
                     precipitation.Configure(terrain.Heightmap, result.environment, process.Settings);
                     group.AddSystemToUpdateList(precipitation);
-                    C3LightningSystem lightning = world.CreateSystemManaged<C3LightningSystem>();
+                    C3LightningSystem lightning = result.lightning = world.CreateSystemManaged<C3LightningSystem>();
                     lightning.Configure(terrain.Heightmap, result.environment, process.Settings);
                     group.AddSystemToUpdateList(lightning);
-                    C3Audio.C3WeatherSoundSystem weatherSounds = world.CreateSystemManaged<C3Audio.C3WeatherSoundSystem>();
+                    C3Audio.C3WeatherSoundSystem weatherSounds = result.weatherSounds = world.CreateSystemManaged<C3Audio.C3WeatherSoundSystem>();
                     weatherSounds.Configure(process.Settings, precipitation, lightning);
                     group.AddSystemToUpdateList(weatherSounds);
                 }
@@ -409,9 +411,20 @@ namespace C3Presentation
                 return false;
             }
 
-            return renderer.PrepareInitialReplicas(
-                bootstrap,
-                maximumMilliseconds);
+            // Replicas bind visible: enabling a big match's render parts
+            // one by one on activation freezes it.
+            renderer.SetPresentationActive(true);
+            return renderer.PrepareInitialReplicas(bootstrap, maximumMilliseconds);
+        }
+
+        // One presentation pass behind the loading screen. The first over
+        // every replica (animations, batches, deposits cutting their ground,
+        // balloons, icons) would otherwise freeze the first shown frame.
+        internal void UpdatePrepared()
+        {
+            if (client == null) throw new ObjectDisposedException(nameof(C3EntitiesGraphicsWorldPresentation));
+            client.World.GetExistingSystemManaged<PresentationSystemGroup>()?.Update();
+            client.World.EntityManager.CompleteAllTrackedJobs();
         }
 
         public void WarmInitialBuilderPanel()
@@ -457,6 +470,8 @@ namespace C3Presentation
             buildingEffects?.SetPresentationActive(true);
             buildingHealthBars?.SetPresentationActive(true);
             buildingDeathEffects?.SetPresentationActive(true);
+            lightning?.SetPresentationActive(true);
+            weatherSounds?.SetPresentationActive(true);
             environment?.Activate(rendering, lensFlare);
         }
 

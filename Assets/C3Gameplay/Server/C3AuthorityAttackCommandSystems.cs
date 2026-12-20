@@ -34,7 +34,8 @@ namespace C3Gameplay
             ulong tick,
             ref C3AuthorityCommandSequence sequence,
             C3CombatEntityCommandKind kind = C3CombatEntityCommandKind.Attack,
-            bool preferLongRange = false)
+            bool preferLongRange = false,
+            C3ReplyAddress reply = default)
         {
             if ((!targetEntityId.IsValid && kind is C3CombatEntityCommandKind.Attack or C3CombatEntityCommandKind.Guard or
                     C3CombatEntityCommandKind.Capture or C3CombatEntityCommandKind.Board) ||
@@ -61,7 +62,9 @@ namespace C3Gameplay
                 },
                 entityIds,
                 id => new C3AttackCommandMember { EntityId = id },
-                "C3 Attack Command");
+                "C3 Attack Command",
+                // A disband answers its sender, who shows it at once.
+                kind == C3CombatEntityCommandKind.DisbandSquad ? reply : default);
             return true;
         }
     }

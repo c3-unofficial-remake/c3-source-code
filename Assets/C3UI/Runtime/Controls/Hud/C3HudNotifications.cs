@@ -24,6 +24,8 @@ namespace C3UI.Controls.Hud
         // follows the last word.
         private readonly List<Label>[] words = new List<Label>[C3NotificationFeedModel.MaximumLines];
         private readonly ulong[] laidOut = new ulong[C3NotificationFeedModel.MaximumLines];
+        // The line each row's data names (LineData), 0 for none.
+        private readonly ulong[] tagged = new ulong[C3NotificationFeedModel.MaximumLines];
         private const float WordSpace = 4;
         private readonly Label[] labels = new Label[C3NotificationFeedModel.MaximumLines];
         private readonly C3HudPlaceMark[] marks = new C3HudPlaceMark[C3NotificationFeedModel.MaximumLines];
@@ -71,6 +73,7 @@ namespace C3UI.Controls.Hud
                 rows[index].RegisterCallback<PointerEnterEvent>(_ => Hover(line, true));
                 rows[index].RegisterCallback<PointerLeaveEvent>(_ => Hover(line, false));
                 rows[index].RegisterCallback<ClickEvent>(evt => OnClick(line, evt));
+                C3UI.Scripting.C3UiCells.Set(rows[index], (button, _, _) => Press(line, button));
                 feed.Add(rows[index]);
             }
             Add(feed);
@@ -116,6 +119,16 @@ namespace C3UI.Controls.Hud
             evt.StopPropagation();
             PlaceClicked?.Invoke(model[line].Place!.Value);
         }
+
+        // A script's press of a line (ui.press), as a click on it.
+        private void Press(int line, int button)
+        {
+            if (button == 0 && TakesClick(line)) PlaceClicked?.Invoke(model[line].Place!.Value);
+        }
+
+        // The data a line's row carries (C3UiData), which a script finds it by
+        // wherever older lines move it.
+        public static string LineData(ulong serial) => "notice:" + serial.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         // Hides the passing notices, such as the hint to open the chat, while
         // the game menu holds the chat open over them; the held lines stay.
@@ -193,6 +206,8 @@ namespace C3UI.Controls.Hud
                 Label label = labels[index];
                 if (index >= model.Count)
                 {
+                    C3UI.Scripting.C3UiData.Set(row, null);
+                    tagged[index] = 0;
                     row.style.display = label.style.display = names[index].style.display =
                         marks[index].style.display = DisplayStyle.None;
                     laidOut[index] = 0;
@@ -202,6 +217,11 @@ namespace C3UI.Controls.Hud
                 }
 
                 ref readonly C3NotificationFeedModel.Line line = ref model[index];
+                if (tagged[index] != line.Serial)
+                {
+                    tagged[index] = line.Serial;
+                    C3UI.Scripting.C3UiData.Set(row, LineData(line.Serial));
+                }
                 if (line.Name == null && !ReferenceEquals(label.text, line.Text)) label.text = line.Text;
                 LayOut(index, line);
                 names[index].style.color = line.NameColour;

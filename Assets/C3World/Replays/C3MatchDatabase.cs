@@ -37,6 +37,12 @@ namespace C3World
         // Connections this process opened, for tests that count file opens.
         internal static int Opened => Volatile.Read(ref opened);
 
+        // How long a statement waits out another connection's lock before it
+        // fails busy: SQLite's busy timeout, or the provider's retries in
+        // whole seconds when it makes them (none below zero, endless at zero).
+        internal long LockWaitMilliseconds => Math.Max(ScalarLong("PRAGMA busy_timeout"),
+            connection.DefaultTimeout switch { < 0 => 0, 0 => long.MaxValue, var seconds => seconds * 1000L });
+
         // The schema of a new file, at SchemaVersion.
         // Blobs and replay value references keep their own layout. A table
         // without payloads and keyed otherwise than by an integer can store

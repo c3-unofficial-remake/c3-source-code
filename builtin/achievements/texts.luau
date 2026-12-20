@@ -13,6 +13,9 @@ local TABLES: { [string]: { [string]: string } } = {
    uk = require "@achievements/locale/uk",
    pl = require "@achievements/locale/pl",
    cs = require "@achievements/locale/cs",
+   de = require "@achievements/locale/de",
+   fr = require "@achievements/locale/fr",
+   ru = require "@achievements/locale/ru",
    tu = require "@achievements/locale/tu",
 }
 

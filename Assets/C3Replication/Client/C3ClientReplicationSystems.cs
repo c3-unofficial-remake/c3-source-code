@@ -10,6 +10,7 @@ using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Profiling;
+using Unity.Transforms;
 using C3World;
 
 namespace C3Replication
@@ -45,6 +46,8 @@ namespace C3Replication
         // carries only the groups that changed.
         private readonly Dictionary<ulong, C3ReplicatedCombatState> receivedCombat = new();
         private readonly List<float2> movementPath = new();
+        private readonly C3ReplicaRecovery recovery = new();
+        private readonly List<ulong> resyncRequest = new();
         private int pendingSnapshotMaterializationIndex;
         private EntityQuery inboundPackets;
         private EntityQuery localPlayers;
@@ -67,6 +70,20 @@ namespace C3Replication
         internal event Action? TimelineRestarted;
         internal event Action<Entity>? ReplicaRespawningInPlace;
         internal string? ProtocolFailure { get; private set; }
+
+        // Production recovers from an invalid record that touches a single
+        // replica (C3ReplicaRecovery); development builds and tests stop on
+        // any, so a bug surfaces.
+        internal bool RelaxedRecords { get; set; } = C3Runtime.C3Build.Kind == C3Runtime.C3BuildKind.Production;
+
+        // False for a replay or delayed stream, which has no server to ask.
+        internal bool CanRequestResync
+        {
+            get => recovery.CanAsk;
+            set => recovery.CanAsk = value;
+        }
+
+        internal C3ReplicaRecovery Recovery => recovery;
 
         // Set by the fog's presentation while it draws fog
         // (C3ClientReplicaStateApplier.KeepsBuildingsOutOfInterest).
@@ -130,6 +147,8 @@ namespace C3Replication
             receivedCombat.Clear();
             ForgetDatagrams();
             stateApplier?.Dispose();
+            batchedKeys.Dispose();
+            batchedPath.Dispose();
             pendingSnapshotMaterializationIndex = 0;
             IsReady = false;
         }
@@ -259,6 +278,24 @@ namespace C3Replication
 
             ReleaseWaitingRecords();
             SendAck();
+            RequestResyncs();
+        }
+
+        private void RequestResyncs()
+        {
+            if (recovery.TakeRequest(World.Time.ElapsedTime, resyncRequest))
+                C3ReplicaResync.Send(EntityManager, resyncRequest);
+        }
+
+        // A record that touches one replica and cannot apply: strict, it
+        // ends the session; relaxed, it is dropped and the replica resyncs.
+        private void DropRecord(ulong entityId, C3ReplicaTracks tracks, string reason)
+        {
+            if (!RelaxedRecords) throw new C3WireFormatException(reason);
+            bool recovers = recovery.Fail(entityId, tracks, reason, World.Time.ElapsedTime, out string? warn);
+            if (warn != null) UnityEngine.Debug.LogWarning(warn);
+            if (!recovers)
+                throw new C3WireFormatException($"Replicas keep failing after every entity was resynced: {reason}");
         }
 
         private static ProfilerMarker[] DecodeMarkersByKind()
@@ -302,7 +339,10 @@ namespace C3Replication
                         continue;
                     }
 
-                    StateApplier.FlushCombatStates(this);
+                    if (record.Kind == C3ReplicaStateRecordKind.UnitActivity && StateApplier.TryQueueActivity(record))
+                        continue;
+
+                    StateApplier.FlushBatches(this);
                     if (editing && record.Kind == C3ReplicaStateRecordKind.Despawn &&
                         pendingStateRecords.TryPeek(out C3TimedReplicaStateRecord next) && next.Tick == timed.Tick &&
                         StateApplier.RetainMovingBalloon(record, next.Record) is var retained && retained != Entity.Null)
@@ -322,7 +362,7 @@ namespace C3Replication
                     }
                 }
 
-                StateApplier.FlushCombatStates(this);
+                StateApplier.FlushBatches(this);
                 // Apply keys in arrival order as soon as queued spawns exist,
                 // before settling or sampling the seek target.
                 ResolvePendingMovementKeys();
@@ -348,11 +388,20 @@ namespace C3Replication
 
         private void ApplySquadResult(ref C3WireReader reader)
         {
+            ulong requestId = reader.ReadVarUInt64();
             ulong officer = reader.ReadVarUInt64();
             byte result = reader.ReadByte();
+            ulong squad = reader.ReadVarUInt64();
+            uint count = reader.ReadVarUInt32();
+            if (count > reader.RemainingBytes) throw new C3WireFormatException("Invalid squad member count.");
+            var members = new List<Entity>((int)count);
+            for (uint index = 0; index < count; index++)
+                if (TryGetReplicaEntity(reader.ReadVarUInt64(), out Entity member)) members.Add(member);
             reader.EnsureComplete();
-            if (officer == 0 || !C3Enums.IsDefined((C3SquadCreationResult)result))
-                throw new C3WireFormatException("Invalid squad creation result.");
+            bool disband = (C3SquadCreationResult)result is C3SquadCreationResult.Disbanded or
+                C3SquadCreationResult.NotDisbanded;
+            if (requestId == 0 || officer == 0 && !disband || !C3Enums.IsDefined((C3SquadCreationResult)result))
+                throw new C3WireFormatException("Invalid squad command result.");
             if (squadResults == Entity.Null || !EntityManager.Exists(squadResults))
             {
                 squadResults = EntityManager.CreateEntity();
@@ -360,7 +409,10 @@ namespace C3Replication
             }
             var results = EntityManager.GetBuffer<C3SquadCommandResult>(squadResults);
             if (results.Length == 128) results.RemoveAt(0);
-            results.Add(new C3SquadCommandResult { OfficerId = officer, Result = (C3SquadCreationResult)result });
+            results.Add(new C3SquadCommandResult
+                { RequestId = requestId, OfficerId = officer, Result = (C3SquadCreationResult)result });
+            World.GetExistingSystemManaged<C3CommandPredictionSystem>()?
+                .SquadAnswered(requestId, (C3SquadCreationResult)result, squad, members);
             SquadResultReceived?.Invoke((C3SquadCreationResult)result);
         }
 
@@ -505,6 +557,8 @@ namespace C3Replication
                 Reason = rejected.Reason,
                 RejectedCount = rejected.RejectedCount
             });
+            World.GetExistingSystemManaged<C3CommandPredictionSystem>()?
+                .SquadRejected(rejected.RequestId, rejected.Reason, rejected.RejectedCount);
         }
 
         // Statistics this viewer may see; a perspective switch or seek drops them.
@@ -668,6 +722,7 @@ namespace C3Replication
             pendingSpawnTicks.Clear();
             pendingMovementKeys.Clear();
             receivedCombat.Clear();
+            recovery.Reset();
             ForgetDatagrams();
             pendingSnapshotMaterializationIndex = 0;
             IsReady = false;
@@ -758,6 +813,8 @@ namespace C3Replication
                 return;
             }
 
+            recovery.Reset();
+
             bool initialSnapshot = state.Phase ==
                 C3ClientReplicationPhase.AwaitingEntitySnapshot &&
                 entitiesById.Count == 0;
@@ -841,7 +898,7 @@ namespace C3Replication
                         $"Replica entity {record.EntityId} is duplicated.");
                 }
 
-                pendingSnapshotRecords.Add(ReceiveCombat(record));
+                if (TryReceiveCombat(ref record)) pendingSnapshotRecords.Add(record);
             }
 
             reader.EnsureComplete();
@@ -980,9 +1037,8 @@ namespace C3Replication
                         pendingSpawnTicks.Add(record.EntityId, (tick, null));
                 }
                 FloorRecords(record, tick);
-                pendingStateRecords.Enqueue(new C3TimedReplicaStateRecord(
-                    tick,
-                    ReceiveCombat(record)));
+                if (TryReceiveCombat(ref record))
+                    pendingStateRecords.Enqueue(new C3TimedReplicaStateRecord(tick, record));
             }
 
             reader.EnsureComplete();
@@ -1003,40 +1059,53 @@ namespace C3Replication
         }
 
         // Completes a combat change over the entity's last record, in the
-        // order the server sent them.
-        private C3ReplicaStateRecord ReceiveCombat(C3ReplicaStateRecord record)
+        // order the server sent them. False for a change that cannot be
+        // completed, which a relaxed client drops (DropRecord).
+        private bool TryReceiveCombat(ref C3ReplicaStateRecord record)
         {
             switch (record.Kind)
             {
                 case C3ReplicaStateRecordKind.Spawn when record.HasCombat:
                     receivedCombat[record.EntityId] = record.Combat;
-                    return record;
+                    return true;
                 case C3ReplicaStateRecordKind.CombatState:
                     C3ReplicatedCombatState combat = record.Combat;
                     if (record.CombatFields != C3CombatFields.All)
                     {
+                        // It builds on a state already dropped.
+                        if (recovery.Waiting && recovery.Awaits(record.EntityId, C3ReplicaTracks.Combat)) return false;
                         if (!receivedCombat.TryGetValue(record.EntityId, out C3ReplicatedCombatState previous))
                         {
-                            throw new C3WireFormatException(
-                                $"A combat change for {record.EntityId} has no previous record.");
+                            DropRecord(record.EntityId, C3ReplicaTracks.Combat, $"A combat change for {record.EntityId} has no previous record.");
+                            return false;
                         }
 
                         combat = C3ReplicatedCombatState.Merge(previous, combat, record.CombatFields);
                         if (!combat.IsValid)
                         {
-                            throw new C3WireFormatException("The replicated combat state is invalid.");
+                            DropRecord(record.EntityId, C3ReplicaTracks.Combat, "The replicated combat state is invalid.");
+                            return false;
                         }
+                    }
+                    else
+                    {
+                        recovery.Recovered(record.EntityId, C3ReplicaTracks.Combat);
                     }
 
                     receivedCombat[record.EntityId] = combat;
-                    return C3ReplicaStateRecord.CombatStateTrack(record.EntityId, combat);
+                    record = C3ReplicaStateRecord.CombatStateTrack(record.EntityId, combat);
+                    return true;
                 case C3ReplicaStateRecordKind.CombatStateRemoved:
+                    receivedCombat.Remove(record.EntityId);
+                    recovery.Recovered(record.EntityId, C3ReplicaTracks.Combat);
+                    return true;
                 case C3ReplicaStateRecordKind.Despawn:
                 case C3ReplicaStateRecordKind.LeaveInterest:
                     receivedCombat.Remove(record.EntityId);
-                    return record;
+                    recovery.Forget(record.EntityId);
+                    return true;
                 default:
-                    return record;
+                    return true;
             }
         }
 
@@ -1060,6 +1129,10 @@ namespace C3Replication
                     "The movement frame header is invalid.");
             }
 
+            // The frame's keys go into the replicas in one Burst pass: an order
+            // gives thousands of units a new path in the same tick.
+            batchedKeys.Clear();
+            batchedPath.Clear();
             for (uint index = 0; index < count; index++)
             {
                 ulong entityId = reader.ReadVarUInt64();
@@ -1070,13 +1143,54 @@ namespace C3Replication
 
                 movementPath.Clear();
                 C3MovementKey key = C3MovementKey.Unmarshal(ref reader, tick, movementPath);
-                if (!TryAddMovementKey(entityId, key, movementPath))
+                // A replica that dropped a key waits for one that stands on
+                // its own.
+                if (recovery.Waiting && recovery.Awaits(entityId, C3ReplicaTracks.Movement) &&
+                    !key.Has(C3MovementKeyFlags.NewPath)) continue;
+                if (!TryFindMovementKeyEntity(entityId, key, out Entity entity))
                 {
                     pendingMovementKeys.Add(new PendingMovementKey(entityId, key, movementPath.ToArray()));
+                    continue;
                 }
+
+                batchedKeys.Add(new BatchedMovementKey
+                {
+                    EntityId = entityId, Entity = entity, Key = key, PathStart = batchedPath.Length,
+                    PathCount = movementPath.Count
+                });
+                foreach (float2 point in movementPath) batchedPath.Add(point);
             }
 
             reader.EnsureComplete();
+            if (batchedKeys.Length != 0)
+            {
+                using var failed = new NativeList<int>(Allocator.TempJob);
+                using var newPaths = new NativeList<int>(Allocator.TempJob);
+                EntityManager.CompleteDependencyBeforeRW<C3MovementKeyElement>();
+                EntityManager.CompleteDependencyBeforeRW<C3MovementPathPoint>();
+                EntityManager.CompleteDependencyBeforeRW<C3MovementSamplingActive>();
+                EntityManager.CompleteDependencyBeforeRO<C3UnitLocomotion>();
+                EntityManager.CompleteDependencyBeforeRO<LocalTransform>();
+                new AddMovementKeysJob
+                {
+                    Keys = batchedKeys.AsArray(),
+                    Path = batchedPath.AsArray(),
+                    KeyBuffers = GetBufferLookup<C3MovementKeyElement>(),
+                    PathBuffers = GetBufferLookup<C3MovementPathPoint>(),
+                    Locomotions = GetComponentLookup<C3UnitLocomotion>(true),
+                    Transforms = GetComponentLookup<LocalTransform>(true),
+                    Sampling = GetComponentLookup<C3MovementSamplingActive>(),
+                    Failed = failed,
+                    NewPaths = newPaths
+                }.Run();
+                if (recovery.Waiting)
+                {
+                    foreach (int index in newPaths) recovery.Recovered(batchedKeys[index].EntityId, C3ReplicaTracks.Movement);
+                }
+
+                foreach (int index in failed)
+                    DropRecord(batchedKeys[index].EntityId, C3ReplicaTracks.Movement, MovementKeyPastPath);
+            }
             // A tick's movement frame follows its state frame: the server
             // completed the tick.
             if (state.Phase == C3ClientReplicationPhase.Active && batchIndex + 1 == batchCount)
@@ -1085,12 +1199,84 @@ namespace C3Replication
             }
         }
 
+        // TryAddMovementKey's first half: where a key would go now, if anywhere.
+        private bool TryFindMovementKeyEntity(ulong entityId, C3MovementKey key, out Entity entity)
+        {
+            entity = Entity.Null;
+            if (pendingSpawnTicks.TryGetValue(entityId, out var spawns) && spawns.First <= key.Tick)
+                return false;
+            return entitiesById.TryGetValue(entityId, out entity) && EntityManager.Exists(entity);
+        }
+
+        private const string MovementKeyPastPath = "The movement key cursor is past its path.";
+
+        private struct BatchedMovementKey
+        {
+            public ulong EntityId;
+            public Entity Entity;
+            public C3MovementKey Key;
+            public int PathStart;
+            public int PathCount;
+        }
+
+        private NativeList<BatchedMovementKey> batchedKeys = new(256, Allocator.Persistent);
+        private NativeList<float2> batchedPath = new(1024, Allocator.Persistent);
+
+        private struct LookupWalker : C3ClientMovement.IWalker
+        {
+            public ComponentLookup<C3UnitLocomotion> Locomotions;
+            public ComponentLookup<LocalTransform> Transforms;
+            public Entity Entity;
+            public C3UnitLocomotion Locomotion => Locomotions[Entity];
+            public float Height => Transforms[Entity].Position.y;
+        }
+
+        // TryAddMovementKey's second half for a frame's keys, in their order.
+        [BurstCompile]
+        private struct AddMovementKeysJob : IJob
+        {
+            [ReadOnly] public NativeArray<BatchedMovementKey> Keys;
+            [ReadOnly] public NativeArray<float2> Path;
+            public BufferLookup<C3MovementKeyElement> KeyBuffers;
+            public BufferLookup<C3MovementPathPoint> PathBuffers;
+            [ReadOnly] public ComponentLookup<C3UnitLocomotion> Locomotions;
+            [ReadOnly] public ComponentLookup<LocalTransform> Transforms;
+            public ComponentLookup<C3MovementSamplingActive> Sampling;
+            // The keys past the path they walk, which go no further.
+            public NativeList<int> Failed;
+            // The keys with a new path that went into their buffer.
+            public NativeList<int> NewPaths;
+
+            public void Execute()
+            {
+                for (int index = 0; index < Keys.Length; index++)
+                {
+                    BatchedMovementKey item = Keys[index];
+                    if (!KeyBuffers.HasBuffer(item.Entity)) continue;
+                    var walker = new LookupWalker { Locomotions = Locomotions, Transforms = Transforms, Entity = item.Entity };
+                    if (!C3ClientMovement.AddKey(ref walker, KeyBuffers[item.Entity], PathBuffers[item.Entity], item.Key,
+                            Path.GetSubArray(item.PathStart, item.PathCount), out bool added))
+                    {
+                        Failed.Add(index);
+                        continue;
+                    }
+                    if (!added) continue;
+                    Sampling.SetComponentEnabled(item.Entity, true);
+                    if (item.Key.Has(C3MovementKeyFlags.NewPath)) NewPaths.Add(index);
+                }
+            }
+        }
+
         // A key past the path it walks fails the replica, unless it came in
         // a datagram: it builds on one that was lost, and the server, which
-        // saw the loss, sends an exact key.
+        // saw the loss, sends an exact key. True once the key is placed or
+        // dropped.
         private bool TryAddMovementKey(ulong entityId, C3MovementKey key, IReadOnlyList<float2> path,
             bool datagram = false)
         {
+            bool newPath = key.Has(C3MovementKeyFlags.NewPath);
+            if (recovery.Waiting && recovery.Awaits(entityId, C3ReplicaTracks.Movement) && !newPath) return true;
+
             // A replacement may be waiting on the view tick while the old replica still exists.
             if (pendingSpawnTicks.TryGetValue(entityId, out var spawns) && spawns.First <= key.Tick)
                 return false;
@@ -1100,12 +1286,14 @@ namespace C3Replication
                 return false;
             }
 
-            if (EntityManager.HasBuffer<C3MovementKeyElement>(entity) &&
-                !C3ClientMovement.AddKey(EntityManager, entity, key, path) && !datagram)
+            if (!EntityManager.HasBuffer<C3MovementKeyElement>(entity)) return true;
+            if (!C3ClientMovement.AddKey(EntityManager, entity, key, path, out bool added))
             {
-                throw new C3WireFormatException("The movement key cursor is past its path.");
+                if (!datagram) DropRecord(entityId, C3ReplicaTracks.Movement, MovementKeyPastPath);
+                return true;
             }
 
+            if (newPath && added) recovery.Recovered(entityId, C3ReplicaTracks.Movement);
             return true;
         }
 

@@ -13,9 +13,9 @@ local TABLES: { [string]: { { [string]: string } } } = {
    uk = { require "@interface/locale/uk", require "@interface/locale/botnames/uk" },
    pl = { require "@interface/locale/pl", require "@interface/locale/botnames/pl" },
    cs = { require "@interface/locale/cs", require "@interface/locale/botnames/cs" },
-   de = { require "@interface/locale/de" },
-   fr = { require "@interface/locale/fr" },
-   ru = { require "@interface/locale/ru" },
+   de = { require "@interface/locale/de", require "@interface/locale/botnames/de" },
+   fr = { require "@interface/locale/fr", require "@interface/locale/botnames/fr" },
+   ru = { require "@interface/locale/ru", require "@interface/locale/botnames/ru" },
    tu = { require "@interface/locale/tu", require "@interface/locale/botnames/tu" },
 }
 

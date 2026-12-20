@@ -449,6 +449,24 @@ namespace C3Gameplay
             }
         }
 
+        // A command applied while paused forms or changes squads at once, as
+        // the original does on the order's arrival; holding ground waits for
+        // the match to run.
+        internal void UpdateWhilePaused()
+        {
+            accrue = false;
+            try
+            {
+                Update();
+            }
+            finally
+            {
+                accrue = true;
+            }
+        }
+
+        private bool accrue = true;
+
         protected override void OnUpdate()
         {
             if (!C3WorldCatalogAccess.TryGet(EntityManager, out C3WorldCatalogs? catalogs)) return;
@@ -526,7 +544,8 @@ namespace C3Gameplay
                     AttackingMembers = attackingMembers,
                     Expired = expired,
                     Orders = GetBufferLookup<C3UnitOrder>(true),
-                    HoldDuration = holdDuration
+                    HoldDuration = holdDuration,
+                    Accrue = accrue
                 }.Run();
                 new WriteSquadsJob
                 {
@@ -638,6 +657,7 @@ namespace C3Gameplay
             public NativeList<ulong> Expired;
             [ReadOnly] public BufferLookup<C3UnitOrder> Orders;
             public ulong HoldDuration;
+            public bool Accrue;
 
             public void Execute()
             {
@@ -790,6 +810,7 @@ namespace C3Gameplay
                     if (!Squads.TryGetValue(pair.Key, out SquadStatus held) || !held.MaintainHold)
                         Expired.Add(pair.Key);
                 foreach (ulong id in Expired) HoldProgress.Remove(id);
+                if (!Accrue) return;
                 foreach (var pair in Squads)
                 {
                     // Hold accrues only while the squad is not aggressive.

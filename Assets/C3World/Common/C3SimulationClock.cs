@@ -55,10 +55,20 @@ namespace C3World
         // real time.
         public C3FixedRateManager? Stepper { get; set; }
 
+        // UpdateWorldTimeSystem's first frame takes its delta back before
+        // adding it: the world's time stands still while its delta reads the
+        // frame's, and scaling that delta would move a fresh or restored
+        // world's match time off where it starts.
+        private bool starting;
+
+        protected override void OnStartRunning() => starting = true;
+
         protected override void OnUpdate()
         {
             C3MatchTime time = SystemAPI.GetSingleton<C3MatchTime>();
             RefRW<C3MatchElapsedTime> elapsedTime = SystemAPI.GetSingletonRW<C3MatchElapsedTime>();
+            bool first = starting;
+            starting = false;
             if (time.IsPaused != 0)
             {
                 World.SetTime(new TimeData(elapsedTime.ValueRO.ElapsedTime, 0f));
@@ -68,9 +78,9 @@ namespace C3World
             // UpdateWorldTimeSystem advanced world time by the real frame
             // delta (capped by MaximumDeltaTime); scale that step, within the
             // same cap.
-            float realDelta = World.Time.DeltaTime;
+            float realDelta = first ? 0f : World.Time.DeltaTime;
             float delta = math.min(realDelta * time.Speed, World.MaximumDeltaTime);
-            double elapsed = World.Time.ElapsedTime - realDelta + delta;
+            double elapsed = first ? elapsedTime.ValueRO.ElapsedTime : World.Time.ElapsedTime - realDelta + delta;
             if (Stepper is { } stepper)
             {
                 // From the kept time: adding and taking back the frame's

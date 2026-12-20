@@ -127,14 +127,16 @@ namespace C3Gameplay
                 MaximumHitPoints = value.MaximumHitPoints,
                 CurrentShield = value.CurrentShield
             });
-            entityManager.SetComponentData(entity, new C3LifeState
+            var life = new C3LifeState
             {
                 Kind = value.LifeKind,
                 DeathTick = value.DeathTick,
                 DespawnTick = value.DespawnTick,
                 CorpseSeed = value.CorpseSeed,
                 DeathWeapon = value.DeathWeapon
-            });
+            };
+            if (!SameLife(entityManager.GetComponentData<C3LifeState>(entity), life))
+                entityManager.SetComponentData(entity, life);
             entityManager.SetComponentData(entity, C3ReplicaCombat.Of(value));
             // A replay seek keeps a replica's selectability for its new spawn.
             if (LosesSelectionAndCollision(value.LifeKind) &&
@@ -375,9 +377,12 @@ namespace C3Gameplay
 
         public void ApplyLife(Entity entity, C3LifeState life)
         {
-            bool died = entityManager.HasComponent<C3LifeState>(entity) &&
-                entityManager.GetComponentData<C3LifeState>(entity).IsAlive && !life.IsAlive;
-            SetOrAddComponent(entity, life);
+            bool had = entityManager.HasComponent<C3LifeState>(entity);
+            C3LifeState previous = had ? entityManager.GetComponentData<C3LifeState>(entity) : default;
+            bool died = had && previous.IsAlive && !life.IsAlive;
+            // An unchanged life is not written: the death refresh visits only
+            // chunks whose life changed.
+            if (!had || !SameLife(previous, life)) SetOrAddComponent(entity, life);
             // An imported corpse is a baseline, not a newly observed death.
             if (died && entityManager.HasComponent<WorldEntityType>(entity) &&
                 (entityManager.GetComponentData<WorldEntityType>(entity).Kind == WorldObjectKind.Building ||
@@ -385,6 +390,10 @@ namespace C3Gameplay
                 entityManager.GetBuffer<C3ReplicaExplosiveDeath>(replicaEvents)
                     .Add(new C3ReplicaExplosiveDeath { Value = entity });
         }
+
+        internal static bool SameLife(in C3LifeState a, in C3LifeState b) =>
+            a.Kind == b.Kind && a.DeathTick == b.DeathTick && a.DespawnTick == b.DespawnTick &&
+            a.CorpseSeed == b.CorpseSeed && a.DeathWeapon == b.DeathWeapon;
 
         private bool IsShip(Entity entity) =>
             entityManager.HasComponent<C3NationUnitIndex>(entity) &&

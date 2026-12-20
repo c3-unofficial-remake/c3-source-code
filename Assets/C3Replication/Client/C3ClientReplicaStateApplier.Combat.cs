@@ -17,7 +17,6 @@ namespace C3Replication
             new("C3.ClientReplication.Apply.CombatStateBatch");
         private NativeList<CombatRecord> pendingCombat = new(256, Allocator.Persistent);
         private NativeList<int> combatFallback = new(16, Allocator.Persistent);
-        private NativeList<Entity> combatAnimation = new(64, Allocator.Persistent);
         private NativeParallelHashSet<Entity> combatFallbackEntities = new(16, Allocator.Persistent);
 
         private struct CombatRecord
@@ -30,8 +29,10 @@ namespace C3Replication
         {
             pendingCombat.Dispose();
             combatFallback.Dispose();
-            combatAnimation.Dispose();
             combatFallbackEntities.Dispose();
+            pendingActivity.Dispose();
+            activityFallback.Dispose();
+            activityFallbackEntities.Dispose();
             sites.Dispose();
             deposits.Dispose();
         }
@@ -55,15 +56,18 @@ namespace C3Replication
             using var profile = CombatBatchMarker.Auto();
             entityManager.CompleteAllTrackedJobs();
             combatFallback.Clear();
-            combatAnimation.Clear();
             combatFallbackEntities.Clear();
+            // The job marks changed animations itself: one EntityManager call
+            // per unit here held a battle's frame.
+            C3PresentationDirtyQueueCommands.TryGetQueue(world, out Entity animationQueue);
             combatFallbackEntities.Capacity = System.Math.Max(combatFallbackEntities.Capacity, pendingCombat.Length);
             new ApplyCombatStatesJob
             {
                 Records = pendingCombat.AsArray(),
                 Fallback = combatFallback,
                 FallbackEntities = combatFallbackEntities,
-                AnimationChanged = combatAnimation,
+                AnimationQueue = animationQueue,
+                AnimationQueues = system.GetBufferLookup<C3PresentationAnimationDirtyEntity>(),
                 Replicated = system.GetComponentLookup<C3ReplicaCombat>(),
                 Health = system.GetComponentLookup<C3Health>(),
                 Kills = system.GetComponentLookup<C3UnitKillCount>(),
@@ -78,16 +82,11 @@ namespace C3Replication
                     Activities = system.GetComponentLookup<C3UnitActivity>(true),
                     Cargo = system.GetComponentLookup<C3SurfaceWorkerCargo>(true)
                 },
-                AnimationDirty = system.GetComponentLookup<C3AnimationStateDirty>(true)
+                AnimationDirty = system.GetComponentLookup<C3AnimationStateDirty>()
             }.Run();
             foreach (int index in combatFallback)
             {
                 ApplyCombatState(pendingCombat[index].Entity, pendingCombat[index].Value);
-            }
-
-            foreach (Entity entity in combatAnimation)
-            {
-                C3PresentationDirtyQueueCommands.EnqueueAnimation(world, entityManager, entity);
             }
 
             pendingCombat.Clear();
@@ -99,7 +98,9 @@ namespace C3Replication
             [ReadOnly] public NativeArray<CombatRecord> Records;
             public NativeList<int> Fallback;
             public NativeParallelHashSet<Entity> FallbackEntities;
-            public NativeList<Entity> AnimationChanged;
+            // Entity.Null without a presentation queue: nothing is marked.
+            public Entity AnimationQueue;
+            public BufferLookup<C3PresentationAnimationDirtyEntity> AnimationQueues;
             public ComponentLookup<C3ReplicaCombat> Replicated;
             public ComponentLookup<C3Health> Health;
             public ComponentLookup<C3UnitKillCount> Kills;
@@ -109,7 +110,7 @@ namespace C3Replication
             public ComponentLookup<C3CombatPolicy> Policies;
             public ComponentLookup<C3UnitAttackCooldown> Cooldowns;
             public AnimationKindLookup Animation;
-            [ReadOnly] public ComponentLookup<C3AnimationStateDirty> AnimationDirty;
+            public ComponentLookup<C3AnimationStateDirty> AnimationDirty;
 
             public void Execute()
             {
@@ -184,7 +185,7 @@ namespace C3Replication
                         };
                     }
 
-                    Life[entity] = life;
+                    if (!C3ClientGameplayReplicaStateApplier.SameLife(Life[entity], life)) Life[entity] = life;
                     if (fights) ApplyRuntime(entity, value);
                     Replicated[entity] = C3ReplicaCombat.Of(value);
                     if (AnimationDirty.HasComponent(entity) &&
@@ -193,7 +194,7 @@ namespace C3Replication
                          previousUnprepare != value.UnprepareStartTick || previousCharge != value.ChargeStartTick ||
                          previousReady != value.ReadySlot || previousWalk != Walks(value.Phase)))
                     {
-                        AnimationChanged.Add(entity);
+                        MarkAnimation(entity);
                     }
                 }
             }
@@ -235,6 +236,14 @@ namespace C3Replication
 
             internal static bool Walks(C3CombatPhase phase) =>
                 phase is C3CombatPhase.Approaching or C3CombatPhase.Retreating;
+
+            // C3PresentationDirtyQueueCommands.EnqueueAnimation.
+            private void MarkAnimation(Entity entity)
+            {
+                if (AnimationQueue == Entity.Null || AnimationDirty.IsComponentEnabled(entity)) return;
+                AnimationDirty.SetComponentEnabled(entity, true);
+                AnimationQueues[AnimationQueue].Add(new C3PresentationAnimationDirtyEntity { Value = entity });
+            }
 
             private void FallBack(int index, Entity entity)
             {

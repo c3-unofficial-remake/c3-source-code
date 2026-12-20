@@ -49,6 +49,8 @@ namespace C3Gameplay
         protected override void OnUpdate()
         {
             Dependency.Complete();
+            if (World.GetExistingSystemManaged<C3NavigationPathSystem>() is { } paths)
+                paths.Sequential = C3SimulationDeterminism.ForceSequential(EntityManager);
             Entity outbox = combatOutboxes.CalculateEntityCount() == 1
                 ? combatOutboxes.GetSingletonEntity()
                 : Entity.Null;
@@ -248,14 +250,30 @@ namespace C3Gameplay
                 {
                     DynamicBuffer<C3NavigationRequest> requests = allRequests[entityIndex];
                     if (requests.Length == 0) continue;
+                    int lastSetGoal = -1;
+                    for (int index = 0; index < requests.Length; index++)
+                    {
+                        if (requests[index].Kind == C3NavigationRequestKind.SetGoal) lastSetGoal = index;
+                    }
                     for (int index = 0; index < requests.Length; index++)
                     {
                         C3NavigationRequest request = requests[index];
+                        // A goal replaced in the same tick keeps the route
+                        // being walked, so the walker keeps it until the new
+                        // goal's route applies.
+                        if (request.Kind == C3NavigationRequestKind.ClearGoal && index < lastSetGoal)
+                        {
+                            continue;
+                        }
                         if (request.Kind == C3NavigationRequestKind.Repath)
                         {
+                            // A waiting request is solved from where the unit
+                            // is when its batch launches; asking again would
+                            // drop the route its batch is solving.
                             C3NavigationGoal current = goals[entityIndex];
                             if (goalMask.GetBit(entityIndex) &&
-                                current.Revision == request.Goal.Revision)
+                                current.Revision == request.Goal.Revision &&
+                                !chunk.IsComponentEnabled(ref NavigationPathRequests, entityIndex))
                             {
                                 pathStates[entityIndex] = default(C3NavigationGoalPathState);
                             }
@@ -312,7 +330,8 @@ namespace C3Gameplay
                             {
                                 Status = C3NavigationStaticPathStatus.Direct,
                                 Minimum = request.DirectWaypoint,
-                                Maximum = request.DirectWaypoint
+                                Maximum = request.DirectWaypoint,
+                                WaypointPolicy = request.Goal.WaypointPolicy
                             };
                             chunk.SetComponentEnabled(ref NavigationPathRequests, entityIndex, false);
                             chunk.SetComponentEnabled(ref NavigationPathQueryResults, entityIndex, true);
@@ -357,6 +376,7 @@ namespace C3Gameplay
                 if (!hasChanged) return;
 
                 NativeArray<C3NavigationPathRequest> pathRequests = chunk.GetNativeArray(ref NavigationPathRequests);
+                NativeArray<C3NavigationPathQueryResult> results = chunk.GetNativeArray(ref NavigationPathQueryResults);
                 NativeArray<C3NavigationWaypointCursor> cursors = chunk.GetNativeArray(ref NavigationWaypointCursors);
                 var waypoints = chunk.GetBufferAccessorRW(ref NavigationWaypoints);
                 bool hasActivity = chunk.Has(ref ActivityRequests);
@@ -368,18 +388,30 @@ namespace C3Gameplay
                     C3NavigationGoal goal = goals[index];
                     if (states[index].Revision == goal.Revision) continue;
 
-                    waypoints[index].Clear();
-                    cursors[index] = new C3NavigationWaypointCursor
+                    // A unit walking a solved route keeps it until the new
+                    // one applies: dropping it would stop the walker for the
+                    // batch's latency, and a pursuer asked again sooner than
+                    // that would never move. An authored one, a corridor
+                    // into a mine, a ferry or out of a building, ends here.
+                    bool walking = chunk.IsComponentEnabled(ref NavigationPathQueryResults, index) &&
+                        results[index].Solved &&
+                        cursors[index].Index < waypoints[index].Length;
+                    if (!walking)
                     {
-                        PathRevision = cursors[index].PathRevision + 1
-                    };
+                        waypoints[index].Clear();
+                        cursors[index] = new C3NavigationWaypointCursor
+                        {
+                            PathRevision = cursors[index].PathRevision + 1
+                        };
+                        chunk.SetComponentEnabled(ref NavigationPathQueryResults, index, false);
+                        chunk.SetComponentEnabled(ref UnitExternalWaypoints, index, false);
+                    }
                     pathRequests[index] = new C3NavigationPathRequest
                     {
-                        Destination = goal.Destination
+                        Destination = goal.Destination,
+                        Sequence = pathRequests[index].Sequence + 1
                     };
-                    chunk.SetComponentEnabled(ref NavigationPathQueryResults, index, false);
                     chunk.SetComponentEnabled(ref NavigationPathRequests, index, true);
-                    chunk.SetComponentEnabled(ref UnitExternalWaypoints, index, false);
                     states[index] = new C3NavigationGoalPathState { Revision = goal.Revision };
                     if (hasActivity)
                     {

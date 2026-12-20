@@ -530,6 +530,15 @@ namespace C3Navigation
             changedCellsNative,
             changedCellsNativeCount);
 
+        // Every write to the tags, the collision pyramid or topology stops
+        // the path batch first (C3NavigationTopologyRuntime.StopPathBatch).
+        public void StopPathBatch()
+        {
+            if (navigationMaps.TryGetSingletonEntity<C3NavigationMap>(out Entity mapEntity) &&
+                EntityManager.HasComponent<C3NavigationTopologyRuntime>(mapEntity))
+                EntityManager.GetComponentData<C3NavigationTopologyRuntime>(mapEntity).StopPathBatch();
+        }
+
         // The cells an obstacle stamped, if it stamped any.
         public IReadOnlyList<int>? CellsOf(Entity entity) =>
             applied.TryGetValue(entity, out AppliedObstacle obstacle) ? obstacle.Cells : null;
@@ -617,6 +626,7 @@ namespace C3Navigation
             }
 
             CompleteDependency();
+            StopPathBatch();
             C3NavigationMap navigationMap =
                 EntityManager.GetComponentData<C3NavigationMap>(mapEntity);
             ref C3NavigationMapBlob map = ref navigationMap.Blob.Value;
@@ -697,6 +707,7 @@ namespace C3Navigation
         // simulation reads, follow on the next update, the first one too.
         public void StaticTagsChanged(ref C3NavigationMapBlob map, IReadOnlyList<int> cells)
         {
+            StopPathBatch();
             foreach (int cell in cells)
             {
                 staticChanges.Add(cell);

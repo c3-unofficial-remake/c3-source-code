@@ -46,7 +46,8 @@ namespace C3Gameplay
     internal readonly struct C3AuthorityCommandOutcome
     {
         private C3AuthorityCommandOutcome(bool economy, C3EconomyBlockReason reason,
-            C3ConstructionPlacementResult placement, bool squad, ulong officer, C3SquadCreationResult squadResult)
+            C3ConstructionPlacementResult placement, bool squad, ulong officer, C3SquadCreationResult squadResult,
+            ulong squadId = 0, ulong[]? squadMembers = null)
         {
             IsEconomy = economy;
             Reason = reason;
@@ -54,6 +55,8 @@ namespace C3Gameplay
             IsSquad = squad;
             Officer = officer;
             SquadResult = squadResult;
+            SquadId = squadId;
+            SquadMembers = squadMembers;
         }
 
         public static C3AuthorityCommandOutcome None => default;
@@ -64,13 +67,16 @@ namespace C3Gameplay
         public bool IsSquad { get; }
         public ulong Officer { get; }
         public C3SquadCreationResult SquadResult { get; }
+        public ulong SquadId { get; }
+        public ulong[]? SquadMembers { get; }
 
         public static C3AuthorityCommandOutcome Economy(C3EconomyBlockReason reason,
             C3ConstructionPlacementResult placement = C3ConstructionPlacementResult.Valid) =>
             new(true, reason, placement, false, 0, default);
 
-        public static C3AuthorityCommandOutcome Squad(ulong officer, C3SquadCreationResult result) =>
-            new(false, default, C3ConstructionPlacementResult.Valid, true, officer, result);
+        public static C3AuthorityCommandOutcome Squad(ulong officer, C3SquadCreationResult result,
+            ulong squadId = 0, ulong[]? members = null) =>
+            new(false, default, C3ConstructionPlacementResult.Valid, true, officer, result, squadId, members);
     }
 
     internal struct C3ScheduledFormationMoveCommand : IComponentData
@@ -492,8 +498,8 @@ namespace C3Gameplay
                 s.ExecuteCancelConstruction(c.Entity, tick))),
             (C3AuthorityCommandKind.DeleteEntities, new C3AuthorityCommandHandler(false, (s, c, tick, _) =>
                 s.ExecuteDeleteEntities(c.Entity, tick))),
-            (C3AuthorityCommandKind.CreateSquad, new C3AuthorityCommandHandler(false, (s, c, _, _) => s.ExecuteSquadCreation(
-                s.EntityManager.GetComponentData<C3ScheduledSquadCreation>(c.Entity), c.Header.Sequence))),
+            (C3AuthorityCommandKind.CreateSquad, new C3AuthorityCommandHandler(false, (s, c, _, _) =>
+                s.ExecuteSquadCreation(c.Entity, c.Header.Sequence))),
             (C3AuthorityCommandKind.ResourceTransfer, new C3AuthorityCommandHandler(true, (s, c, tick, _) =>
                 s.ExecuteResourceTransfer(c.Entity, tick))),
             (C3AuthorityCommandKind.MarketTrade, new C3AuthorityCommandHandler(true, (s, c, tick, _) => s.ExecuteMarketTrade(c.Entity, tick))));
@@ -589,8 +595,7 @@ namespace C3Gameplay
                     FillSquads(command, members);
                     break;
                 case C3CombatEntityCommandKind.DisbandSquad:
-                    DisbandSquads(command, members);
-                    break;
+                    return DisbandSquads(command, members);
                 case C3CombatEntityCommandKind.Capture:
                     ExecuteCapture(command, members, commandTick);
                     break;
@@ -785,7 +790,8 @@ namespace C3Gameplay
                     RequestId = reply.RequestId, Reason = outcome.Reason, Placement = outcome.Placement, Tick = tick
                 });
             if (outcome.IsSquad)
-                C3SquadReplies.Send(EntityManager, reply, outcome.Officer, outcome.SquadResult);
+                C3SquadReplies.Send(EntityManager, reply, outcome.Officer, outcome.SquadResult, outcome.SquadId,
+                    outcome.SquadMembers ?? Array.Empty<ulong>());
         }
 
         private bool TryBuildAuthoritativePlan(
@@ -814,69 +820,41 @@ namespace C3Gameplay
                 return false;
             }
 
-            EntityQueryMask recipientMask = formationMoveRecipients
-                .GetEntityQueryMask();
-            ComponentLookup<C3UnitOrderRevision> revisions =
-                GetComponentLookup<C3UnitOrderRevision>(true);
-            ComponentLookup<WorldEntityOwner> owners =
-                GetComponentLookup<WorldEntityOwner>(true);
-            ComponentLookup<C3NationUnitIndex> definitionIndices =
-                GetComponentLookup<C3NationUnitIndex>(true);
-            ComponentLookup<C3UnitNavigationTraversal> traversals =
-                GetComponentLookup<C3UnitNavigationTraversal>(true);
-            ComponentLookup<LocalTransform> transforms =
-                GetComponentLookup<LocalTransform>(true);
-            for (int index = 0; index < members.Count; index++)
+            // One Burst pass over the members: an order to thousands of units
+            // spent its tick here in per-unit lookups.
+            var ids = new ulong[members.Count];
+            for (int index = 0; index < members.Count; index++) ids[index] = members[index].EntityId;
+            using var memberIds = new NativeArray<ulong>(ids, Allocator.TempJob);
+            using var validated = new NativeList<Entity>(members.Count, Allocator.TempJob);
+            using var snapshots = new NativeList<C3FormationMemberSnapshot>(members.Count, Allocator.TempJob);
+            using var outcome = new NativeReference<ValidatedFormation>(Allocator.TempJob);
+            new ValidateFormationMembersJob
             {
-                if (!entitiesById.TryGetValue(
-                        members[index].EntityId,
-                        out Entity entity) ||
-                    !recipientMask.MatchesIgnoreFilter(entity) ||
-                    EntityManager.HasComponent<C3ExitCorridor>(entity) ||
-                    EntityManager.HasComponent<C3TransportCorridor>(entity) ||
-                    revisions[entity].Value == uint.MaxValue ||
-                    owners[entity].SlotId.Value != command.PlayerSlot)
-                {
-                    plan = default;
-                    return false;
-                }
-
-                C3NationUnitIndex definitionIndex =
-                    definitionIndices[entity];
-                if (!definitionIndex.IsResolved ||
-                    definitionIndex.BlobArrayIndex >=
-                        catalog.Blob.Value.NationUnits.Length)
-                {
-                    plan = default;
-                    return false;
-                }
-
-                ref C3GameplayDefinitionBlob definition = ref
-                    catalog.Blob.Value.DefinitionAt(
-                        definitionIndex.BlobArrayIndex);
-                if ((definition.Capabilities &
-                     C3GameplayCapabilityFlags.Movement) == 0)
-                {
-                    plan = default;
-                    return false;
-                }
-
-                C3UnitNavigationTraversal traversal = traversals[entity];
-                if (commandTraversal.HasValue &&
-                    commandTraversal.Value != traversal.Kind)
-                {
-                    plan = default;
-                    return false;
-                }
-
-                commandTraversal = traversal.Kind;
-                validatedFormationMembers.Add(entity);
-
-                memberSnapshots.Add(new C3FormationMemberSnapshot(
-                    members[index].EntityId,
-                    transforms[entity].Position.xz,
-                    definition.FormationRadiusTiles));
+                Ids = memberIds,
+                EntitiesById = entitiesById.Native,
+                Recipients = formationMoveRecipients.GetEntityQueryMask(),
+                ExitCorridors = GetComponentLookup<C3ExitCorridor>(true),
+                TransportCorridors = GetComponentLookup<C3TransportCorridor>(true),
+                Revisions = GetComponentLookup<C3UnitOrderRevision>(true),
+                Owners = GetComponentLookup<WorldEntityOwner>(true),
+                Definitions = GetComponentLookup<C3NationUnitIndex>(true),
+                Traversals = GetComponentLookup<C3UnitNavigationTraversal>(true),
+                Transforms = GetComponentLookup<LocalTransform>(true),
+                Catalog = catalog.Blob,
+                PlayerSlot = command.PlayerSlot,
+                Members = validated,
+                Snapshots = snapshots,
+                Outcome = outcome
+            }.Run();
+            if (!outcome.Value.Valid)
+            {
+                plan = default;
+                return false;
             }
+
+            commandTraversal = outcome.Value.Traversal;
+            foreach (Entity entity in validated) validatedFormationMembers.Add(entity);
+            foreach (C3FormationMemberSnapshot snapshot in snapshots) memberSnapshots.Add(snapshot);
 
             C3NavigationMap navigationMap =
                 navigationMaps.GetSingleton<C3NavigationMap>();
@@ -1101,6 +1079,74 @@ namespace C3Gameplay
                 if (releaseHold && EntityManager.HasBuffer<C3CombatStateRequest>(memberEntities[index]))
                     EntityManager.GetBuffer<C3CombatStateRequest>(memberEntities[index]).Add(
                         new C3CombatStateRequest { Kind = C3CombatStateRequestKind.ReleaseHold });
+            }
+        }
+
+        private struct ValidatedFormation
+        {
+            public bool Valid;
+            public C3NavigationTraversalKind Traversal;
+        }
+
+        // TryBuildAuthoritativePlan's members: each must stand ready for a
+        // move order of the commanding slot, and all must share a traversal.
+        [BurstCompile]
+        private struct ValidateFormationMembersJob : IJob
+        {
+            [ReadOnly] public NativeArray<ulong> Ids;
+            [ReadOnly] public NativeParallelHashMap<ulong, Entity>.ReadOnly EntitiesById;
+            public EntityQueryMask Recipients;
+            [ReadOnly] public ComponentLookup<C3ExitCorridor> ExitCorridors;
+            [ReadOnly] public ComponentLookup<C3TransportCorridor> TransportCorridors;
+            [ReadOnly] public ComponentLookup<C3UnitOrderRevision> Revisions;
+            [ReadOnly] public ComponentLookup<WorldEntityOwner> Owners;
+            [ReadOnly] public ComponentLookup<C3NationUnitIndex> Definitions;
+            [ReadOnly] public ComponentLookup<C3UnitNavigationTraversal> Traversals;
+            [ReadOnly] public ComponentLookup<LocalTransform> Transforms;
+            public BlobAssetReference<C3NationUnitCatalogBlob> Catalog;
+            public uint PlayerSlot;
+            public NativeList<Entity> Members;
+            public NativeList<C3FormationMemberSnapshot> Snapshots;
+            public NativeReference<ValidatedFormation> Outcome;
+
+            public void Execute()
+            {
+                ref C3NationUnitCatalogBlob units = ref Catalog.Value;
+                bool hasTraversal = false;
+                C3NavigationTraversalKind traversal = default;
+                for (int index = 0; index < Ids.Length; index++)
+                {
+                    if (!EntitiesById.TryGetValue(Ids[index], out Entity entity) ||
+                        !Recipients.MatchesIgnoreFilter(entity) ||
+                        ExitCorridors.HasComponent(entity) ||
+                        TransportCorridors.HasComponent(entity) ||
+                        Revisions[entity].Value == uint.MaxValue ||
+                        Owners[entity].SlotId.Value != PlayerSlot)
+                        return;
+
+                    C3NationUnitIndex definitionIndex = Definitions[entity];
+                    if (!definitionIndex.IsResolved ||
+                        definitionIndex.BlobArrayIndex >= units.NationUnits.Length)
+                        return;
+
+                    ref C3GameplayDefinitionBlob definition = ref units.DefinitionAt(definitionIndex.BlobArrayIndex);
+                    if ((definition.Capabilities & C3GameplayCapabilityFlags.Movement) == 0)
+                        return;
+
+                    C3UnitNavigationTraversal memberTraversal = Traversals[entity];
+                    if (hasTraversal && traversal != memberTraversal.Kind)
+                        return;
+
+                    hasTraversal = true;
+                    traversal = memberTraversal.Kind;
+                    Members.Add(entity);
+                    Snapshots.Add(new C3FormationMemberSnapshot(
+                        Ids[index],
+                        Transforms[entity].Position.xz,
+                        definition.FormationRadiusTiles));
+                }
+
+                Outcome.Value = new ValidatedFormation { Valid = true, Traversal = traversal };
             }
         }
 

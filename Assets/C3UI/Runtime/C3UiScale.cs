@@ -57,6 +57,23 @@ namespace C3UI
 
         public const float MenuDesignHeight = 1080;
 
+        /// <summary>
+        /// Draws the interface as on a display of this scale until disposed,
+        /// whatever the window's display is: a recording's video is a screen
+        /// of its own size.
+        /// </summary>
+        public IDisposable PinDisplay(float scale)
+        {
+            float? previous = display.Override;
+            display.Override = scale;
+            DisplayChanged?.Invoke();
+            return new Subscription(() =>
+            {
+                display.Override = previous;
+                DisplayChanged?.Invoke();
+            });
+        }
+
         public void Initialize()
         {
             Application.onBeforeRender -= RefreshDisplay;

@@ -183,18 +183,34 @@ namespace C3Objects
             countedInspectionOwner = collectedInspectionOwner;
         }
 
+        // The game time the HUD shows, in whole seconds of the tick drawn.
+        internal int ShownGameSeconds { get; private set; }
+
+        // Every frame, the game time of the tick drawn. The counts refresh on
+        // a cadence of frame time, which a match or replay played fast
+        // outruns by seconds of game time.
+        internal void UpdateGameTime()
+        {
+            int seconds = GameSeconds();
+            if (seconds == ShownGameSeconds) return;
+            ShownGameSeconds = seconds;
+            unitControl?.ShowGameSeconds(seconds);
+        }
+
+        private int GameSeconds()
+        {
+            if (replicaClock.IsEmptyIgnoreFilter) return 0;
+            C3ReplicaClock clock = replicaClock.GetSingleton<C3ReplicaClock>();
+            // A replay seek zeroes the clock until the target's snapshot:
+            // the game time holds as shown meanwhile.
+            if (clock.IsSynchronized == 0) return ShownGameSeconds;
+            return clock.TicksPerSecond > 0 ? (int)(clock.ViewTick / clock.TicksPerSecond) : 0;
+        }
+
         private HudStatusState CountedStatus()
         {
             HudCounts counts = hudCounts[(int)LocalPlayer.PrimarySlot.Value];
-            int seconds = 0;
-            if (!replicaClock.IsEmptyIgnoreFilter)
-            {
-                C3ReplicaClock clock = replicaClock.GetSingleton<C3ReplicaClock>();
-                // A replay seek zeroes the clock until the target's snapshot:
-                // the game time holds as shown meanwhile.
-                if (clock.IsSynchronized == 0) seconds = lastHudStatus.GameSeconds;
-                else if (clock.TicksPerSecond > 0) seconds = (int)(clock.ViewTick / clock.TicksPerSecond);
-            }
+            int seconds = GameSeconds();
             // The original's resource panel shows housing under the population
             // limit. The economy counts what production checks; the replicas
             // count only what this client holds, for a view with no economy

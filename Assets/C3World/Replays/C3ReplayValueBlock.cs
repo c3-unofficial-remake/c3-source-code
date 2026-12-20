@@ -35,12 +35,22 @@ namespace C3World
         private readonly List<Row> rows = new();
         private readonly List<Batch> batches = new();
         private readonly List<int> currentColumns = new();
+        private readonly int cellsPerPass;
+        // The columns whose cells the current pass gathers; null while the
+        // first pass reads the rows and only counts each column's cells.
+        private bool[]? collecting;
         private int currentEntityIndex;
         private int currentRow;
+        private int nextRow;
 
-        internal C3ReplayValueBlock(IReadOnlyDictionary<string, C3WireLayout> layouts)
+        // cellsPerPass: how many cells encoding holds at once. A column's
+        // cells are grouped whole, so columns gather in passes over the
+        // batches, each holding no more than this many cells (one column at
+        // least), rather than a minute of play's every value at once.
+        internal C3ReplayValueBlock(IReadOnlyDictionary<string, C3WireLayout> layouts, int cellsPerPass = 4 << 20)
         {
             this.layouts = layouts;
+            this.cellsPerPass = cellsPerPass;
             older = C3WireOlderLayouts.For(layouts);
         }
 
@@ -279,20 +289,31 @@ namespace C3World
             }
         }
 
-        private static Cell[] Group(Cell[] cells, int entityCount)
+        // A counting sort of a column's cells by entity into sorted, each
+        // entity's cells in recorded order. Returns how many entities have
+        // cells; the group spans get each one's index, first sorted cell and
+        // cell count, in entity order. counts is working space.
+        private static int Group(ReadOnlySpan<Cell> cells, Span<Cell> sorted, Span<int> counts, Span<int> groupEntities,
+            Span<int> groupFirsts, Span<int> groupCounts)
         {
-            int[] offsets = new int[entityCount];
-            foreach (Cell cell in cells) offsets[cell.EntityIndex]++;
-            int through = 0;
-            for (int entityIndex = 0; entityIndex < offsets.Length; entityIndex++)
+            counts.Clear();
+            foreach (Cell cell in cells) counts[cell.EntityIndex]++;
+            int through = 0, groupCount = 0;
+            for (int entityIndex = 0; entityIndex < counts.Length; entityIndex++)
             {
-                int count = offsets[entityIndex];
-                offsets[entityIndex] = through;
+                int count = counts[entityIndex];
+                if (count != 0)
+                {
+                    groupEntities[groupCount] = entityIndex;
+                    groupFirsts[groupCount] = through;
+                    groupCounts[groupCount] = count;
+                    groupCount++;
+                }
+                counts[entityIndex] = through;
                 through += count;
             }
-            Cell[] sorted = new Cell[cells.Length];
-            foreach (Cell cell in cells) sorted[offsets[cell.EntityIndex]++] = cell;
-            return sorted;
+            foreach (Cell cell in cells) sorted[counts[cell.EntityIndex]++] = cell;
+            return groupCount;
         }
 
         private static void ReadColumn(ref C3WireReader input, NativeArray<int> occurrences, NativeArray<Row> rows, int entityCount, NativeArray<ulong> values,
@@ -343,13 +364,13 @@ namespace C3World
 
         internal byte[] Encode(IReadOnlyList<byte[]> input)
         {
-            foreach (byte[] bytes in input) Parse(bytes);
-            SortEntities();
             var output = new C3WireWriter(4096, Allocator.Persistent);
             var literal = new C3WireWriter(4096, Allocator.Persistent);
             var directory = new C3WireWriter(4096, Allocator.Persistent);
             try
             {
+                foreach (byte[] bytes in input) Parse(bytes);
+                SortEntities();
                 output.WriteFixedUInt32(Magic);
                 output.WriteVarUInt32((uint)batches.Count);
                 foreach (Batch batch in batches) output.WriteVarUInt32((uint)batch.Bytes.Length);
@@ -394,7 +415,41 @@ namespace C3World
                 output.WriteVarUInt32((uint)literal.Length);
                 output.WriteBytes(directory.AsSpan());
                 output.WriteBytes(literal.AsSpan());
-                foreach (Column column in columns) WriteColumn(ref output, column);
+                int longest = 0;
+                foreach (Column column in columns)
+                    if (!column.Constant) longest = Math.Max(longest, column.Count);
+                var sorted = new Cell[longest];
+                var scratch = new GroupScratch(entityIds.Count);
+                collecting = new bool[columns.Count];
+                for (int first = 0; first < columns.Count;)
+                {
+                    int end = first;
+                    long cells = 0;
+                    while (end < columns.Count &&
+                           (end == first || columns[end].Constant || cells + columns[end].Count <= cellsPerPass))
+                    {
+                        if (!columns[end].Constant) cells += columns[end].Count;
+                        end++;
+                    }
+                    if (cells != 0)
+                    {
+                        for (int column = first; column < end; column++)
+                            if (!columns[column].Constant)
+                            {
+                                columns[column].Gather();
+                                collecting[column] = true;
+                            }
+                        nextRow = 0;
+                        foreach (byte[] bytes in input) Parse(bytes);
+                    }
+                    for (int column = first; column < end; column++)
+                    {
+                        WriteColumn(ref output, columns[column], sorted, scratch);
+                        collecting[column] = false;
+                        columns[column].Release();
+                    }
+                    first = end;
+                }
                 return output.AsSpan().ToArray();
             }
             finally { output.Dispose(); literal.Dispose(); directory.Dispose(); }
@@ -430,13 +485,17 @@ namespace C3World
                         spawnFields = C3ReplicaStateRecord.Unmarshal(ref spawn).Baseline.Fields;
                     }
                     ulong id = reader.ReadVarUInt64();
-                    if (!entityIndices.TryGetValue(id, out currentEntityIndex))
+                    if (collecting != null) currentRow = nextRow++;
+                    else
                     {
-                        currentEntityIndex = entityIds.Count;
-                        entityIndices.Add(id, currentEntityIndex);
-                        entityIds.Add(id);
+                        if (!entityIndices.TryGetValue(id, out currentEntityIndex))
+                        {
+                            currentEntityIndex = entityIds.Count;
+                            entityIndices.Add(id, currentEntityIndex);
+                            entityIds.Add(id);
+                        }
+                        currentRow = rows.Count;
                     }
-                    currentRow = rows.Count;
                     currentColumns.Clear();
                     if (type.Length != 0) Plan(kind, type).Read(ref reader, kind == 1 ? 1 : 0);
                     if (kind == 1)
@@ -451,12 +510,13 @@ namespace C3World
                             Plan(MovementKind, TypeOf(MovementKind)).Read(ref reader);
                         }
                     }
+                    if (collecting != null) continue;
                     int shape = ShapeOf(kind);
                     rows.Add(new Row(offset + start, reader.Offset - start, shape, currentEntityIndex, packets.Tick));
                 }
                 reader.EnsureComplete();
             }
-            batches.Add(new Batch(bytes, first, rows.Count - first));
+            if (collecting == null) batches.Add(new Batch(bytes, first, rows.Count - first));
         }
 
         private LayoutPlan Plan(int kind, string type)
@@ -480,12 +540,6 @@ namespace C3World
                 Row row = rows[index];
                 rows[index] = new Row(row.Offset, row.Length, row.Shape, mapped[row.EntityIndex], row.Tick);
             }
-            foreach (Column column in columns)
-                for (int index = 0; index < column.Cells.Count; index++)
-                {
-                    Cell cell = column.Cells[index];
-                    column.Cells[index] = new Cell(mapped[cell.EntityIndex], cell.Row, cell.Value);
-                }
             entityIds.Clear();
             entityIds.AddRange(sorted);
         }
@@ -520,11 +574,13 @@ namespace C3World
 
         private void Add(int column, ulong value)
         {
-            columns[column].Add(new Cell(currentEntityIndex, currentRow, value));
+            if (collecting == null) columns[column].Tally(value);
+            // A gathering pass reads the rows the first one sorted.
+            else if (collecting[column]) columns[column].Add(new Cell(rows[currentRow].EntityIndex, currentRow, value));
             currentColumns.Add(column);
         }
 
-        private void WriteColumn(ref C3WireWriter output, Column column)
+        private void WriteColumn(ref C3WireWriter output, Column column, Cell[] sortedBuffer, GroupScratch scratch)
         {
             if (column.Constant)
             {
@@ -533,29 +589,22 @@ namespace C3World
                 return;
             }
             output.WriteByte(ChangingColumn);
-            Cell[] cells = Group(column.Cells.ToArray(), entityIds.Count);
-            var groups = new List<(int EntityIndex, int First, int Count)>();
-            for (int first = 0; first < cells.Length;)
-            {
-                int end = first + 1;
-                while (end < cells.Length && cells[end].EntityIndex == cells[first].EntityIndex) end++;
-                groups.Add((cells[first].EntityIndex, first, end - first));
-                first = end;
-            }
-            output.WriteVarUInt32((uint)groups.Count);
+            Span<Cell> cells = sortedBuffer.AsSpan(0, column.Count);
+            int groupCount = Group(column.Cells, cells, scratch.Counts, scratch.Entities, scratch.Firsts, scratch.Sizes);
+            output.WriteVarUInt32((uint)groupCount);
             int previousEntityIndex = 0;
-            foreach (var group in groups)
+            for (int group = 0; group < groupCount; group++)
             {
-                output.WriteVarUInt32((uint)(group.EntityIndex - previousEntityIndex));
-                output.WriteVarUInt32((uint)group.Count);
-                previousEntityIndex = group.EntityIndex;
+                output.WriteVarUInt32((uint)(scratch.Entities[group] - previousEntityIndex));
+                output.WriteVarUInt32((uint)scratch.Sizes[group]);
+                previousEntityIndex = scratch.Entities[group];
             }
-            ulong[] bases = new ulong[groups.Count], differences = new ulong[groups.Count];
+            Span<ulong> bases = scratch.Bases.AsSpan(0, groupCount), differences = scratch.Differences.AsSpan(0, groupCount);
             long absoluteCost = 0, deltaCost = 0;
             ulong before = 0;
-            for (int group = 0; group < groups.Count; group++)
+            for (int group = 0; group < groupCount; group++)
             {
-                bases[group] = cells[groups[group].First].Value;
+                bases[group] = cells[scratch.Firsts[group]].Value;
                 differences[group] = Zig(unchecked((long)(bases[group] - before)));
                 absoluteCost += Bits(bases[group]);
                 deltaCost += Bits(differences[group]);
@@ -563,24 +612,26 @@ namespace C3World
             }
             bool deltaBases = deltaCost * 8 < absoluteCost * 7;
             if (deltaBases) bases = differences;
-            ulong maximum = bases.Length == 0 ? 0 : bases.Max();
+            ulong maximum = 0;
+            foreach (ulong value in bases) maximum = Math.Max(maximum, value);
             int width = 1;
             while (width < 8 && maximum >> (width * 8) != 0) width++;
             output.WriteByte((byte)(width | (deltaBases ? 128 : 0)));
             for (int plane = 0; plane < width; plane++)
                 foreach (ulong value in bases) output.WriteByte((byte)(value >> (8 * plane)));
-            int deltas = cells.Length - groups.Count;
+            int deltas = cells.Length - groupCount;
             byte[] choices = new byte[(deltas + 7) / 8];
             byte[] changed = new byte[choices.Length];
             var values = new C3WireWriter(Math.Max(1, deltas), Allocator.Persistent);
             try
             {
                 int deltaIndex = 0;
-                foreach (var group in groups)
+                for (int group = 0; group < groupCount; group++)
                 {
-                    ulong prior = cells[group.First].Value, older = prior;
-                    ulong priorTick = rows[cells[group.First].Row].Tick, olderTick = priorTick;
-                    for (int index = group.First + 1; index < group.First + group.Count; index++)
+                    int first = scratch.Firsts[group], end = first + scratch.Sizes[group];
+                    ulong prior = cells[first].Value, older = prior;
+                    ulong priorTick = rows[cells[first].Row].Tick, olderTick = priorTick;
+                    for (int index = first + 1; index < end; index++)
                     {
                         Cell cell = cells[index];
                         ulong tick = rows[cell.Row].Tick;
@@ -723,15 +774,50 @@ namespace C3World
         private sealed class Column
         {
             internal readonly int Width;
-            internal readonly List<Cell> Cells = new();
             internal bool Constant = true;
             internal ulong Common;
+            private Cell[] cells = Array.Empty<Cell>();
+            private int gathered;
+            internal int Count { get; private set; }
             internal Column(int width) => Width = width;
-            internal void Add(Cell cell)
+            internal Span<Cell> Cells => cells.AsSpan(0, gathered);
+
+            internal void Tally(ulong value)
             {
-                if (Cells.Count == 0) Common = cell.Value;
-                else Constant &= Common == cell.Value;
-                Cells.Add(cell);
+                if (Count == 0) Common = value;
+                else Constant &= Common == value;
+                Count++;
+            }
+
+            internal void Gather()
+            {
+                cells = new Cell[Count];
+                gathered = 0;
+            }
+
+            internal void Add(Cell cell) => cells[gathered++] = cell;
+
+            internal void Release()
+            {
+                cells = Array.Empty<Cell>();
+                gathered = 0;
+            }
+        }
+
+        // Per-entity working arrays for grouping columns, one set a block.
+        private sealed class GroupScratch
+        {
+            internal readonly int[] Counts, Entities, Firsts, Sizes;
+            internal readonly ulong[] Bases, Differences;
+
+            internal GroupScratch(int entityCount)
+            {
+                Counts = new int[entityCount];
+                Entities = new int[entityCount];
+                Firsts = new int[entityCount];
+                Sizes = new int[entityCount];
+                Bases = new ulong[entityCount];
+                Differences = new ulong[entityCount];
             }
         }
 

@@ -140,7 +140,6 @@ namespace C3Gameplay
                 Transforms = GetComponentLookup<LocalTransform>(true),
                 DefinitionIndices = GetComponentLookup<C3NationUnitIndex>(true),
                 Sites = GetComponentLookup<C3ConstructionSite>(true),
-                Health = GetComponentLookup<C3Health>(true),
                 Captures = captures
             };
             if (C3SimulationDeterminism.ForceSequential(EntityManager)) find.Run(due.Length);
@@ -186,7 +185,6 @@ namespace C3Gameplay
             [ReadOnly] public ComponentLookup<LocalTransform> Transforms;
             [ReadOnly] public ComponentLookup<C3NationUnitIndex> DefinitionIndices;
             [ReadOnly] public ComponentLookup<C3ConstructionSite> Sites;
-            [ReadOnly] public ComponentLookup<C3Health> Health;
             public NativeArray<Capture> Captures;
 
             public void Execute(int index)
@@ -254,8 +252,7 @@ namespace C3Gameplay
             private bool Eligible(Entity target) =>
                 Alive(target) &&
                 (Definition(target).Capture != 0 ||
-                    Sites.HasComponent(target) && Sites[target].Status != C3ConstructionStatus.Complete) &&
-                !BrokenWall(ref Definition(target), Health[target]);
+                    Sites.HasComponent(target) && Sites[target].Status != C3ConstructionStatus.Complete);
 
             private bool CanCapture(Entity captor, Entity target) =>
                 captor != target && Alive(captor) && Owners.HasComponent(captor) &&
@@ -265,8 +262,9 @@ namespace C3Gameplay
                 CaptureRadius * CaptureRadius;
         }
 
-        // A wall below a third of its hit points is neither captured nor
-        // blocked.
+        // A wall below a third of its hit points holds no shots and no guard
+        // keeps it: an enemy beside it still kills it, so a wall laid and
+        // left unbuilt is no barrier the enemy has to break.
         private static bool BrokenWall(ref C3GameplayDefinitionBlob definition, in C3Health health) =>
             (definition.Capabilities & C3GameplayCapabilityFlags.Wall) != 0 &&
             health.CurrentHitPoints * 3 < health.MaximumHitPoints;
@@ -294,11 +292,12 @@ namespace C3Gameplay
             if (peace && territory.IsCreated && territory.Value.TryGetOwner(position, out uint territoryOwner) &&
                 territoryOwner == territory.Value.Region(owner)) return;
             ref C3GameplayDefinitionBlob targetDefinition = ref Definition(target, ref catalog);
-            if (blockShot && targetDefinition.Usage != C3ObjectUsage.Peasant &&
+            bool broken = BrokenWall(ref targetDefinition, EntityManager.GetComponentData<C3Health>(target));
+            if (!broken && blockShot && targetDefinition.Usage != C3ObjectUsage.Peasant &&
                 EntityManager.HasBuffer<C3CombatStateRequest>(target))
                 EntityManager.GetBuffer<C3CombatStateRequest>(target).Add(
                     new C3CombatStateRequest { Kind = C3CombatStateRequestKind.BlockShots });
-            if (territory.IsCreated)
+            if (!broken && territory.IsCreated)
             {
                 // Earlier captures can change owner-cell presence or queue a
                 // wall's death. Read protection immediately before this commit.
@@ -449,8 +448,7 @@ namespace C3Gameplay
             ref C3GameplayDefinitionBlob definition = ref Definition(target, ref catalog);
             bool unfinished = EntityManager.HasComponent<C3ConstructionSite>(target) &&
                 EntityManager.GetComponentData<C3ConstructionSite>(target).Status != C3ConstructionStatus.Complete;
-            return (definition.Capture != 0 || unfinished) && Allowed(policy, ref definition, unfinished) &&
-                !BrokenWall(ref definition, EntityManager.GetComponentData<C3Health>(target));
+            return (definition.Capture != 0 || unfinished) && Allowed(policy, ref definition, unfinished);
         }
 
         private static bool Allowed(C3CapturePolicy policy, ref C3GameplayDefinitionBlob definition, bool unfinished) =>

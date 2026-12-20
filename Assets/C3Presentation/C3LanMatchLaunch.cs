@@ -98,8 +98,10 @@ namespace C3Presentation
             JoinersServed = ServeJoinersAsync(resumed ? null : lobby, cancellationToken);
         }
 
-        // The match's file, which its server records into and resumes from.
-        public string? MatchFile => server.ReplayPath;
+        // The match's file, which its server records into and resumes from:
+        // the one a Save as another name moved the match to, once joined.
+        public string? MatchFile => joined?.ReplayPath ?? server.ReplayPath;
+        private C3Match? joined;
 
         // Where the match runs once JoinersServed: an online server's peer
         // identity (empty on the LAN) and its port.
@@ -181,6 +183,7 @@ namespace C3Presentation
             launch.DefersLoadedReport = true;
             launch.ClientReports = reports;
             C3Match match = await runtime.LaunchAsync(launch, cancellationToken);
+            joined = match;
             await JoinersServed;
             return match;
         }

@@ -41,6 +41,8 @@ namespace C3Presentation
         internal C3ControlsRoot? controls;
         internal C3MainMenuScreen? mainMenu;
         private C3LoadGameScreen? loadGame;
+        // Load Game over the game menu.
+        private C3LoadGameScreen? matchLoad;
         // Save Game over the game menu or the match result.
         internal C3SaveGameDialog? saveDialog;
         private C3SpectatorControlsPresenter? spectatorControls;
@@ -117,7 +119,8 @@ namespace C3Presentation
         // where one asks first.
         internal static void Open(C3Process process, Action<C3UIHost> opened)
         {
-            if (Application.isBatchMode) return;
+            // A recording draws offscreen, so it needs no window (C3CommandLineRecording).
+            if (Application.isBatchMode && process.Config.Dev.Record.Length == 0) return;
             if (process.Settings.StartupFailed)
             {
                 C3StartupSplash.Close();
@@ -176,6 +179,19 @@ namespace C3Presentation
                     };
                 }
 #endif
+                // A recording the game was started for starts at once: no one
+                // is there to accept the disclaimer. A replay or a scenario
+                // the game was started with plays once the disclaimer is accepted.
+                if (!C3CommandLineRecording.LaunchOnStart(process, host))
+                {
+                    void Play()
+                    {
+                        if (!C3CommandLineRecording.WatchOnStart(process, host))
+                            C3Scripting.C3ScenarioPlayer.LaunchOnStart(process, host);
+                    }
+                    if (host.disclaimer != null) host.disclaimer.Confirmed += Play;
+                    else Play();
+                }
             }
             catch (Exception exception)
             {
@@ -219,7 +235,7 @@ namespace C3Presentation
             if (isActiveAndEnabled)
             {
                 session.Ui.Layers.EscapeBase = MatchEscape;
-                session.Ui.Layers.EscapeArmed = MatchEscapeArmed;
+                session.Ui.Layers.EscapeOverTools = MatchEscapeOverTools;
             }
             process = session.Process;
             gameRoot = process.Install.ResolveGameRoot();
@@ -312,6 +328,8 @@ namespace C3Presentation
         private void ReturnToMainMenu(Action? then)
         {
             if (session.Flow.Transitioning || lifetime == null) return;
+            // The player leaves: a scenario playing goes with what it drove.
+            LeaveScenario();
             _ = ReturnToMainMenuAsync(lifetime.Token, then);
         }
 
@@ -390,6 +408,8 @@ namespace C3Presentation
 
         private void Update()
         {
+            // The editor bar's Scenario menu follows the scenario.
+            ShowScenarioBar();
             session.Rooms.Update();
             FlushPendingSpectatorRequests();
             // An external watch is a match too: its stream carries the roster.
@@ -506,15 +526,15 @@ namespace C3Presentation
         {
             if (session == null) return;
             session.Ui.Layers.EscapeBase = MatchEscape;
-            session.Ui.Layers.EscapeArmed = MatchEscapeArmed;
+            session.Ui.Layers.EscapeOverTools = MatchEscapeOverTools;
         }
 
         private void OnDisable()
         {
             if (session != null && session.Ui.Layers.EscapeBase == (Func<bool>)MatchEscape)
                 session.Ui.Layers.EscapeBase = null;
-            if (session != null && session.Ui.Layers.EscapeArmed == (Func<bool>)MatchEscapeArmed)
-                session.Ui.Layers.EscapeArmed = null;
+            if (session != null && session.Ui.Layers.EscapeOverTools == (Func<VisualElement, bool>)MatchEscapeOverTools)
+                session.Ui.Layers.EscapeOverTools = null;
         }
 
         private C3ClientSession? MatchClient() => MatchClientOf(session.Match.Current);
@@ -609,6 +629,7 @@ namespace C3Presentation
 
         private void OnDestroy()
         {
+            LeaveScenario();
             ClosePhotoMode();
             CloseRecorder();
             ReleaseEditor();

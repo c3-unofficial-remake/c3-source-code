@@ -68,6 +68,55 @@ namespace C3Presentation
             return new C3RecordingFlushed(snapshotTick);
         }
 
+        // A Save as another name in the player's matches (C3MatchSaves):
+        // the server answers once it has copied the match file so far and
+        // records into the new file. The wait ends when the server's
+        // connection does, or after a time that grows with the file, with
+        // an IOException; the flush may still be answered after that.
+        internal static async Task<C3RecordingFlushed> AwaitSaveAsAsync(C3ClientSession client, string matchFile,
+            Task<C3RecordingFlushed> flushing)
+        {
+            DateTime deadline = DateTime.UtcNow + SaveAsWait(matchFile);
+            while (!flushing.IsCompleted)
+            {
+                if (!C3ClientTransportBridge.TryGet(client.World, out C3ClientTransportControl? transport) ||
+                    !transport!.IsConnected)
+                    throw new IOException("The match server stopped before the save was written.");
+                if (DateTime.UtcNow > deadline)
+                    throw new IOException("The match server took too long to write the save; it was not saved.");
+                await Task.WhenAny(flushing, Task.Delay(250));
+            }
+            return await flushing;
+        }
+
+        // The screenshot and minimap of a save the server wrote into path
+        // at tick, which keep the file.
+        internal static async Task AppendSaveImagesAsync(C3ClientSession client, string path, ulong tick, UnitControlView? hud)
+        {
+            uint minimapPlayer = client.Players.IsSpectator ? client.Players.Watched.Value : client.Players.PrimarySlot.Value;
+            byte[]? screenshot = C3ReplayImages.Screenshot();
+            byte[]? minimap = C3ReplayImages.Minimap(hud);
+            byte[]? preview = C3ReplayImages.Preview(minimap);
+            await Task.Run(() => C3MatchFiles.AppendImages(path, screenshot, minimap, tick, minimapPlayer, preview));
+            C3MatchFiles.Keep(path);
+        }
+
+        // The server copies the match file so far before it answers: a
+        // floor for its queue, and the slowest copy rate a disk should give.
+        private static readonly TimeSpan SaveAsFloor = TimeSpan.FromSeconds(30);
+        private const double SaveAsBytesPerSecond = 8 * 1024 * 1024;
+
+        internal static TimeSpan SaveAsWait(string matchFile)
+        {
+            long bytes = 0;
+            foreach (string path in new[] { matchFile, matchFile + "-wal" })
+            {
+                try { if (File.Exists(path)) bytes += new FileInfo(path).Length; }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+            }
+            return SaveAsFloor + TimeSpan.FromSeconds(bytes / SaveAsBytesPerSecond);
+        }
+
         // A save or replay made on the match server (C3RemoteSaveClient): it
         // lands in the saves folder under its name with this client's
         // screenshot and minimap, taken as the save is asked for. Returns its

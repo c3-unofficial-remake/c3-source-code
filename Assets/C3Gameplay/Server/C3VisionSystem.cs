@@ -267,7 +267,8 @@ namespace C3Gameplay
             using var step = StepMarker.Auto();
             if (!grid.IsCreated) Initialize();
             CompleteInputs();
-            changes.Clear();
+            if (keepChanges) keepChanges = false;
+            else changes.Clear();
             sightChanges.Clear();
             ulong tick = SystemAPI.GetSingleton<C3SimulationClock>().Tick;
             ReadRevealed();
@@ -279,12 +280,19 @@ namespace C3Gameplay
         internal void RefreshAll()
         {
             CompleteInputs();
-            changes.Clear();
+            if (!keepChanges) changes.Clear();
             sightChanges.Clear();
             ReadRevealed();
             Synchronize();
             Refresh(all: true, SystemAPI.GetSingleton<C3SimulationClock>().Tick);
+            keepChanges = true;
         }
+
+        // A full refresh between steps, as a mission resetting its reveals
+        // makes one before the tick's step, keeps its interest changes for
+        // replication after that step: cleared there, they would leave
+        // connections holding what their groups lost.
+        private bool keepChanges;
 
         // A server held from its first tick (the start hold) has never run a
         // vision step; a client loading meanwhile still gets exactly what
@@ -425,9 +433,10 @@ namespace C3Gameplay
             int addedUnits = added.Length;
             bool projectilesRemoved = projectilesChanged && FindNew(ref projectiles);
             int count = units.Count + projectiles.Count;
-            entries.Capacity = math.max(entries.Capacity, count);
-            subjectsByCell.Capacity = math.max(subjectsByCell.Capacity, count);
-            dirty.Capacity = math.max(dirty.Capacity, count);
+            // Doubling: an exact fit rehashes the whole map at every spawn.
+            if (entries.Capacity < count) entries.Capacity = math.max(count, entries.Capacity * 2);
+            if (subjectsByCell.Capacity < count) subjectsByCell.Capacity = math.max(count, subjectsByCell.Capacity * 2);
+            if (dirty.Capacity < count) dirty.Capacity = math.max(count, dirty.Capacity * 2);
             removed.Capacity = math.max(removed.Capacity, unitsRemoved ? entries.Capacity : projectileEntries.Capacity);
             new ApplyMembership
             {
@@ -439,6 +448,7 @@ namespace C3Gameplay
                 SubjectsByCell = subjectsByCell,
                 HiddenSince = hiddenSince,
                 Dirty = dirty,
+                Changes = changes,
                 Added = added.AsArray(),
                 AddedUnits = addedUnits,
                 Removed = removed,
@@ -629,6 +639,7 @@ namespace C3Gameplay
             public NativeParallelMultiHashMap<int, Entity> SubjectsByCell;
             public NativeParallelHashMap<C3VisionLeave, ulong> HiddenSince;
             public NativeParallelHashSet<Entity> Dirty;
+            public NativeList<C3VisionChange> Changes;
             [ReadOnly] public NativeArray<Entity> Added;
             // Added holds new units first, then new projectiles.
             public int AddedUnits;
@@ -688,6 +699,11 @@ namespace C3Gameplay
                     // visibility pass below resolves their cell.
                     entry.VisibleTeams = entry.InterestTeams =
                         entry.Team != C3VisionGrid.NoTeam ? 1UL << entry.Team : ulong.MaxValue;
+                    // Without an entry every group had it in its interest
+                    // (InterestTeams): one made after this pass in a tick, as
+                    // a scenario script makes one, went to every connection.
+                    // The change takes it back from the groups it leaves.
+                    Changes.Add(new C3VisionChange(entity, ulong.MaxValue, entry.InterestTeams));
                     if (entry.Disk >= 0) Grid.Stamp(entry.Team, entry.SourceCell, entry.Disk, 1);
                     if (entry.Cell >= 0) SubjectsByCell.Add(entry.Cell, entity);
                     Entries.Add(entity, entry);

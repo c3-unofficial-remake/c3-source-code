@@ -107,13 +107,16 @@ namespace C3World
             }
         }
 
-        public C3ReplayRecording? Recording(C3ServerConfig config) => Replay.Length == 0
+        // savesAs: a player's child server, whose host may move the match
+        // to another file.
+        public C3ReplayRecording? Recording(C3ServerConfig config, bool savesAs = false) => Replay.Length == 0
             ? null
             : new C3ReplayRecording(Replay)
             {
                 CheckpointsKept = config.CheckpointsKept,
                 CaptureReplay = config.CaptureReplay,
-                AutosaveSeconds = config.AutosaveSeconds
+                AutosaveSeconds = config.AutosaveSeconds,
+                SavesAs = savesAs
             };
 
         // The folder a server prunes: its own matches, or the one its named

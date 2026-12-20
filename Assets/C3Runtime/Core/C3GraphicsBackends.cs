@@ -64,10 +64,24 @@ namespace C3Runtime
 
         // The player's own arguments for the launcher, which adds the saved
         // backend's flag only when none is given: the running one's goes.
-        public static string RestartArguments(IReadOnlyList<string> arguments) =>
-            string.Join(" ", arguments.Skip(1)
-                .Where(argument => !IsEngineFlag(argument))
-                .Select(C3CommandLine.Quote));
+        // A scenario the game was started with plays once: the restart drops it.
+        public static string RestartArguments(IReadOnlyList<string> arguments)
+        {
+            var kept = new List<string>();
+            for (int index = 1; index < arguments.Count; index++)
+            {
+                string argument = arguments[index];
+                string key = argument.TrimStart('-').Split('=')[0];
+                if (argument.StartsWith("-", StringComparison.Ordinal) && key.Equals("c3-scenario", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!argument.Contains('=')) index++;
+                    continue;
+                }
+                if (IsEngineFlag(argument) || index == 1 && C3CommandLine.DroppedScript(arguments) != null) continue;
+                kept.Add(argument);
+            }
+            return string.Join(" ", kept.Select(C3CommandLine.Quote));
+        }
 
         private static bool IsEngineFlag(string argument) => argument.ToLowerInvariant() switch
         {

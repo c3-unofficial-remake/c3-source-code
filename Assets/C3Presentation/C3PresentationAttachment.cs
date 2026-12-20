@@ -117,6 +117,9 @@ namespace C3World
         internal C3MissionPresentation? Mission => missionPresentation;
         // What turns the player's pointer and keys into orders, while presented.
         internal C3FormationCommandController? Orders => worldPresentation?.Orders;
+
+        // What a script runtime reaches of this presentation, once it is active.
+        internal C3Scripting.C3ClientView? ScriptView { get; private set; }
         internal C3TerrainInstance? Terrain => terrain;
 
         // The rules the match started with and the presets that name them,
@@ -250,6 +253,28 @@ namespace C3World
             return worldPresentation.PrepareInitialReplicas(maximumMilliseconds);
         }
 
+        // The first presentation passes run behind the loading screen, the
+        // world updating between them so the server's ticks never pile up.
+        internal async ValueTask PrepareFirstFramesAsync(Action update, C3FrameBudget budget,
+            CancellationToken cancellationToken)
+        {
+            C3EntitiesGraphicsWorldPresentation worldPresentation = this.worldPresentation ??
+                throw new ObjectDisposedException(nameof(C3PresentationAttachment));
+            using (C3LoadProfiler.Measure(budget.Progress, "presentation/first frames"))
+            {
+                for (int pass = 0; pass < FirstFramePasses; pass++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    update();
+                    worldPresentation.UpdatePrepared();
+                    await budget.YieldAsync(cancellationToken);
+                }
+            }
+        }
+
+        // The first pass does the work; the second settles what it started.
+        private const int FirstFramePasses = 2;
+
         internal async ValueTask WaitForInitialGpuUploadsAsync(
             C3FrameBudget budget,
             CancellationToken cancellationToken)
@@ -313,6 +338,10 @@ namespace C3World
             if (terrain != null) rendering.SetShadowGround(terrain.Heightmap.MinHeight);
             rendering.Apply();
             worldPresentation.Activate(rendering, lensFlare);
+            // The HUD reads the match's interface data from its first frame,
+            // never the menu's, whose addons may need a load of their own.
+            if (C3WorldCatalogAccess.TryGet(client.World.EntityManager, out C3WorldCatalogs? catalogs))
+                text.UseContent(((C3ObjectCatalog)catalogs.Objects).Assets.Addons);
             root.SetActive(true);
             worldPresentation.WarmInitialBuilderPanel();
             if (gameRoot != null)
@@ -324,11 +353,13 @@ namespace C3World
                 missionPresentation.Initialize(process, client, terrain, unitControl, minimap, hudCameraController,
                     gameRoot, worldPresentation.VisualResolver, worldPresentation.Pointer, matchNotices, mission);
             }
-            client.Scripts = C3Scripting.C3ClientScripts.Create(process, client, new C3Scripting.C3ClientView
+            ScriptView = new C3Scripting.C3ClientView
             {
-                Rig = () => hudCameraController, Hud = () => unitControl, Orders = () => worldPresentation?.Orders,
-                Screen = () => hudCameraController != null ? hudCameraController.GetComponent<Camera>() : null
-            });
+                Rig = () => hudCameraController != null ? hudCameraController : cameraController, Hud = () => unitControl, Orders = () => worldPresentation?.Orders,
+                Spectator = () => UnityEngine.Object.FindFirstObjectByType<C3UIHost>(FindObjectsInactive.Include)?.SpectatorControls,
+                Screen = () => (hudCameraController != null ? hudCameraController : cameraController) is { } rig ? rig.GetComponent<Camera>() : null
+            };
+            client.Scripts = C3Scripting.C3ClientScripts.Create(process, client, ScriptView);
             State = C3PresentationState.Active;
         }
 

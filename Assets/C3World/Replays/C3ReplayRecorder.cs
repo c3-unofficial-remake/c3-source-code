@@ -29,13 +29,26 @@ namespace C3World
                 throw new ArgumentException("The replay path is empty.", nameof(path));
             }
 
-            Path = path;
+            this.path = path;
         }
 
-        public string Path { get; }
+        private volatile string path;
+
+        // The file the match records into; a Save as another name moves it
+        // to that file (C3SaveKind.SaveAs), on the recorder's worker.
+        public string Path
+        {
+            get => path;
+            internal set => path = value;
+        }
 
         // Saves and checkpoints remain available without a replay feed.
         public bool CaptureReplay { get; set; } = true;
+
+        // The host may move the match to another file (C3SaveKind.SaveAs):
+        // only a server in the host's own process or its child, never one
+        // that serves a room or a dedicated match.
+        public bool SavesAs { get; set; }
 
         // The source the match runs on; the match runtime sets it.
         internal C3MatchWorld? World { get; private set; }
@@ -65,6 +78,9 @@ namespace C3World
                     C3MatchWorldSource continued => continued.Setup,
                     _ => Array.Empty<string>()
                 };
+                // A continued match keeps the labels its generating server
+                // wrote: this one may lack that generator's addons.
+                MapLabels = (source as C3MatchWorldSource)?.MapLabels ?? string.Empty;
             }
             catch (Exception exception)
             {
@@ -101,7 +117,7 @@ namespace C3World
         // recording, or move a resumed file's feed into this build's layouts.
         internal async Task PrepareAsync(CancellationToken cancellationToken, C3GameInstallation? install = null)
         {
-            if (Setup.Length != 0 && install != null)
+            if (Setup.Length != 0 && MapLabels.Length == 0 && install != null)
             {
                 try
                 {
@@ -131,7 +147,8 @@ namespace C3World
                 var writer = new C3MatchContainerWriter(Path, migrations: Migrations);
                 try
                 {
-                    writer.Transaction(file => file.ToCurrentLayouts());
+                    using (C3LoadProfiler.Measure(null, "world/recording layouts"))
+                        writer.Transaction(file => file.ToCurrentLayouts());
                 }
                 finally { writer.Abandon(); }
             }
@@ -188,19 +205,24 @@ namespace C3World
         public C3SpectatorRecordingView(string archivePath, byte[] bootstrap, C3MatchMeta initialMeta,
             ushort ticksPerSecond)
         {
-            ArchivePath = archivePath;
+            this.archivePath = archivePath;
             Bootstrap = bootstrap;
             InitialMeta = initialMeta.Clone();
             TicksPerSecond = ticksPerSecond;
         }
 
-        public string ArchivePath { get; }
+        private volatile string archivePath;
+        public string ArchivePath => archivePath;
         public byte[] Bootstrap { get; }
         public C3MatchMeta InitialMeta { get; }
         public ushort TicksPerSecond { get; }
         public bool IsReady { get { lock (gate) return ready; } }
 
         internal void MarkReady() { lock (gate) ready = true; }
+
+        // The recording went on in another file, which starts as a copy of
+        // this one: what is listed reads the same there.
+        internal void MoveTo(string path) => archivePath = path;
 
         internal void Replace(List<(ulong Tick, int ResumeSeq)> nextCheckpoints,
             List<(int Seq, ulong FirstTick, ulong LastTick)> nextBatches)
@@ -390,6 +412,8 @@ namespace C3World
         // cannot make ends them, not the recording. A checkpoint waits for
         // the batch it resumes from, so every stored one has its continuation.
         private C3ReplayCompactor? compactor;
+        // The worker's alone.
+        private C3ReplayPacking? packing;
         private ulong nextCheckpointTick;
         private (ulong Tick, byte[] Bytes)? pendingCheckpoint;
         // The server autosaves every match it serves, whoever hosts it and
@@ -675,6 +699,15 @@ namespace C3World
                 answered(new C3RecordingFlushed(null));
                 return;
             }
+            // A SaveAs names the file the match goes on in, beside its own;
+            // only the host's own process may ask (SavesAs): each one copies
+            // the whole file. A recording made only for spectators goes on
+            // in none.
+            if (kind == C3SaveKind.SaveAs && (name.Length == 0 || !recording.SavesAs || recording.DeleteOnDispose))
+            {
+                answered(new C3RecordingFlushed(null));
+                return;
+            }
             holding = false;
             if (failure == null)
             {
@@ -686,6 +719,7 @@ namespace C3World
                 var savedStatistics = new Dictionary<uint, byte[]>();
                 try
                 {
+                    using C3HangWatchdog.Expected saving = C3HangWatchdog.Expect("save snapshot");
                     // A paused world settles before anything is flushed or
                     // captured, so both see the same world.
                     world.GetExistingSystemManaged<C3ServerPausedLoadingSystem>()?.SettleChanges();
@@ -730,6 +764,10 @@ namespace C3World
                 }
 
                 ulong? written = null;
+                // Its snapshot goes into the new file, and only once the
+                // match goes on in it.
+                bool switched = kind != C3SaveKind.SaveAs;
+                if (kind == C3SaveKind.SaveAs && snapshot != null) EnqueueSwitch(name, () => switched = true);
                 if (snapshot != null)
                 {
                     if (reserveCopy != null) reserveCopy(snapshot.Tick);
@@ -742,7 +780,7 @@ namespace C3World
                 }
                 Enqueue(autosave: kind == C3SaveKind.Auto, write: writer =>
                 {
-                    if (snapshot == null || meta == null || cancellationToken.IsCancellationRequested) return;
+                    if (snapshot == null || meta == null || !switched || cancellationToken.IsCancellationRequested) return;
                     IReadOnlyList<(string Entry, byte[] Bytes)> entries;
                     try
                     {
@@ -757,11 +795,11 @@ namespace C3World
                     if (cancellationToken.IsCancellationRequested) return;
                     foreach (var row in savedStatistics) MergeStatistics(row.Value);
                     WriteScores(meta);
-                    if (kind == C3SaveKind.Save && name.Length != 0) matchName = name;
+                    if (kind is C3SaveKind.Save or C3SaveKind.SaveAs && name.Length != 0) matchName = name;
                     Named(meta);
                     string snapshotKind = kind switch
                     {
-                        C3SaveKind.Save => C3SnapshotKind.Save,
+                        C3SaveKind.Save or C3SaveKind.SaveAs => C3SnapshotKind.Save,
                         C3SaveKind.Auto => C3SnapshotKind.Auto,
                         _ => C3SnapshotKind.Copy
                     };
@@ -774,7 +812,13 @@ namespace C3World
                 }, done: () =>
                 {
                     try { snapshot?.Dispose(); }
-                    finally { answered(new C3RecordingFlushed(failure == null ? written : null)); }
+                    finally
+                    {
+                        // A SaveAs that moved names its file even when its
+                        // snapshot failed: the match records there now.
+                        answered(new C3RecordingFlushed(failure == null ? written : null,
+                            kind == C3SaveKind.SaveAs && switched ? recording.Path : string.Empty));
+                    }
                 });
             }
             else
@@ -1180,6 +1224,89 @@ namespace C3World
             work.Add(new Entry(write, done, bytes, autosave));
         }
 
+        // Queues the move into the file `name` gives beside this one, between
+        // two of the worker's transactions; `switched` runs once the match
+        // goes on in it. A move that fails leaves the match in its file.
+        private void EnqueueSwitch(string name, Action switched)
+        {
+            if (failure != null) return;
+            Interlocked.Increment(ref unwritten);
+            work.Add(new Entry(_ => { }, null, 0, false, writer =>
+            {
+                C3MatchContainerWriter next = SwitchFile(writer, name);
+                switched();
+                return next;
+            }));
+        }
+
+        // The match's file so far becomes the start of the new one, which
+        // must not exist yet: the host's process sets aside a file the save
+        // replaces, so a server only ever adds files beside its own. The old
+        // file closes at its save, without the autosaves after it, which the
+        // new file holds; one no save kept, the temporary recording, goes.
+        // Nothing writes it again.
+        private C3MatchContainerWriter SwitchFile(C3MatchContainerWriter current, string name)
+        {
+            string from = System.IO.Path.GetFullPath(recording.Path);
+            string to = System.IO.Path.GetFullPath(C3MatchFiles.SavedPath(name, System.IO.Path.GetDirectoryName(from)!));
+            if (C3MatchFiles.SamePath(from, to)) return current;
+            if (HasExports()) throw new IOException("The match file is being sent; it goes on in no other file now.");
+            C3MatchFiles.Branch(from, to);
+            C3MatchContainerWriter next;
+            try
+            {
+                next = new C3MatchContainerWriter(to, resume: true, migrations: recording.Migrations);
+            }
+            catch
+            {
+                C3MatchFiles.Delete(to);
+                throw;
+            }
+
+            bool saved = true;
+            try
+            {
+                packing?.Finish(current, publish: false);
+                // A continued match that never played leaves its file as it was.
+                if (pendingCut == null) saved = current.DropAutosavesAfterSave(IsLocalCopyTick);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"C3 left {from} for {to} without finishing it: {exception.Message}");
+            }
+            finally
+            {
+                try
+                {
+                    if (pendingCut != null) current.Abandon();
+                    else current.Dispose();
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning($"C3 could not close {from}: {exception.Message}");
+                }
+            }
+            C3MatchFiles.Closed(from);
+            C3MatchFiles.Refresh(from);
+            if (!saved)
+            {
+                try
+                {
+                    if (C3MatchFiles.DeleteUnsaved(from)) Debug.Log($"C3 deleted the temporary recording {from}.");
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Debug.LogWarning($"C3 keeps the temporary recording {from}: {exception.Message}");
+                }
+            }
+            recording.Path = to;
+            C3MatchFiles.Opened(to);
+            spectatorView?.MoveTo(to);
+            SyncSpectatorView(next);
+            Debug.Log($"C3 records the match on in {to}; {from} stays at its save.");
+            return next;
+        }
+
         // The worker writes what waits in one transaction: one commit and
         // one metadata checkpoint for the lot, however far behind it fell.
         // A failed write rolls back the entries it was written with.
@@ -1200,7 +1327,7 @@ namespace C3World
         {
             UnityEngine.Profiling.Profiler.BeginThreadProfiling("C3", "Replay Recorder");
             C3MatchContainerWriter? writer = null;
-            var packing = recording.CaptureReplay ? new C3ReplayPacking(ticksPerSecond, recording.CheckpointSeconds) : null;
+            packing = recording.CaptureReplay ? new C3ReplayPacking(ticksPerSecond, recording.CheckpointSeconds) : null;
             C3MatchFiles.Opened(recording.Path);
             try
             {
@@ -1215,10 +1342,38 @@ namespace C3World
             }
 
             var group = new List<Entry>(MaximumGroup);
-            foreach (Entry first in work.GetConsumingEnumerable())
+            // A move to another file runs alone, between transactions.
+            Entry? carried = null;
+            while (carried != null || work.TryTake(out carried, Timeout.Infinite))
             {
+                Entry first = carried;
+                carried = null;
+                if (first.Switch != null)
+                {
+                    try
+                    {
+                        if (failure == null && writer != null) writer = first.Switch(writer);
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogWarning($"C3 records the match on in {recording.Path}: it could not go on in another file: {exception.Message}");
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref unwritten);
+                    }
+                    continue;
+                }
                 group.Add(first);
-                while (group.Count < MaximumGroup && work.TryTake(out Entry next)) group.Add(next);
+                while (group.Count < MaximumGroup && work.TryTake(out Entry next))
+                {
+                    if (next.Switch != null)
+                    {
+                        carried = next;
+                        break;
+                    }
+                    group.Add(next);
+                }
                 try
                 {
                     if (failure == null && writer != null)
@@ -1295,13 +1450,18 @@ namespace C3World
 
         private sealed class Entry
         {
-            public Entry(Action<C3MatchContainerWriter> write, Action? done, long bytes, bool autosave)
+            public Entry(Action<C3MatchContainerWriter> write, Action? done, long bytes, bool autosave,
+                Func<C3MatchContainerWriter, C3MatchContainerWriter>? @switch = null)
             {
                 Write = write;
                 Done = done;
                 Bytes = bytes;
                 Autosave = autosave;
+                Switch = @switch;
             }
+
+            // Moves the recording to another file: the writer it goes on with.
+            public Func<C3MatchContainerWriter, C3MatchContainerWriter>? Switch { get; }
 
             public Action<C3MatchContainerWriter> Write { get; }
             public Action? Done { get; }
@@ -1504,6 +1664,9 @@ namespace C3World
 
         private void WriteMeta(C3MatchContainerWriter writer, C3MatchMeta meta)
         {
+            // The match's metadata is rebuilt with each batch; the file is
+            // still dated by its last save.
+            meta.savedAt = writer.Meta.savedAt;
             Named(meta);
             WriteScores(meta);
             writer.WriteMeta(meta);

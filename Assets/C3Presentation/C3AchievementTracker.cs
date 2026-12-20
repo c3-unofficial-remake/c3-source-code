@@ -395,7 +395,7 @@ namespace C3Presentation
         // asked.
         private void SquadResultReceived(C3SquadCreationResult result)
         {
-            if (result == C3SquadCreationResult.Created)
+            if (result is C3SquadCreationResult.Created or C3SquadCreationResult.CreatedFilled)
                 FactReceived(0, new C3AchievementFact(C3AchievementFactKind.SquadFormed));
         }
 

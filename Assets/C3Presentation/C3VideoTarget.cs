@@ -12,7 +12,8 @@ namespace C3Presentation
 {
     // The frame a video records: the main camera and the interface draw into
     // it at the video's size instead of into the window, as on a screen that
-    // size. Its bytes are the gamma values the screen would show
+    // size whatever the window is: the interface at the display scale of the
+    // 1080-line design, so it takes the same share of every video. Its bytes are the gamma values the screen would show
     // (C3ScreenFrame), as a screenshot's are. A panel made later (the match's
     // HUD, a loading screen) joins it at the next Attach; Shown panels, such
     // as a recording's own progress, stay in the window.
@@ -26,16 +27,19 @@ namespace C3Presentation
         private readonly int width;
         private readonly int height;
         private readonly C3GraphicsSettings graphics;
+        private readonly C3UI.C3UiScale uiScale;
+        private IDisposable? display;
         private bool capturing;
         private bool interfaceDrawn = true;
 
         // screen: the frame the window's panels draw on, if the process has one.
-        public C3VideoTarget(int width, int height, C3ScreenFrame? screen, C3GraphicsSettings graphics)
+        public C3VideoTarget(int width, int height, C3ScreenFrame? screen, C3GraphicsSettings graphics, C3UI.C3UiScale uiScale)
         {
             this.width = width;
             this.height = height;
             this.screen = screen;
             this.graphics = graphics;
+            this.uiScale = uiScale;
         }
 
         private readonly C3ScreenFrame? screen;
@@ -62,6 +66,7 @@ namespace C3Presentation
             try
             {
                 graphics.BeginVideoCapture();
+                display = uiScale.PinDisplay(height / C3UI.C3UiScale.MenuDesignHeight);
                 frame = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
                     { name = "C3 video frame" };
                 frame.Create();
@@ -115,11 +120,6 @@ namespace C3Presentation
                 copy.targetTexture = target;
                 copy.clearColor = false;
                 copy.forceGammaRendering = true;
-                // The window's UI scale reads the window, not the video: scaled
-                // by their heights, the interface takes the same share of the
-                // video as of the player's screen.
-                int window = screen?.Texture is { } drawnOn ? drawnOn.height : Screen.height;
-                if (window > 0) copy.scale = document.panelSettings.scale * height / (float)window;
                 panels.Add((document, document.panelSettings, copy));
                 document.panelSettings = copy;
             }
@@ -157,7 +157,12 @@ namespace C3Presentation
                 C3GeneratedObject.Destroy(frame);
                 frame = null;
             }
-            finally { graphics.EndVideoCapture(); }
+            finally
+            {
+                display?.Dispose();
+                display = null;
+                graphics.EndVideoCapture();
+            }
         }
     }
 }

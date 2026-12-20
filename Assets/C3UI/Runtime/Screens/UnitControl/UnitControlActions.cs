@@ -70,6 +70,9 @@ namespace C3UI.Screens.UnitControl
         bool CanExecute { get; }
         void Execute(string line, System.Action<string> answer, System.Action<string> fail);
 
+        // Ends the scenario playing (/stop), back where it was started from.
+        void StopScenario();
+
         // The cheats window, in a match with cheats.
         bool CanOpenCheats { get; }
         void OpenCheats();

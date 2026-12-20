@@ -57,9 +57,53 @@ namespace C3Replication
             EntityManager entityManager,
             Entity entity,
             C3MovementKey key,
-            IReadOnlyList<float2> path)
+            IReadOnlyList<float2> path) => AddKey(entityManager, entity, key, path, out _);
+
+        // added: the key went into the buffer rather than being older than
+        // what it holds.
+        public static bool AddKey(
+            EntityManager entityManager,
+            Entity entity,
+            C3MovementKey key,
+            IReadOnlyList<float2> path,
+            out bool added)
         {
-            DynamicBuffer<C3MovementKeyElement> keys = entityManager.GetBuffer<C3MovementKeyElement>(entity);
+            var points = new NativeArray<float2>(path.Count, Allocator.Temp);
+            for (int index = 0; index < path.Count; index++) points[index] = path[index];
+            var walker = new ManagedWalker { Entities = entityManager, Entity = entity };
+            if (!AddKey(ref walker, entityManager.GetBuffer<C3MovementKeyElement>(entity),
+                    entityManager.GetBuffer<C3MovementPathPoint>(entity), key, points, out added))
+                return false;
+            if (added) entityManager.SetComponentEnabled<C3MovementSamplingActive>(entity, true);
+            return true;
+        }
+
+        // What a key may take from its walker when it holds no earlier key.
+        internal interface IWalker
+        {
+            C3UnitLocomotion Locomotion { get; }
+            float Height { get; }
+        }
+
+        private struct ManagedWalker : IWalker
+        {
+            public EntityManager Entities;
+            public Entity Entity;
+            public C3UnitLocomotion Locomotion => Entities.GetComponentData<C3UnitLocomotion>(Entity);
+            public float Height => Entities.GetComponentData<LocalTransform>(Entity).Position.y;
+        }
+
+        // added: the key went into the buffer, so the walker samples again.
+        internal static bool AddKey<TWalker>(
+            ref TWalker walker,
+            DynamicBuffer<C3MovementKeyElement> keys,
+            DynamicBuffer<C3MovementPathPoint> points,
+            C3MovementKey key,
+            NativeArray<float2> path,
+            out bool added)
+            where TWalker : struct, IWalker
+        {
+            added = false;
             bool hadKey = keys.Length != 0;
             if (!hadKey && !key.Has(C3MovementKeyFlags.NewPath) ||
                 hadKey && keys[^1].Key.Tick > key.Tick)
@@ -68,7 +112,7 @@ namespace C3Replication
             }
 
             C3MovementKeyElement previous = hadKey ? keys[^1] : default;
-            if (key.State.Cursor > (key.Has(C3MovementKeyFlags.NewPath) ? path.Count : previous.PathCount))
+            if (key.State.Cursor > (key.Has(C3MovementKeyFlags.NewPath) ? path.Length : previous.PathCount))
             {
                 return false;
             }
@@ -81,16 +125,23 @@ namespace C3Replication
             C3MovementKeyElement element = new() { Key = key };
             if (!key.Has(C3MovementKeyFlags.Speeds))
             {
-                C3UnitLocomotion initial = entityManager.GetComponentData<C3UnitLocomotion>(entity);
-                element.Key.MoveSpeed = hadKey ? previous.Key.MoveSpeed : initial.MoveSpeed;
-                element.Key.TurnSpeedRadians = hadKey ? previous.Key.TurnSpeedRadians : initial.TurnSpeedRadians;
+                if (hadKey)
+                {
+                    element.Key.MoveSpeed = previous.Key.MoveSpeed;
+                    element.Key.TurnSpeedRadians = previous.Key.TurnSpeedRadians;
+                }
+                else
+                {
+                    C3UnitLocomotion initial = walker.Locomotion;
+                    element.Key.MoveSpeed = initial.MoveSpeed;
+                    element.Key.TurnSpeedRadians = initial.TurnSpeedRadians;
+                }
             }
-            DynamicBuffer<C3MovementPathPoint> points = entityManager.GetBuffer<C3MovementPathPoint>(entity);
             if (key.Has(C3MovementKeyFlags.NewPath))
             {
                 element.PathStart = points.Length;
-                element.PathCount = path.Count;
-                for (int index = 0; index < path.Count; index++)
+                element.PathCount = path.Length;
+                for (int index = 0; index < path.Length; index++)
                     points.Add(new C3MovementPathPoint { Position = path[index] });
             }
             else
@@ -106,11 +157,11 @@ namespace C3Replication
             {
                 element.Key.State.Position.y = hadKey
                     ? previous.Key.State.Position.y
-                    : entityManager.GetComponentData<LocalTransform>(entity).Position.y;
+                    : walker.Height;
             }
 
             keys.Add(element);
-            entityManager.SetComponentEnabled<C3MovementSamplingActive>(entity, true);
+            added = true;
             return true;
         }
     }

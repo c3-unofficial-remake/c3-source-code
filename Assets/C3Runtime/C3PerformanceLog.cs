@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -44,6 +45,63 @@ namespace C3Runtime
         public static C3GcCounts operator -(C3GcCounts end, C3GcCounts start) =>
             new(end.G0 - start.G0, end.G1 - start.G1, end.G2 - start.G2);
         public override string ToString() => $"{G0}/{G1}/{G2}";
+    }
+
+    // CPU time the calling thread has run, beside the wall time of a frame
+    // or tick: a long tick whose main thread barely ran waited on a job, a
+    // lock or the OS; one that ran the whole time computed.
+    internal static class C3ThreadCpu
+    {
+        [C3ProcessShared("whether this OS offers a thread CPU clock, the same for every world in the process")]
+        private static bool unavailable;
+
+        internal static double? Milliseconds()
+        {
+            if (unavailable) return null;
+            try
+            {
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                return GetThreadTimes(GetCurrentThread(), out _, out _, out long kernel, out long user)
+                    ? (kernel + user) / 10_000d : null;
+#else
+                return clock_gettime(ThreadClock, out TimeSpec time) == 0
+                    ? (long)time.Seconds * 1000d + (long)time.Nanoseconds / 1_000_000d : null;
+#endif
+            }
+            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+            {
+                unavailable = true;
+                return null;
+            }
+        }
+
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentThread();
+
+        [DllImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetThreadTimes(IntPtr thread, out long creation, out long exit, out long kernel,
+            out long user);
+#else
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TimeSpec
+        {
+            public IntPtr Seconds;
+            public IntPtr Nanoseconds;
+        }
+
+#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
+        private const string LibC = "/usr/lib/libSystem.B.dylib";
+        private const int ThreadClock = 16;
+#else
+        private const string LibC = "libc.so.6";
+        private const int ThreadClock = 3;
+#endif
+
+        [DllImport(LibC)]
+        private static extern int clock_gettime(int clock, out TimeSpec time);
+#endif
     }
 
     internal sealed class C3ProcessMetrics : IDisposable
@@ -111,6 +169,8 @@ namespace C3Runtime
         private C3GcCounts sampleGc;
         private long previousHeap = GC.GetTotalMemory(false);
         private long sampleHeap;
+        private double? previousCpu = C3ThreadCpu.Milliseconds();
+        private double? sampleCpu;
         private double previous;
         private double eligibleSince;
         private double windowDuration;
@@ -139,6 +199,9 @@ namespace C3Runtime
             long heap = GC.GetTotalMemory(false);
             sampleHeap = heap - previousHeap;
             previousHeap = heap;
+            double? cpu = C3ThreadCpu.Milliseconds();
+            sampleCpu = cpu - previousCpu;
+            previousCpu = cpu;
             double elapsed = now - previous;
             previous = now;
             if (!eligible || !wasEligible)
@@ -180,7 +243,7 @@ namespace C3Runtime
         {
             Capture(now);
             write(FormattableString.Invariant(
-                $"C3 hitch [{role}]: duration={milliseconds:F2}ms tick={tick} gc=+{sampleGc} alloc={Allocated(sampleGc, sampleHeap)} {process.Readout} entities={entities} suppressed={hitches.TakeSuppressed()} top_systems=[{top}] {C3LogClock.At(now)} {extra}"));
+                $"C3 hitch [{role}]: duration={milliseconds:F2}ms tick={tick} gc=+{sampleGc} alloc={Allocated(sampleGc, sampleHeap)} main_cpu={MainCpu(sampleCpu)} {process.Readout} entities={entities} suppressed={hitches.TakeSuppressed()} top_systems=[{top}] {C3LogClock.At(now)} {extra}"));
         }
 
         // Release players have no allocation counter; heap growth is the
@@ -189,9 +252,25 @@ namespace C3Runtime
             collections.G0 + collections.G1 + collections.G2 == 0
                 ? FormattableString.Invariant($"{Math.Max(0, heapGrowth) / 1024d:F0}KB") : "n/a";
 
+        // The main thread's CPU time since the sample before, which spans at
+        // least the hitch itself.
+        internal static string MainCpu(double? milliseconds) => milliseconds is { } value
+            ? FormattableString.Invariant($"{value:F1}ms") : "n/a";
+
         // GPU frame times where the graphics API reports them (FrameTimingManager).
         internal static string Gpu(C3TickHistogram gpu) =>
             "gpu_ms(mean/p50/p90/p95/p99/max)=" + (gpu.Count == 0 ? "n/a" : gpu.Statistics());
+
+        // The longest GPU frame time taken as a measurement. Direct3D 12
+        // reports the odd frame as billions of milliseconds, a corrupt GPU
+        // timestamp: one such frame swamps a whole run's mean and max. A
+        // real frame this long is a device stall, which the hitch line names.
+        internal const double MaximumGpuFrameMilliseconds = 1000;
+
+        // Whether a reported GPU frame time is a measurement: zero means the
+        // API reported none, and NaN would index outside the histogram.
+        internal static bool IsGpuFrameTime(double milliseconds) =>
+            milliseconds > 0 && milliseconds <= MaximumGpuFrameMilliseconds;
 
         internal bool ReportDue => windowDuration >= ReportSeconds;
         internal void Suspend() => wasEligible = false;

@@ -121,6 +121,9 @@ namespace C3UI.Screens.UnitControl
                 TakesLine = true,
                 UsageText = "<code> | <file.luau> | <@alias/module>"
             });
+            chatCommands.Register(new C3Command("stop", C3CommandSide.Client, "ui.chat.command.stop",
+                "Stops the scenario playing and goes back where it was started from",
+                _ => this.actions?.StopScenario()));
             chatCommands.Register(C3Command.Toggle("fps", "ui.chat.command.fps",
                 "Shows or hides the frame rate beside the game time",
                 () => process.Settings.Current.ShowFps,
@@ -284,7 +287,9 @@ namespace C3UI.Screens.UnitControl
                 slot.MiddleClicked += _ => PlanCell(key);
                 C3UI.Scripting.C3UiCells.Set(slot, (button, modifiers, clicks) =>
                 {
-                    if (TryCommandAt(key, out int index)) ActivateSlot(index, new UnitControlCommandInput(button, modifiers, clicks));
+                    // The middle button adds the cell to the plan queue, as the pointer's does.
+                    if (button == 2) PlanCell(key);
+                    else if (TryCommandAt(key, out int index)) ActivateSlot(index, new UnitControlCommandInput(button, modifiers, clicks));
                 });
                 cellSlots.Add(slot);
                 selection.Add(slot);
@@ -578,7 +583,7 @@ namespace C3UI.Screens.UnitControl
         {
             if (minimapState != null)
             {
-                hud.Minimap.SetPlayers(process, minimapState.Players, minimapState.Palette);
+                hud.Minimap.SetPlayers(process, minimapState.Players, minimapState.Palette, minimapState.PaletteNames);
                 hud.Minimap.OwnColor = minimapState.OwnColor is not { } own ? null
                     : minimapState.Palette is { } palette ? C3Objects.C3PlayerColors.In(palette, own)
                     : C3Objects.C3PlayerColors.Of(process, own);
@@ -607,6 +612,9 @@ namespace C3UI.Screens.UnitControl
             hud.Status.style.display = sideDisplay;
         }
 
+        public void ShowGameSeconds(int seconds) =>
+            hud.Minimap.Status = $"{text.Key("minimap.info.time", "Game time:")} {C3MinimapControl.FormatTime(seconds)}";
+
         public void ApplyStatus(HudStatusState nextStatus)
         {
             status = nextStatus;
@@ -622,9 +630,7 @@ namespace C3UI.Screens.UnitControl
                 .Replace("%farmexist%", status.Housing.ToString());
             hud.Home.Exhausted = exhausted;
             hud.Status.SetCounts(status.IdlePeasants, status.IdleMines);
-            int seconds = status.GameSeconds;
-            string duration = C3MinimapControl.FormatTime(seconds);
-            hud.Minimap.Status = $"{text.Key("minimap.info.time", "Game time:")} {duration}";
+            ShowGameSeconds(status.GameSeconds);
             SampleFrameRate();
             ShowReadouts();
             ApplyResources();

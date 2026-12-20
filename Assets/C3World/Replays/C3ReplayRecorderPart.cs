@@ -43,16 +43,17 @@ namespace C3World
             if (pending != null && attempts == before) WritePending(final);
         }
 
+        // writing: a test's look at each write's connection as it opens.
         internal static C3ReplayRecorderPart Open(string path, C3MatchMeta opened, byte[]? data,
-            System.Collections.Generic.IReadOnlyList<string>? migrations = null)
+            System.Collections.Generic.IReadOnlyList<string>? migrations = null, Action<C3MatchDatabase>? writing = null)
         {
             var part = new C3ReplayRecorderPart(data);
-            part.BindFile(path, opened, data, migrations: migrations);
+            part.BindFile(path, opened, data, migrations: migrations, writing: writing);
             return part;
         }
 
         internal void BindFile(string path, C3MatchMeta opened, byte[]? data, Func<bool>? writable = null,
-            System.Collections.Generic.IReadOnlyList<string>? migrations = null)
+            System.Collections.Generic.IReadOnlyList<string>? migrations = null, Action<C3MatchDatabase>? writing = null)
         {
             UnbindFile();
             try
@@ -65,6 +66,7 @@ namespace C3World
                     if (writable?.Invoke() == false) return;
                     using var database = new C3MatchDatabase(path, writable: true, standalone: true, migrations: migrations,
                         standaloneBusyMilliseconds: final ? ClosingBusyMilliseconds : 0);
+                    writing?.Invoke(database);
                     byte[] compressed = Compress(bytes);
                     database.Transaction(() =>
                     {

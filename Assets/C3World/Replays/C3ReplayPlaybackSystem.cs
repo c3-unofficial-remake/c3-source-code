@@ -29,9 +29,27 @@ namespace C3World
         private double startElapsed;
         private ulong startTick;
         private ulong seekFrom;
+        private int recordingFps;
+        private double recordingFrames;
+        private ulong recordingStart;
         private bool paused;
         private bool seeking;
         internal event Action? SeekFinished;
+
+        // A fixed-rate take advances by its accepted playback steps. Rebase
+        // each window at its own seek, independent of how long the seek took.
+        internal void RecordAt(int fps)
+        {
+            recordingFps = fps;
+            recordingStart = Tick;
+            recordingFrames = 0;
+            World.GetExistingSystemManaged<C3ClientReplicaClockSystem>().RecordedTick = fps == 0 ? null : Tick;
+            if (fps == 0)
+            {
+                startElapsed = World.Time.ElapsedTime;
+                startTick = Tick;
+            }
+        }
 
         // The playback's position: everything sent before this server tick
         // has been delivered.
@@ -47,12 +65,14 @@ namespace C3World
         protected override void OnCreate()
         {
             receive = World.GetExistingSystemManaged<C3ClientReplicationReceiveSystem>();
+            if (receive != null) receive.CanRequestResync = false;
         }
 
         internal void Play(C3ReplayPlayback replay, ulong tick)
         {
             playback = replay;
             Tick = startTick = tick;
+            if (recordingFps > 0) RecordAt(recordingFps);
             playing = false;
         }
 
@@ -162,8 +182,20 @@ namespace C3World
                 return;
             }
 
-            double elapsed = Math.Max(0d, World.Time.ElapsedTime - startElapsed);
-            Tick = Math.Min(playback.EndTick + 1, startTick + (ulong)(elapsed * playback.TicksPerSecond));
+            if (recordingFps > 0)
+            {
+                if (!paused && World.Time.DeltaTime > 0)
+                    recordingFrames += SystemAPI.GetSingleton<C3MatchTime>().Speed;
+                double position = Math.Min(playback.EndTick + 1,
+                    recordingStart + recordingFrames * playback.TicksPerSecond / recordingFps);
+                Tick = (ulong)position;
+                World.GetExistingSystemManaged<C3ClientReplicaClockSystem>().RecordedTick = position;
+            }
+            else
+            {
+                double elapsed = Math.Max(0d, World.Time.ElapsedTime - startElapsed);
+                Tick = Math.Min(playback.EndTick + 1, startTick + (ulong)(elapsed * playback.TicksPerSecond));
+            }
             try
             {
                 playback.DeliverUntil(Tick);
